@@ -14,13 +14,12 @@ type Ticket = {
   id: string; reference: string; category: string; subject: string; status: 'Open' | 'Closed'
   createdAt: string; updatedAt: string; messages: SupportMessage[]
 }
-type Contact = { email: string | null; phone: string | null }
 
 const TICKETS_KEY = ['admin-support-tickets']
 const inputCls = 'w-full bg-cream border border-line rounded-lg px-3 py-2 text-ink text-sm focus:outline-none focus:border-coral'
 
-// Owner's Support page: the platform's contact details, a form that opens a ticket (emailed to
-// support), and the owner's tickets with support's answers. See backend SupportController.
+// Owner's Support page: a form that opens a ticket (emailed to support) and the owner's tickets
+// with support's answers. See backend SupportController.
 export default function SupportPage() {
   const { language: lang } = useAuth()
   const queryClient = useQueryClient()
@@ -31,10 +30,6 @@ export default function SupportPage() {
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
 
-  const { data: contact } = useQuery<Contact>({
-    queryKey: ['admin-support-contact'],
-    queryFn: () => api.get('/admin/support/contact').then((r) => r.data),
-  })
   const { data: tickets = [], isLoading } = useQuery<Ticket[]>({
     queryKey: TICKETS_KEY,
     queryFn: () => api.get('/admin/support/tickets').then((r) => r.data),
@@ -61,22 +56,6 @@ export default function SupportPage() {
     <div className="max-w-3xl">
       <h1 className="text-2xl font-bold text-ink mb-2">{t(lang, 'navSupport')}</h1>
       <p className="text-muted text-sm mb-6">{t(lang, 'supportIntro')}</p>
-
-      {(contact?.email || contact?.phone) && (
-        <div className="bg-surface border border-line rounded-2xl p-4 mb-6">
-          <h2 className="text-ink font-semibold mb-2">{t(lang, 'supportContact')}</h2>
-          <div className="space-y-1 text-sm">
-            {contact.email && (
-              <div><span className="text-muted">{t(lang, 'supportEmailLabel')}: </span>
-                <a href={`mailto:${contact.email}`} className="text-coral hover:underline wrap-anywhere"><bdi dir="ltr">{contact.email}</bdi></a></div>
-            )}
-            {contact.phone && (
-              <div><span className="text-muted">{t(lang, 'supportPhoneLabel')}: </span>
-                <a href={`tel:${contact.phone}`} className="text-coral hover:underline"><bdi dir="ltr">{contact.phone}</bdi></a></div>
-            )}
-          </div>
-        </div>
-      )}
 
       <form onSubmit={submit} className="bg-surface border border-line rounded-2xl p-4 mb-8 space-y-3">
         <h2 className="text-ink font-semibold">{t(lang, 'supportNewTicket')}</h2>

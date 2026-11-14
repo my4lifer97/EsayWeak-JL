@@ -23,8 +23,7 @@ const ticket = {
 }
 
 function mockGet(tickets: unknown[]) {
-  vi.mocked(api.get).mockImplementation((url: string) =>
-    Promise.resolve({ data: url.endsWith('/contact') ? { email: 'help@example.com', phone: null } : tickets }) as never)
+  vi.mocked(api.get).mockResolvedValue({ data: tickets })
 }
 
 function renderPage() {
@@ -38,12 +37,12 @@ beforeEach(() => {
 })
 
 describe('SupportPage', () => {
-  it('shows the support email and no phone row when none is set', async () => {
+  it('shows the form and no contact details', async () => {
     mockGet([])
     renderPage()
-    expect(await screen.findByText('help@example.com')).toBeInTheDocument()
-    expect(screen.queryByText(/Phone:/)).not.toBeInTheDocument()
-    expect(screen.getByText('No tickets yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No tickets yet.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+    expect(screen.queryByText(/@/)).not.toBeInTheDocument()
   })
 
   it('asks for a category before sending', async () => {
