@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { platformAdminApi } from '../../lib/platformAdminApi'
 import { usePlatformAdminAuth } from '../../lib/platformAdminAuth'
@@ -47,6 +47,12 @@ function ListFooter({ shown, total, hasMore, loadingMore, loadMore }: {
 
 export default function PlatformAdminDashboardPage() {
   const { user, logout } = usePlatformAdminAuth()
+  // Open support tickets, shown next to the Support tickets link (same key the Support page refreshes).
+  const { data: openTickets = 0 } = useQuery<number>({
+    queryKey: ['platform-admin-support-open-count'],
+    queryFn: () => platformAdminApi.get('/platform-admin/support/open-count').then((r) => r.data.count),
+    refetchInterval: 60000,
+  })
   const [businessSearch, setBusinessSearch] = useState('')
   const [customerSearch, setCustomerSearch] = useState('')
 
@@ -62,6 +68,9 @@ export default function PlatformAdminDashboardPage() {
           <h1 className="text-2xl font-bold">Platform Admin</h1>
           <div className="flex items-center gap-4 text-sm text-muted">
             <Link to="/platform-admin/requests" className="hover:text-ink transition-colors">Business requests</Link>
+            <Link to="/platform-admin/support" className="hover:text-ink transition-colors">
+              Support tickets{openTickets > 0 && <span className="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-coral text-white">{openTickets}</span>}
+            </Link>
             <span>{user?.name}</span>
             <button onClick={logout} className="hover:text-ink transition-colors">Sign out</button>
             <ThemeToggle />

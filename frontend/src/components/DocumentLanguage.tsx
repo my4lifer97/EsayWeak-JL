@@ -24,6 +24,7 @@ const TITLES: Record<string, TKey> = {
   '/admin/chats': 'navChats',
   '/admin/chatbot': 'chatbotSettings',
   '/admin/settings': 'settings',
+  '/admin/support': 'navSupport',
   '/login': 'loginTitle',
   '/browse': 'browseBusinesses',
   '/account/bookings': 'myBookingsTitle',

@@ -18,6 +18,7 @@ const NAV: { to: string; key: TKey; icon: string }[] = [
   { to: '/admin/chats', key: 'navChats', icon: '💬' },
   { to: '/admin/chatbot', key: 'chatbotSettings', icon: '🤖' },
   { to: '/admin/settings', key: 'settings', icon: '⚙️' },
+  { to: '/admin/support', key: 'navSupport', icon: '🛟' },
 ]
 
 function NavContent({ lang, onNavigate }: { lang: string; onNavigate?: () => void }) {

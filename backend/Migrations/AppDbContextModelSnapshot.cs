@@ -1240,6 +1240,73 @@ namespace BarberSaas.Api.Migrations
                     b.ToTable("SchedulePresetDays");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.SupportTicket", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "CreatedAt");
+
+                    b.HasIndex("Status", "UpdatedAt");
+
+                    b.ToTable("SupportTickets");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.SupportTicketMessage", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FromAdmin")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TicketId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId", "CreatedAt");
+
+                    b.ToTable("SupportTicketMessages");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.WaitlistEntry", b =>
                 {
                     b.Property<string>("Id")
@@ -1778,6 +1845,28 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("SchedulePreset");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.SupportTicket", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.SupportTicketMessage", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.SupportTicket", "Ticket")
+                        .WithMany("Messages")
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.WaitlistEntry", b =>
                 {
                     b.HasOne("BarberSaas.Api.Models.Appointment", "Appointment")
@@ -1931,6 +2020,11 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("Breaks");
 
                     b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.SupportTicket", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

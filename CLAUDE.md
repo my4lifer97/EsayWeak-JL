@@ -240,7 +240,7 @@ Migrations run roughly: `InitialCreate` ... `AddPlatformAdminAndActivityLog` ...
 multi-vertical rename) → `AddBusinessOwnerRequests` → `AddReviews` (adds `Reviews` +
 `Businesses.RatingCount`/`RatingAverage`) → `AddBusinessDiscoveryFields` (adds
 `Businesses.City`/`AddressLine`/`MapUrl`/`IsListed` + indexes) → `AddCustomerOtp` (adds the
-`CustomerOtps` table for phone+OTP login) → … → `AddConversationShownItemIds` (2026-10-13) → `AddAppointmentIsWaitlistCarrier` (2026-10-18) → `AddChatMessages` → `AddChatAttachments` → `AddQuickReplies` → `AddAppointmentAttendance` (2026-10-25) → `AddBusinessPaidUntil` (2026-10-31) → `AddTermsConsent` (2026-11-11: `TermsAcceptedAt`/`TermsVersion` on `Businesses` and `BusinessOwnerRequests`; both sign-up APIs refuse a body without `acceptedTerms: true`), the latest as of this writing. Production does **not** auto-migrate (`db.Database.Migrate()` runs only when
+`CustomerOtps` table for phone+OTP login) → … → `AddConversationShownItemIds` (2026-10-13) → `AddAppointmentIsWaitlistCarrier` (2026-10-18) → `AddChatMessages` → `AddChatAttachments` → `AddQuickReplies` → `AddAppointmentAttendance` (2026-10-25) → `AddBusinessPaidUntil` (2026-10-31) → `AddTermsConsent` (2026-11-11: `TermsAcceptedAt`/`TermsVersion` on `Businesses` and `BusinessOwnerRequests`; both sign-up APIs refuse a body without `acceptedTerms: true`) → `AddSupportTickets` (2026-11-14: `SupportTickets` + `SupportTicketMessages`), the latest as of this writing. Production does **not** auto-migrate (`db.Database.Migrate()` runs only when
 `IsDevelopment()`); a migration-bearing deploy must apply it via the Railway Postgres tunnel
 **before** the code push, not after (see [Deployment (Railway)](#deployment-railway)) — skipping
 that ordering has caused multiple prod outages.
@@ -258,6 +258,8 @@ Cardcom:TerminalNumber      Cardcom terminal number -- billing is disabled (503)
 Cardcom:ApiName             Cardcom API name (sent on LowProfile/Create and GetLpResult)
 Cardcom:ApiPassword         Cardcom API password (sent on the recurring token-charge call only, not on LowProfile/Create)
 Cardcom:MonthlyAmount       Subscription amount in ILS, as a string (default "120")
+Support:Email               Owner Support page contact email; new tickets and owner replies are emailed here (default the project email; blank = no email)
+Support:Phone               Phone shown on the owner Support page (optional, blank hides it)
 Platform:AdminNotificationEmail   Where BusinessOwnerRequestsController emails a best-effort notification on new signup requests (optional -- silently skipped if unset)
 WhatsAppBridge:Url          Base URL of the whatsapp-bridge service (its Railway private URL in production, e.g. http://localhost:3001 locally)
 WhatsAppBridge:Secret       Shared secret between this backend and whatsapp-bridge (checked on both ends, same pattern as CronSecret)

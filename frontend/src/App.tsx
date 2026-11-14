@@ -41,11 +41,13 @@ const ReviewsPage = lazyPage(() => import('./pages/admin/ReviewsPage'))
 const SettingsPage = lazyPage(() => import('./pages/admin/SettingsPage'))
 const ChatbotSettingsPage = lazyPage(() => import('./pages/admin/ChatbotSettingsPage'))
 const ChatsPage = lazyPage(() => import('./pages/admin/ChatsPage'))
+const SupportPage = lazyPage(() => import('./pages/admin/SupportPage'))
 const PlatformAdminLoginPage = lazyPage(() => import('./pages/platform-admin/LoginPage'))
 const PlatformAdminDashboardPage = lazyPage(() => import('./pages/platform-admin/DashboardPage'))
 const PlatformAdminBusinessDetailPage = lazyPage(() => import('./pages/platform-admin/BusinessDetailPage'))
 const PlatformAdminCustomerDetailPage = lazyPage(() => import('./pages/platform-admin/CustomerDetailPage'))
 const PlatformAdminRequestsPage = lazyPage(() => import('./pages/platform-admin/RequestsPage'))
+const PlatformAdminSupportPage = lazyPage(() => import('./pages/platform-admin/SupportPage'))
 
 // A 4xx (unknown slug, deleted record, no access) won't change on a retry -- the default 3 retries
 // with backoff kept "Loading..." on screen ~8s before a not-found message (QA run 2).
@@ -84,6 +86,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/admin/chatbot" element={<ChatbotSettingsPage />} />
         <Route path="/admin/chats" element={<ChatsPage />} />
         <Route path="/admin/settings" element={<SettingsPage />} />
+        <Route path="/admin/support" element={<SupportPage />} />
       </Route>
     </Route>
     {/* Second, parallel entry point alongside the WhatsApp booking-link flow --
@@ -119,6 +122,7 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="/platform-admin/businesses/:id" element={<PlatformAdminBusinessDetailPage />} />
       <Route path="/platform-admin/customers/:id" element={<PlatformAdminCustomerDetailPage />} />
       <Route path="/platform-admin/requests" element={<PlatformAdminRequestsPage />} />
+      <Route path="/platform-admin/support" element={<PlatformAdminSupportPage />} />
     </Route>
     <Route path="*" element={<NotFoundPage />} />
   </Route>

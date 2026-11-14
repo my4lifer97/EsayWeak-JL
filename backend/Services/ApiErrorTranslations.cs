@@ -45,6 +45,18 @@ public static class ApiErrorTranslations
         ["Add your address in Settings first"] = ("أضف عنوانك في الإعدادات أولًا", "הוסיפו קודם את הכתובת בהגדרות"),
         ["You can save up to 100 ready messages"] = ("يمكنك حفظ حتى 100 رسالة جاهزة", "אפשר לשמור עד 100 הודעות מוכנות"),
         ["Write a name and a message"] = ("اكتب اسمًا ورسالة", "כתבו שם והודעה"),
+        // support tickets (SupportController)
+        ["Choose a category"] = ("اختر فئة", "בחרו קטגוריה"),
+        ["Write a subject"] = ("اكتب موضوعًا", "כתבו נושא"),
+        ["The subject is too long"] = ("الموضوع طويل جدًا", "הנושא ארוך מדי"),
+        ["Write what you need help with"] = ("اكتب بماذا تحتاج المساعدة", "כתבו במה אתם צריכים עזרה"),
+        ["Write a message"] = ("اكتب رسالة", "כתבו הודעה"),
+        ["You've opened several tickets today. Please add to an open ticket, or try again tomorrow."] =
+            ("فتحت عدة طلبات اليوم. أضف إلى طلب مفتوح، أو حاول مرة أخرى غدًا.", "פתחת כמה פניות היום. אפשר להוסיף לפנייה פתוחה, או לנסות שוב מחר."),
+        ["This ticket is closed. Open a new ticket if you still need help."] =
+            ("هذا الطلب مغلق. افتح طلبًا جديدًا إذا كنت لا تزال بحاجة إلى مساعدة.", "הפנייה הזו סגורה. פתחו פנייה חדשה אם אתם עדיין צריכים עזרה."),
+        ["This ticket has too many messages. Please open a new ticket."] =
+            ("في هذا الطلب رسائل كثيرة جدًا. يرجى فتح طلب جديد.", "בפנייה הזו יש יותר מדי הודעות. פתחו פנייה חדשה."),
         ["The name is too long"] = ("الاسم طويل جدًا", "השם ארוך מדי"),
         ["Send a photo (JPG, PNG, WEBP) or a PDF, Word or Excel file up to 10MB."] = ("أرسل صورة (JPG أو PNG أو WEBP) أو ملف PDF أو Word أو Excel حتى 10MB.", "שלחו תמונה (JPG,‏ PNG,‏ WEBP) או קובץ PDF,‏ Word או Excel עד 10MB."),
         ["This service can't be booked"] = ("لا يمكن حجز هذه الخدمة", "אי אפשר להזמין את השירות הזה"),

@@ -28,6 +28,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
     public DbSet<QuickReply> QuickReplies => Set<QuickReply>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportTicketMessage> SupportTicketMessages => Set<SupportTicketMessage>();
     public DbSet<BusinessEmailOtp> BusinessEmailOtps => Set<BusinessEmailOtp>();
     public DbSet<BusinessOwnerRequestEmailOtp> BusinessOwnerRequestEmailOtps => Set<BusinessOwnerRequestEmailOtp>();
     public DbSet<BusinessPasswordResetOtp> BusinessPasswordResetOtps => Set<BusinessPasswordResetOtp>();
@@ -342,6 +344,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<QuickReply>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SupportTicket>()
+            .HasOne(x => x.Business).WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SupportTicket>().Property(x => x.Category).HasConversion<string>().HasMaxLength(20);
+        b.Entity<SupportTicket>().Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.Entity<SupportTicket>().Ignore(x => x.Reference);
+        b.Entity<SupportTicket>().HasIndex(x => new { x.BusinessId, x.CreatedAt });
+        b.Entity<SupportTicket>().HasIndex(x => new { x.Status, x.UpdatedAt });
+        b.Entity<SupportTicketMessage>()
+            .HasOne(x => x.Ticket).WithMany(x => x.Messages)
+            .HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SupportTicketMessage>().HasIndex(x => new { x.TicketId, x.CreatedAt });
         b.Entity<WhatsAppLinkToken>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
