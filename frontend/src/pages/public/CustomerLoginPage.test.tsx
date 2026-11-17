@@ -35,8 +35,20 @@ describe('CustomerLoginPage', () => {
     await userEvent.type(screen.getByPlaceholderText('+1234567890'), '+15551234567')
     await userEvent.click(screen.getByRole('button', { name: 'Send Code' }))
 
-    await waitFor(() => expect(requestOtp).toHaveBeenCalledWith('+15551234567'))
+    await waitFor(() => expect(requestOtp).toHaveBeenCalledWith('+15551234567', undefined))
     expect(screen.getByText('123456')).toBeInTheDocument() // dev hint shows the code
+  })
+
+  it('asks the business from next to send the code on WhatsApp, and says so', async () => {
+    const requestOtp = vi.fn().mockResolvedValue({ isNewCustomer: false, channel: 'whatsapp', businessName: 'Jam Barber' })
+    mockAuth({ requestOtp })
+    renderPage('/login?next=%2Fjam%2Fbook')
+
+    await userEvent.type(screen.getByPlaceholderText('+1234567890'), '+15551234567')
+    await userEvent.click(screen.getByRole('button', { name: 'Send Code' }))
+
+    await waitFor(() => expect(requestOtp).toHaveBeenCalledWith('+15551234567', 'jam'))
+    expect(screen.getByText('We sent the code on WhatsApp from Jam Barber')).toBeInTheDocument()
   })
 
   it('shows the name fields only for a new customer, and verifies with them', async () => {

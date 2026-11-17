@@ -6,6 +6,7 @@ public static class I18nService
     {
         ["EN"] = new()
         {
+            ["whatsapp.loginCode"] = "Your {businessName} login code: {code}\n\nIt expires in {minutes} minutes. Don't share it with anyone.",
             ["reminder.message"] = "Hi {customerName}! Reminder: your appointment with {businessName} is tomorrow at {time} for {service}.\n\nTo edit or cancel: {cancelUrl}",
             ["reminder.message.soon"] = "Hi {customerName}! Reminder: your appointment with {businessName} is today at {time} for {service}, starting in a few hours.\n\nTo edit or cancel: {cancelUrl}",
             ["whatsapp.selectService"] = "Hi! I'm {businessName}'s booking assistant. Which service would you like?\n\n{list}\n\nReply with the number.",
@@ -76,6 +77,7 @@ public static class I18nService
         },
         ["AR"] = new()
         {
+            ["whatsapp.loginCode"] = "رمز الدخول الخاص بك في {businessName}: {code}\n\nتنتهي صلاحيته خلال {minutes} دقائق. لا تشاركه مع أي شخص.",
             ["reminder.message"] = "مرحبًا {customerName}! تذكير: موعدك مع {businessName} غدًا الساعة {time} لخدمة {service}.\n\nللتعديل أو الإلغاء: {cancelUrl}",
             ["reminder.message.soon"] = "مرحبًا {customerName}! تذكير: موعدك مع {businessName} اليوم الساعة {time} لخدمة {service}، يبدأ خلال بضع ساعات.\n\nللتعديل أو الإلغاء: {cancelUrl}",
             ["whatsapp.selectService"] = "مرحبًا! أنا مساعد حجز {businessName}. ما هي الخدمة التي تريدها؟\n\n{list}\n\nأرسل الرقم للاختيار.",
@@ -140,6 +142,7 @@ public static class I18nService
         },
         ["HE"] = new()
         {
+            ["whatsapp.loginCode"] = "קוד הכניסה שלך ל-{businessName}: {code}\n\nהקוד בתוקף ל-{minutes} דקות. אין למסור אותו לאף אחד.",
             ["reminder.message"] = "שלום {customerName}! תזכורת: התור שלך אצל {businessName} מחר בשעה {time} לשירות {service}.\n\nלעריכה או ביטול: {cancelUrl}",
             ["reminder.message.soon"] = "שלום {customerName}! תזכורת: התור שלך אצל {businessName} היום בשעה {time} לשירות {service}, מתחיל בעוד כמה שעות.\n\nלעריכה או ביטול: {cancelUrl}",
             ["whatsapp.selectService"] = "שלום! אני עוזר התורים של {businessName}. איזה שירות תרצה?\n\n{list}\n\nהשב עם המספר.",

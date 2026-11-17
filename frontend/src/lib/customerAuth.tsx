@@ -5,10 +5,12 @@ import { clearImpersonationMarker } from './impersonation'
 
 interface CustomerUser { id: string; name: string; familyName: string; phone: string }
 interface WhatsAppLoginResult { businessSlug: string; itemId: string }
+// channel: where the code went -- 'whatsapp' (that business's bot) or 'sms'.
+export interface OtpRequestResult { isNewCustomer: boolean; devOtp?: string; channel?: 'whatsapp' | 'sms'; businessName?: string | null }
 interface CustomerAuthCtx {
   user: CustomerUser | null
   loginWithWhatsAppToken: (token: string) => Promise<WhatsAppLoginResult>
-  requestOtp: (phone: string) => Promise<{ isNewCustomer: boolean; devOtp?: string }>
+  requestOtp: (phone: string, businessSlug?: string) => Promise<OtpRequestResult>
   verifyOtp: (phone: string, otp: string, name?: string, familyName?: string) => Promise<void>
   logout: () => void
   isAuthenticated: boolean
@@ -58,8 +60,9 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   // Direct phone+OTP login -- a second, parallel entry point alongside WhatsApp (mainly for a
   // future native mobile app, which can't rely on the customer having already messaged the
   // business on WhatsApp).
-  async function requestOtp(phone: string) {
-    const { data } = await customerApi.post('/customer/auth/otp', { phone })
+  // businessSlug: the business whose WhatsApp bot sends the code (there's no SMS number).
+  async function requestOtp(phone: string, businessSlug?: string): Promise<OtpRequestResult> {
+    const { data } = await customerApi.post('/customer/auth/otp', { phone, businessSlug })
     return data
   }
 

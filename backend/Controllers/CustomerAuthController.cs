@@ -14,7 +14,7 @@ namespace BarberSaas.Api.Controllers;
 // customer already messaged us on WhatsApp") has a normal sign-in of its own.
 [ApiController]
 [Route("api/customer/auth")]
-public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, WhatsAppBookingTokenService bookingTokens, IOtpSender otpSender, IWebHostEnvironment env, IConfiguration config) : ControllerBase
+public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, WhatsAppBookingTokenService bookingTokens, IOtpSender otpSender, IWhatsAppSender whatsApp, IWebHostEnvironment env, IConfiguration config, ILogger<CustomerAuthController> log) : ControllerBase
 {
     private const int OtpCooldownSeconds = 45;
     private const int OtpMaxPerHour = 5;
@@ -55,27 +55,83 @@ public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, Wha
         // checks, so a "please wait" doesn't use up the IP's quota (QA run 7).
         if (quota.RefuseIfOver(HttpContext, "otp", quota.OtpPerIpPerHour) is { } refused) return refused;
 
+        // Where the code goes. WhatsApp, through the bot of the business the customer came from
+        // (or CustomerAuth:OtpBusinessSlug, one business whose bot also serves the general login),
+        // since no SMS number exists. SMS only when Twilio:FromNumber is set.
+        var sender = await OtpBusinessAsync(req.BusinessSlug);
+        var smsConfigured = !string.IsNullOrEmpty(config["Twilio:FromNumber"]);
+        if (sender is null && !smsConfigured && !env.IsDevelopment())
+            return BadRequest(new { error = "To sign in, open the login from your business's page", code = "no_business" });
+
         var isNew = !await db.CustomerAccounts.AnyAsync(a => a.Phone == phone);
 
         var isReviewer = phone == ReviewerPhone;
         var code = isReviewer
             ? config["CustomerAuth:ReviewerCode"]!
             : System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-        db.CustomerOtps.Add(new CustomerOtp
+        var otp = new CustomerOtp
         {
             Phone = phone,
             CodeHash = BCrypt.Net.BCrypt.HashPassword(code),
             ExpiresAt = DateTime.UtcNow.AddMinutes(OtpExpiryMinutes),
-        });
+        };
+        db.CustomerOtps.Add(otp);
         await db.SaveChangesAsync();
 
-        // The reviewer phone always gets the fixed ReviewerCode -- sending it a real SMS on every
-        // request would text a real phone number that has nothing to do with app review.
+        // The reviewer phone always gets the fixed ReviewerCode -- sending it a real message on
+        // every request would reach a real phone number that has nothing to do with app review.
+        var channel = sender is not null ? "whatsapp" : "sms";
         if (!isReviewer)
-            await otpSender.SendAsync(phone, code);
+        {
+            try
+            {
+                if (sender is not null)
+                {
+                    var lang = Request.Headers["X-Lang"].ToString().ToUpperInvariant();
+                    if (lang is not ("EN" or "AR" or "HE")) lang = sender.Language.ToString();
+                    var text = I18nService.T(lang, "whatsapp.loginCode", new()
+                    {
+                        ["businessName"] = sender.Name,
+                        ["code"] = code,
+                        ["minutes"] = OtpExpiryMinutes.ToString(),
+                    });
+                    await whatsApp.SendAsync(sender, phone, text);
+                }
+                else
+                    await otpSender.SendAsync(phone, code);
+            }
+            catch (Exception ex) when (!env.IsDevelopment())
+            {
+                // Bot not linked or bridge down. The code was never delivered, so drop it: the
+                // customer can try again at once instead of waiting out the cooldown for nothing.
+                log.LogWarning(ex, "Login code send failed via {Channel} for business {BusinessId}", channel, sender?.Id);
+                db.CustomerOtps.Remove(otp);
+                await db.SaveChangesAsync();
+                return StatusCode(503, new { error = "Could not send the code right now. Try again in a few minutes" });
+            }
+            catch (Exception ex)
+            {
+                // Local dev usually has no linked bot; the code is shown on screen (devOtp) anyway.
+                log.LogWarning(ex, "Login code send failed (dev, ignored)");
+            }
+        }
 
         string? devOtp = env.IsDevelopment() ? code : null;
-        return Ok(new { isNewCustomer = isNew, devOtp });
+        return Ok(new { isNewCustomer = isNew, devOtp, channel, businessName = sender?.Name });
+    }
+
+    // The business whose WhatsApp bot sends the login code: the one named in the request, else
+    // the configured fallback. A disabled business sends nothing.
+    private async Task<Business?> OtpBusinessAsync(string? slug)
+    {
+        foreach (var candidate in new[] { slug, config["CustomerAuth:OtpBusinessSlug"] })
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            var s = candidate.Trim().ToLowerInvariant();
+            var business = await db.Businesses.FirstOrDefaultAsync(b => b.Slug == s && !b.IsDisabled);
+            if (business is not null) return business;
+        }
+        return null;
     }
 
     [HttpPost("verify")]
@@ -229,5 +285,5 @@ public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, Wha
 }
 
 public record WhatsAppLoginRequest(string Token);
-public record RequestCustomerOtpRequest(string Phone);
+public record RequestCustomerOtpRequest(string Phone, string? BusinessSlug = null);
 public record VerifyCustomerOtpRequest(string Phone, string Otp, string? Name, string? FamilyName);

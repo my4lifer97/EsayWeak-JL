@@ -18,6 +18,9 @@ export default function CustomerLoginPage() {
   // Only a path inside this site: "//evil.com" or "https://..." sent people elsewhere after login (QA run 6).
   const wanted = params.get('next')
   const next = wanted && wanted.startsWith('/') && !wanted.startsWith('//') && !wanted.startsWith('/\\') ? wanted : '/browse'
+  // The business whose WhatsApp bot sends the code: ?business=, else the first part of next
+  // (/{slug}/book). The server ignores a name that isn't a business (/browse, /account).
+  const businessSlug = params.get('business') || (wanted ? next.split(/[/?#]/)[1] : undefined) || undefined
 
   const [view, setView] = useState<View>('phone')
   const [phone, setPhone] = useState('')
@@ -26,14 +29,16 @@ export default function CustomerLoginPage() {
   const [familyName, setFamilyName] = useState('')
   const [isNewCustomer, setIsNewCustomer] = useState(false)
   const [devOtp, setDevOtp] = useState<string | null>(null)
+  const [sentVia, setSentVia] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault(); setLoading(true); setError('')
     try {
-      const data = await requestOtp(phone)
+      const data = await requestOtp(phone, businessSlug)
       setIsNewCustomer(data.isNewCustomer)
+      setSentVia(data.channel === 'whatsapp' ? t(lang, 'otpSentWhatsApp').replace('{business}', data.businessName ?? '') : null)
       if (data.devOtp) { setDevOtp(data.devOtp); setOtp(data.devOtp) }
       setView('otp')
     } catch (err: unknown) {
@@ -98,7 +103,7 @@ export default function CustomerLoginPage() {
                   {t(lang, 'devHint')} <span className="font-mono font-bold">{devOtp}</span>
                 </div>
               ) : (
-                <p className="text-muted text-sm text-center mb-4">{t(lang, 'otpSent')}</p>
+                <p className="text-muted text-sm text-center mb-4">{sentVia ?? t(lang, 'otpSent')}</p>
               )}
 
               <form onSubmit={handleVerifyOtp} className="space-y-4">

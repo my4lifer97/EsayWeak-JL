@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
 using BarberSaas.Api.Controllers;
@@ -200,6 +202,100 @@ public class CustomerAuthControllerTests : IntegrationTestBase
         var body = await resp.Content.ReadFromJsonAsync<RequestOtpResponse>();
         Assert.True(body!.IsNewCustomer);
         Assert.False(string.IsNullOrWhiteSpace(body.DevOtp)); // Development env -- see AuthController's devCode convention
+    }
+
+    private record OtpChannelResponse(string? DevOtp, string Channel, string? BusinessName);
+    private record OtpErrorResponse(string Error, string? Code);
+
+    [Fact]
+    public async Task RequestOtp_WithBusinessSlug_SendsTheCodeOnThatBusinessesWhatsApp()
+    {
+        var (businessId, slug, _) = await SeedBusinessAndService("otp-wa-1@example.com", "otp-wa-1");
+
+        var resp = await Client.PostAsJsonAsync("/api/customer/auth/otp", new RequestCustomerOtpRequest("+15558881001", slug));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var body = await resp.Content.ReadFromJsonAsync<OtpChannelResponse>();
+        Assert.Equal("whatsapp", body!.Channel);
+        Assert.Equal("Business", body.BusinessName);
+        var sent = Assert.Single(Factory.WhatsAppSender.Sent, m => m.Phone == "+15558881001");
+        Assert.Equal(businessId, sent.BusinessId);
+        Assert.Contains(body.DevOtp!, sent.Message);
+    }
+
+    [Fact]
+    public async Task RequestOtp_WhatsAppCode_UsesTheCustomersLanguage()
+    {
+        var (_, slug, _) = await SeedBusinessAndService("otp-wa-2@example.com", "otp-wa-2");
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/customer/auth/otp")
+        {
+            Content = JsonContent.Create(new RequestCustomerOtpRequest("+15558881002", slug)),
+        };
+        req.Headers.Add("X-Lang", "HE");
+
+        var resp = await Client.SendAsync(req);
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var sent = Assert.Single(Factory.WhatsAppSender.Sent, m => m.Phone == "+15558881002");
+        Assert.Contains("קוד הכניסה", sent.Message);
+    }
+
+    [Fact]
+    public async Task RequestOtp_UnknownSlug_SendsNoWhatsApp()
+    {
+        var resp = await Client.PostAsJsonAsync("/api/customer/auth/otp", new RequestCustomerOtpRequest("+15558881003", "no-such-business"));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode); // Development: the code is on screen
+        Assert.Equal("sms", (await resp.Content.ReadFromJsonAsync<OtpChannelResponse>())!.Channel);
+        Assert.DoesNotContain(Factory.WhatsAppSender.Sent, m => m.Phone == "+15558881003");
+    }
+
+    [Fact]
+    public async Task RequestOtp_NoSlug_UsesTheConfiguredFallbackBusiness()
+    {
+        var (businessId, slug, _) = await SeedBusinessAndService("otp-wa-4@example.com", "otp-wa-4");
+        using var factory = Factory.WithWebHostBuilder(b => b.UseSetting("CustomerAuth:OtpBusinessSlug", slug));
+        using var client = factory.CreateClient();
+
+        var resp = await client.PostAsJsonAsync("/api/customer/auth/otp", new RequestCustomerOtpRequest("+15558881004"));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var sender = (Fakes.FakeWhatsAppSender)factory.Services.GetRequiredService<IWhatsAppSender>();
+        Assert.Equal(businessId, Assert.Single(sender.Sent, m => m.Phone == "+15558881004").BusinessId);
+    }
+
+    [Fact]
+    public async Task RequestOtp_Production_NoBusinessAndNoSms_RefusesInsteadOfSendingNothing()
+    {
+        using var factory = Factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        using var client = factory.CreateClient();
+
+        var resp = await client.PostAsJsonAsync("/api/customer/auth/otp", new RequestCustomerOtpRequest("+15558881005"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        Assert.Equal("no_business", (await resp.Content.ReadFromJsonAsync<OtpErrorResponse>())!.Code);
+        using var db = Db();
+        Assert.False(await db.CustomerOtps.AnyAsync(o => o.Phone == "+15558881005"));
+    }
+
+    [Fact]
+    public async Task RequestOtp_Production_WhatsAppSendFails_Returns503AndAllowsAnImmediateRetry()
+    {
+        var (_, slug, _) = await SeedBusinessAndService("otp-wa-6@example.com", "otp-wa-6");
+        using var factory = Factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        using var client = factory.CreateClient();
+        var sender = (Fakes.FakeWhatsAppSender)factory.Services.GetRequiredService<IWhatsAppSender>();
+        sender.ShouldFail = true;
+
+        var first = await client.PostAsJsonAsync("/api/customer/auth/otp", new RequestCustomerOtpRequest("+15558881006", slug));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, first.StatusCode);
+
+        sender.ShouldFail = false;
+        var retry = await client.PostAsJsonAsync("/api/customer/auth/otp", new RequestCustomerOtpRequest("+15558881006", slug));
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode); // not 429: the failed code was dropped
+        var body = await retry.Content.ReadFromJsonAsync<OtpChannelResponse>();
+        Assert.Null(body!.DevOtp); // never on screen outside Development
+        Assert.Single(sender.Sent, m => m.Phone == "+15558881006");
     }
 
     [Fact]

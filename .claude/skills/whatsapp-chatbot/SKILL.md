@@ -450,12 +450,20 @@ messaged us on WhatsApp" as its only sign-in — a mobile client needs a normal,
 drive itself. The API is plain JSON-in/JWT-out already (no cookies, no web-only assumptions), so
 it needs no backend changes to be consumed by a mobile client later.
 
-Flow: `POST /api/customer/auth/otp` `{ phone }` generates a 6-digit code (bcrypt-hashed in
+Flow: `POST /api/customer/auth/otp` `{ phone, businessSlug? }` generates a 6-digit code (bcrypt-hashed in
 `CustomerOtp`, 10-minute expiry, 45s cooldown + 5/hour cap — same limits as `AuthController`'s
-business-side email codes), sends it via `IOtpSender` (`TwilioOtpSender` over Twilio's
-**Programmable SMS** API — not WhatsApp, since no business is identified yet at this point — when
-`Twilio:FromNumber` is configured, else `DevOtpSender` no-ops and the code comes back as `devOtp`
-in Development, matching `AuthController`'s `devCode` convention). A fixed reviewer phone/code
+business-side email codes). **Where it goes (2026-11-17):** on WhatsApp (`whatsapp.loginCode`, in
+the request's `X-Lang`, else the business's `Language`) through the bot of the business named by
+`businessSlug` (not disabled), else of `CustomerAuth:OtpBusinessSlug` (an optional fallback business
+whose bot serves the general `/login`); with neither, by SMS via `IOtpSender` (`TwilioOtpSender`,
+only when `Twilio:FromNumber` is set, which prod never had). No business and no SMS outside
+Development → 400 `{ code: "no_business" }` instead of a silent "sent". A failed send outside
+Development drops the code and returns 503, so the retry isn't held by the cooldown. In Development
+a failed send is ignored and the code comes back as `devOtp` (`AuthController`'s `devCode`
+convention). The response carries `channel` (`whatsapp`/`sms`) and `businessName`. The frontend
+takes the slug from `?business=` or the first segment of `?next=` (`/{slug}/book`); browse cards
+pass `?business=`. The home-page / account-nav login has no business, so it works only once
+`CustomerAuth__OtpBusinessSlug` is set. A fixed reviewer phone/code
 pair (`CustomerAuth:ReviewerPhone` / `CustomerAuth:ReviewerCode`) always succeeds without sending a
 real SMS, for app-store reviewer logins once the mobile app exists. **Off unless both are set**
 (2026-10-18; it used to be a hard-coded `0501234567` / `123456`, live in production). The code is

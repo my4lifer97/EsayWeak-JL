@@ -193,7 +193,7 @@ export default function BrowseBusinessesPage() {
                     </div>
                     <button
                       disabled={pending === b.slug}
-                      onClick={() => isAuthenticated ? toggleFollow(b.slug, b.isFollowed) : navigate('/login?next=/browse')}
+                      onClick={() => isAuthenticated ? toggleFollow(b.slug, b.isFollowed) : navigate(`/login?next=/browse&business=${encodeURIComponent(b.slug)}`)}
                       className={`shrink-0 text-sm font-medium px-4 py-2 rounded-xl transition-colors disabled:opacity-50 ${
                         b.isFollowed
                           ? 'bg-teal-tint text-ink border border-line hover:bg-teal-tint/70'
