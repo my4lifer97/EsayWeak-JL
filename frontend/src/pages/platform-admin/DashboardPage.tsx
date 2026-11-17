@@ -6,6 +6,7 @@ import { usePlatformAdminAuth } from '../../lib/platformAdminAuth'
 import ThemeToggle from '../../components/ThemeToggle'
 import OwnerEmailHealthBanner from '../../components/platform-admin/OwnerEmailHealthBanner'
 import PaidPeriodEndedBanner from '../../components/platform-admin/PaidPeriodEndedBanner'
+import PlatformWhatsAppCard from '../../components/platform-admin/PlatformWhatsAppCard'
 
 type BusinessSummary = { id: string; name: string; email: string; slug: string; subscriptionStatus: string }
 type CustomerSummary = { id: string; name: string; familyName: string; phone: string }
@@ -79,6 +80,7 @@ export default function PlatformAdminDashboardPage() {
 
         <OwnerEmailHealthBanner />
         <PaidPeriodEndedBanner />
+        <PlatformWhatsAppCard />
 
         <div className="grid md:grid-cols-2 gap-6">
           <section className="bg-surface border border-line rounded-2xl p-5">

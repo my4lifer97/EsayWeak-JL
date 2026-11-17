@@ -453,6 +453,28 @@ public class PlatformAdminController(
         return Ok(new { b.Id, b.WhatsAppNumber, bridgeUnreachable });
     }
 
+    // The platform's own WhatsApp number (PlatformWhatsApp): sends customer login codes for
+    // logins that don't come from a business page. Same bridge flow as a business's link above,
+    // but nothing is stored here -- the bridge's session is the only state.
+    [HttpGet("platform-whatsapp/status")]
+    [Authorize(Policy = "PlatformAdminOnly")]
+    public async Task<IActionResult> GetPlatformWhatsAppStatus() =>
+        Ok(await whatsAppBridge.GetStatusAsync(PlatformWhatsApp.SessionId));
+
+    [HttpPost("platform-whatsapp/link")]
+    [Authorize(Policy = "PlatformAdminOnly")]
+    public async Task<IActionResult> StartPlatformWhatsAppLink() =>
+        Ok(await whatsAppBridge.StartLinkAsync(PlatformWhatsApp.SessionId));
+
+    [HttpDelete("platform-whatsapp/link")]
+    [Authorize(Policy = "PlatformAdminOnly")]
+    public async Task<IActionResult> UnlinkPlatformWhatsApp()
+    {
+        await whatsAppBridge.UnlinkAsync(PlatformWhatsApp.SessionId);
+        logger.LogInformation("Platform admin {AdminId} unlinked the platform WhatsApp number", AdminId);
+        return Ok();
+    }
+
     // Backs the platform-admin panel's owner-email composer: the admin picks exactly which pieces
     // (username, password, chatbot link, any combination) to include, previews the exact text, and
     // this just sends whatever was composed -- no server-side templating, so the preview the admin

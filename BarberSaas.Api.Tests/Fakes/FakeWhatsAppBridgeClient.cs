@@ -13,8 +13,13 @@ public class FakeWhatsAppBridgeClient : IWhatsAppBridgeClient
     public List<SentMessage> Sent { get; } = [];
     public WhatsAppLinkStatusDto StatusToReturn { get; set; } = new("qr", "data:image/png;base64,fake", null);
 
+    // Session names whose sends fail, like a bridge session that isn't linked.
+    public HashSet<string> FailSendsFor { get; } = [];
+
     public Task SendAsync(string businessId, string toPhone, string message)
     {
+        if (FailSendsFor.Contains(businessId))
+            return Task.FromException(new HttpRequestException("Response status code does not indicate success: 409 (Conflict)."));
         Sent.Add(new SentMessage(businessId, toPhone, message));
         return Task.CompletedTask;
     }

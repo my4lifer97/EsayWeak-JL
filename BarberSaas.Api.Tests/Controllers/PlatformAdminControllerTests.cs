@@ -312,6 +312,22 @@ public class PlatformAdminControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task PlatformWhatsApp_LinkStatusUnlink_UseThePlatformSessionAndNeedAnAdmin()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client.GetAsync("/api/platform-admin/platform-whatsapp/status")).StatusCode);
+        var businessToken = await RegisterAndLoginBusiness("pw-owner@example.com", "pw-owner-shop");
+        Authorize(Client, businessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client.PostAsync("/api/platform-admin/platform-whatsapp/link", null)).StatusCode);
+
+        Authorize(Client, await BootstrapAdmin());
+        var link = await Client.PostAsync("/api/platform-admin/platform-whatsapp/link", null);
+        Assert.Equal(HttpStatusCode.OK, link.StatusCode);
+        Assert.Equal("qr", (await link.Content.ReadFromJsonAsync<WhatsAppLinkStatusDto>())!.State);
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync("/api/platform-admin/platform-whatsapp/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync("/api/platform-admin/platform-whatsapp/link")).StatusCode);
+    }
+
+    [Fact]
     public async Task StartWhatsAppLink_BridgeDown_Returns503WithAReadableMessage()
     {
         var adminToken = await BootstrapAdmin();

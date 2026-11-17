@@ -228,6 +228,8 @@ public class WhatsAppController(
     [RequireBridgeSecret]
     public async Task<IActionResult> BridgeInbound([FromBody] BridgeInboundRequest req)
     {
+        // The platform number only sends login codes; nobody is there to answer.
+        if (req.BusinessId == PlatformWhatsApp.SessionId) return Ok(new BridgeInboundResponse(null));
         // The bridge names the business up front, so the per-customer lock (see ConversationLocks)
         // can cover this whole request, business lookup included.
         var fromPhone = PhoneNormalizer.Normalize(req.FromPhone);
@@ -335,6 +337,7 @@ public class WhatsAppController(
     [RequireBridgeSecret]
     public async Task<IActionResult> BridgeOutgoing([FromBody] BridgeOutgoingRequest req)
     {
+        if (req.BusinessId == PlatformWhatsApp.SessionId) return Ok(new { ok = true, recorded = false });
         var toPhone = PhoneNormalizer.Normalize(req.ToPhone);
         var message = req.Message.Replace("\0", "").Trim();
         if (toPhone.Length == 0 || message.Length == 0) return BadRequest(new { error = "Invalid request" });

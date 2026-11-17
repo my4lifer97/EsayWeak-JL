@@ -84,7 +84,6 @@ public static class ApiErrorTranslations
         ["Invalid email or password"] = ("البريد الإلكتروني أو كلمة المرور غير صحيحة", "אימייל או סיסמה שגויים"),
         ["Invalid or expired code"] = ("الرمز غير صالح أو منتهي الصلاحية", "הקוד שגוי או שפג תוקפו"),
         ["Invalid or expired verification code"] = ("رمز التحقق غير صالح أو منتهي الصلاحية", "קוד האימות שגוי או שפג תוקפו"),
-        ["To sign in, open the login from your business's page"] = ("لتسجيل الدخول، افتح صفحة تسجيل الدخول من صفحة العمل الخاص بك", "כדי להתחבר, פתחו את ההתחברות מהעמוד של העסק"),
         ["Could not send the code right now. Try again in a few minutes"] = ("تعذر إرسال الرمز الآن. حاول مرة أخرى بعد بضع دقائق", "לא הצלחנו לשלוח את הקוד כרגע. נסו שוב בעוד כמה דקות"),
         ["Please wait before requesting another code"] = ("يرجى الانتظار قبل طلب رمز آخر", "נא להמתין לפני בקשת קוד נוסף"),
         ["Password must be at least 6 characters"] = ("يجب أن تتكون كلمة المرور من 6 أحرف على الأقل", "הסיסמה חייבת להכיל לפחות 6 תווים"),
