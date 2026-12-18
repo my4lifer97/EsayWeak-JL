@@ -2,11 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- The old Railway address moves visitors to the real domain, same path and query, before
-         anything loads. `serve` can't redirect by host, so it happens here. -->
+    <!-- Old addresses (the Railway host and www/apex esayweek.co.il, used before the Torlink
+         rename) move visitors to the real address, same path and query, before anything loads,
+         so links already sent on WhatsApp keep working. `serve` can't redirect by host, so it
+         happens here. -->
     <script>
-      if (location.hostname === 'frontend-production-5885.up.railway.app')
-        location.replace('https://www.esayweek.co.il' + location.pathname + location.search + location.hash);
+      if (['frontend-production-5885.up.railway.app', 'www.esayweek.co.il', 'esayweek.co.il'].indexOf(location.hostname) >= 0)
+        location.replace('https://torlink.esayweek.co.il' + location.pathname + location.search + location.hash);
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
