@@ -212,10 +212,10 @@ describe('OwnerEmailComposer editing', () => {
     renderWith(() => {})
     const box = bodyBox()
     await userEvent.clear(box)
-    await userEvent.type(box, "Here's your EsayWeek account: see you soon")
+    await userEvent.type(box, `Here's your ${BRAND_NAME} account: see you soon`)
     await userEvent.click(screen.getByRole('checkbox', { name: /Username/ }))
 
-    expect(bodyBox().value).toBe("Here's your EsayWeek account: see you soon")
+    expect(bodyBox().value).toBe(`Here's your ${BRAND_NAME} account: see you soon`)
     await userEvent.click(screen.getByText('Rebuild the body'))
     expect(bodyBox().value).toContain('(nothing selected yet)')
   })

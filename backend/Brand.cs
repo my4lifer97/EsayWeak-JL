@@ -4,5 +4,5 @@ namespace BarberSaas.Api;
 // frontend's src/lib/brand.ts, then the domain settings (AppUrl, OwnerEmail:FromEmail, ...).
 public static class Brand
 {
-    public const string Name = "EsayWeek";
+    public const string Name = "Torlink";
 }
