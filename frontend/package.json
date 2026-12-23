@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:app": "tsc -b && vite build --mode app",
+    "cap:sync": "cap sync android",
     "lint": "oxlint",
     "preview": "vite preview",
     "start": "serve -s dist -l $PORT",
@@ -15,8 +17,11 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/cli": "^8.5.2",
     "@capacitor/core": "^8.5.2",
+    "@fontsource-variable/rubik": "^5.3.1",
     "@tanstack/react-query": "^5.101.1",
     "axios": "^1.18.1",
     "date-fns": "^4.4.0",

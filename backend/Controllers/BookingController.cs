@@ -57,7 +57,9 @@ public class BookingController(
             business.RatingCount, business.RatingAverage,
             await availability.GetOpenDates(business.Id, 60),
             await availability.GetUpcomingHours(business.Id, 7),
-            bookingRules.AcceptsBookings(business)));
+            bookingRules.AcceptsBookings(business),
+            await db.BusinessTypeDefinitions.Where(t => t.Id == business.BusinessTypeId).Select(t => t.Key).FirstOrDefaultAsync(),
+            await db.Follows.CountAsync(f => f.BusinessId == business.Id)));
     }
 
     [HttpGet("availability")]

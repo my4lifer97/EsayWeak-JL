@@ -36,6 +36,8 @@ public static class ApiErrorTranslations
         // chats
         ["Write a message first"] = ("اكتب رسالة أولًا", "יש לכתוב הודעה קודם"),
         ["This message is too long"] = ("هذه الرسالة طويلة جدًا", "ההודעה ארוכה מדי"),
+        ["You're sending messages too fast. Please wait a moment."] = ("أنت ترسل الرسائل بسرعة كبيرة. يرجى الانتظار لحظة.", "אתם שולחים הודעות מהר מדי. המתינו רגע."),
+        ["You've sent too many files today. Please try again tomorrow."] = ("أرسلت ملفات كثيرة اليوم. يرجى المحاولة غدًا.", "שלחתם יותר מדי קבצים היום. נסו שוב מחר."),
         ["This chat has ended"] = ("انتهت هذه المحادثة", "השיחה הזו הסתיימה"),
         ["Unknown message"] = ("رسالة غير معروفة", "הודעה לא מוכרת"),
         ["Add your services first"] = ("أضف خدماتك أولًا", "הוסיפו קודם את השירותים שלכם"),
@@ -91,6 +93,8 @@ public static class ApiErrorTranslations
         ["Current password is incorrect"] = ("كلمة المرور الحالية غير صحيحة", "הסיסמה הנוכחית שגויה"),
         ["Choose a password different from your current one"] = ("اختر كلمة مرور مختلفة عن الحالية", "בחרו סיסמה שונה מהסיסמה הנוכחית"),
         ["This account has been disabled. Contact support."] = ("تم تعطيل هذا الحساب. تواصل مع الدعم.", "החשבון הזה הושבת. פנו לתמיכה."),
+        ["Please sign in again."] = ("يرجى تسجيل الدخول مرة أخرى.", "נא להתחבר שוב."),
+        ["This can't be done while logged in as the customer."] = ("لا يمكن القيام بذلك أثناء تسجيل الدخول كالعميل.", "אי אפשר לעשות זאת כשמחוברים בתור הלקוח."),
         ["Your password was changed. Please sign in again."] = ("تم تغيير كلمة المرور. يرجى تسجيل الدخول مرة أخرى.", "הסיסמה שונתה. נא להתחבר שוב."),
         ["You must set a new password before continuing."] = ("يجب تعيين كلمة مرور جديدة قبل المتابعة.", "יש לבחור סיסמה חדשה לפני שממשיכים."),
         ["Please verify your email before signing in."] = ("يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.", "נא לאמת את האימייל לפני ההתחברות."),

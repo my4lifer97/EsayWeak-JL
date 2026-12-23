@@ -47,6 +47,21 @@ public class SupportTicketsTests : IntegrationTestBase
         return (await resp.Content.ReadFromJsonAsync<SupportController.OwnerTicketDto>())!;
     }
 
+    // Google Play: an owner must be able to ask for account deletion from inside the app.
+    [Fact]
+    public async Task OwnerCanAskToDeleteTheirAccount_WithItsOwnCategory()
+    {
+        var owner = await OwnerToken("support-delete");
+
+        var resp = await Client.SendAsync(As(owner, HttpMethod.Post, "/api/admin/support/tickets",
+            new { category = "DeleteAccount", subject = "Please delete my account", message = "Closing the shop" }));
+
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        var ticket = (await resp.Content.ReadFromJsonAsync<SupportController.OwnerTicketDto>())!;
+        Assert.Equal("DeleteAccount", ticket.Category);
+        Assert.Single(Factory.Email.Sent, e => e.Subject.Contains(ticket.Reference) && e.Body.Contains("Delete my account"));
+    }
+
     [Fact]
     public async Task OwnerOpensTicket_EmailsSupport_AndAdminSeesIt()
     {

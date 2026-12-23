@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import NewAppointmentModal from '../../components/admin/NewAppointmentModal'
+import ReadyMessagesModal from '../../components/admin/ReadyMessagesModal'
+import { api } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import { itemName } from '../../lib/i18n'
+import { Attached } from '../customer/Bookings'
+import { Empty } from '../customer/parts'
+import Icon from '../icons'
+import Chat, { ChatList } from '../shared/Chat'
+import { tr } from '../strings'
+import { Avatar, Head, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
+import { websiteUrl } from './Hub'
+import { useComing, useOwnerChats } from './data'
+
+export function OwnerChats() {
+  const { language: lang } = useAuth()
+  const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const { data = [], isLoading, isError, refetch } = useOwnerChats(q.trim())
+  return (
+    <div className="a-screen tabbed">
+      <Head lang={lang} big title={tr(lang, 'navChats')} />
+      <div className="a-body">
+        <label className="a-search"><Icon n="search" s={20} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr(lang, 'searchPlaceholder')} aria-label={tr(lang, 'searchPlaceholder')} /></label>
+        <p className="a-mu px-1">{tr(lang, 'introO')}</p>
+        {isLoading ? <Loading lang={lang} /> : isError && data.length === 0 ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
+          : data.length === 0 ? <Empty title={tr(lang, q ? 'noCustomersFound' : 'noChatsO')} />
+          : <ChatList rows={data} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
+      </div>
+    </div>
+  )
+}
+
+type Person = { accountId: string; name: string; phone: string; customerId: string | null }
+const drafts = new Map<string, string>()
+
+export function OwnerThread() {
+  const { accountId = '' } = useParams()
+  const { user, language: lang } = useAuth()
+  const draftKey = `${user?.id} ${accountId}`
+  const navigate = useNavigate()
+  const base = `/admin/app-chats/${accountId}`
+  const { data: who } = useQuery<Person>({ queryKey: ['app-chat-person', accountId], queryFn: () => api.get(`${base}/messages`).then((r) => r.data.customer) })
+  const { data: coming = [] } = useComing()
+  const next = who?.customerId ? coming.find((a) => a.customer.id === who.customerId && a.status === 'CONFIRMED') : undefined
+  const [draft, setText] = useState(() => drafts.get(draftKey) ?? '')
+  const [open, setOpen] = useState<'tools' | 'ready' | 'book' | null>(null)
+  function setDraft(v: string) { setText(v); drafts.set(draftKey, v) }
+
+  async function sendLink() {
+    setOpen(null)
+    try {
+      await api.post(`${base}/messages`, { text: `${websiteUrl(user?.slug)}` })
+      toast(tr(lang, 'chatsLinkSent'))
+    } catch { toast(tr(lang, 'notSent')) }
+  }
+
+  return (
+    <div className="a-screen" style={{ paddingBottom: 0 }}>
+      <Head lang={lang} back="/admin/chats" right={<button type="button" className="a-ic" aria-label={tr(lang, 'actions')} disabled={!who} onClick={() => setOpen('tools')}><Icon n="plus" /></button>} title={
+        <span className="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{who?.name}</span><span className="block a-mu font-normal">{tr(lang, 'customer')}</span></span></span>} />
+      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" lang={lang} quick={['oq1', 'oq2', 'oq3']} draft={draft} onDraft={setDraft}
+        top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/admin/appointments/${next.id}`)} />} />
+      {open === 'tools' && who && (
+        <Sheet title={tr(lang, 'actions')} onClose={() => setOpen(null)}>
+          <div className="-mx-4">
+            <Row icon="cal" title={tr(lang, 'chatsBookAppointment')} onClick={() => setOpen('book')} />
+            <Row icon="share" title={tr(lang, 'chatsSendLink')} onClick={() => void sendLink()} />
+            <Row icon="list" title={tr(lang, 'chatsCustomerAppointments')} onClick={() => navigate(`/admin/appointments?show=all&q=${encodeURIComponent(who.phone)}`)} />
+            <Row icon="chat" title={tr(lang, 'chatsReady')} onClick={() => setOpen('ready')} />
+            <a className="a-row" href={`tel:${who.phone}`}><Icon n="phone" className="a-ac" />{tr(lang, 'call')} <bdi dir="ltr" className="a-mu">{who.phone}</bdi></a>
+          </div>
+        </Sheet>
+      )}
+      {open === 'ready' && who && <ReadyMessagesModal lang={lang} phone={who.phone} onClose={() => setOpen(null)} onPick={(text) => { setDraft(text); setOpen(null) }} />}
+      {open === 'book' && who && (
+        <NewAppointmentModal lang={lang} onClose={() => setOpen(null)}
+          initialCustomer={who.customerId ? { customerId: who.customerId, label: who.name } : { customerName: who.name.split(' ')[0], customerFamilyName: who.name.split(' ').slice(1).join(' '), customerPhone: who.phone }} />
+      )}
+    </div>
+  )
+}

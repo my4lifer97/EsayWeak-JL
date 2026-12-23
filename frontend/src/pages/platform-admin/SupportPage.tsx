@@ -23,7 +23,7 @@ type Tab = (typeof TABS)[number]
 
 const CATEGORY_LABELS: Record<string, string> = {
   WhatsAppBot: 'WhatsApp bot', Appointments: 'Appointments & calendar', Account: 'Account & login',
-  Payment: 'Payment', Suggestion: 'Suggestion', Other: 'Other',
+  Payment: 'Payment', Suggestion: 'Suggestion', Other: 'Other', DeleteAccount: 'Delete my account',
 }
 
 const SUPPORT_OPEN_COUNT_KEY = ['platform-admin-support-open-count']

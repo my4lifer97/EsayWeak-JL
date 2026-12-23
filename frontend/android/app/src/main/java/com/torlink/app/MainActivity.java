@@ -1,4 +1,4 @@
-package com.esayweek.app;
+package com.torlink.app;
 
 import com.getcapacitor.BridgeActivity;
 

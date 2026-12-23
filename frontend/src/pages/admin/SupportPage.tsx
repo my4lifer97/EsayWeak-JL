@@ -7,7 +7,7 @@ import { apiError } from '../../lib/apiError'
 import { useAuth } from '../../lib/auth'
 import { t, type TKey } from '../../lib/i18n'
 
-const SUPPORT_CATEGORIES = ['WhatsAppBot', 'Appointments', 'Account', 'Payment', 'Suggestion', 'Other'] as const
+const SUPPORT_CATEGORIES = ['WhatsAppBot', 'Appointments', 'Account', 'Payment', 'Suggestion', 'Other', 'DeleteAccount'] as const
 
 type SupportMessage = { id: string; fromAdmin: boolean; text: string; createdAt: string }
 type Ticket = {

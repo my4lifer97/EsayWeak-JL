@@ -5,6 +5,7 @@ using BarberSaas.Api.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 
 namespace BarberSaas.Api.Filters;
 
@@ -64,7 +65,13 @@ public class ActivityLogFilter(AppDbContext db) : IAsyncResultFilter
         };
 
         if (type == "customer")
+        {
+            // A token from a deleted account (CustomerAccountController) can still reach endpoints
+            // that don't require a customer login, such as signing in again; its row would break
+            // the foreign key.
+            if (!await db.CustomerAccounts.AnyAsync(a => a.Id == subject)) return;
             log.CustomerAccountId = subject;
+        }
         else
             log.BusinessId = subject;
 

@@ -1060,12 +1060,7 @@ public class AdminController(
             .OrderBy(a => a.Date).ThenBy(a => a.StartTime)
             .ToListAsync();
 
-        return Ok(appointments.Select(a => new DashboardAppointmentDto(
-            a.Id, a.Date.ToString("yyyy-MM-dd"), a.StartTime, a.EndTime,
-            AppointmentStatusHelper.EffectiveStatus(a.Status, a.Date, a.EndTime), a.Notes,
-            new CustomerSummary(a.Customer.Id, a.Customer.Name, a.Customer.FamilyName, a.Customer.Phone),
-            new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price),
-            a.Item.Price, a.PhotoUrl, a.RecurringSeriesId, a.PendingCancellationApproval, a.AttendanceStatus)));
+        return Ok(appointments.Select(ToDashboardDto));
     }
 
     // ─── Appointments ────────────────────────────────────────────────────────
@@ -1137,13 +1132,24 @@ public class AdminController(
         var appointments = await ordered.Skip(Math.Max(skip ?? 0, 0)).Take(limit).ToListAsync();
         Response.Headers["X-Total-Count"] = total.ToString();
 
-        return Ok(appointments.Select(a => new DashboardAppointmentDto(
-            a.Id, a.Date.ToString("yyyy-MM-dd"), a.StartTime, a.EndTime,
-            AppointmentStatusHelper.EffectiveStatus(a.Status, a.Date, a.EndTime), a.Notes,
-            new CustomerSummary(a.Customer.Id, a.Customer.Name, a.Customer.FamilyName, a.Customer.Phone),
-            new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price),
-            a.Item.Price, a.PhotoUrl, a.RecurringSeriesId, a.PendingCancellationApproval, a.AttendanceStatus)));
+        return Ok(appointments.Select(ToDashboardDto));
     }
+
+    // One appointment, for the phone app's appointment screen.
+    [HttpGet("appointments/{id}")]
+    public async Task<IActionResult> GetAppointment(string id)
+    {
+        var appt = await db.Appointments.Include(a => a.Customer).Include(a => a.Item)
+            .FirstOrDefaultAsync(a => a.Id == id && a.BusinessId == BusinessId && !a.IsWaitlistCarrier);
+        return appt is null ? NotFound(new { error = "Not found" }) : Ok(ToDashboardDto(appt));
+    }
+
+    private static DashboardAppointmentDto ToDashboardDto(Appointment a) => new(
+        a.Id, a.Date.ToString("yyyy-MM-dd"), a.StartTime, a.EndTime,
+        AppointmentStatusHelper.EffectiveStatus(a.Status, a.Date, a.EndTime), a.Notes,
+        new CustomerSummary(a.Customer.Id, a.Customer.Name, a.Customer.FamilyName, a.Customer.Phone),
+        new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price),
+        a.Item.Price, a.PhotoUrl, a.RecurringSeriesId, a.PendingCancellationApproval, a.AttendanceStatus);
 
     // ─── Manual appointment creation ───────────────────────────────────────
 

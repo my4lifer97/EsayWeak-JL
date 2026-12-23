@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCustomerAuth } from '../../lib/customerAuth'
 import { customerApi } from '../../lib/customerApi'
@@ -64,6 +65,10 @@ export default function MyBookingsPage() {
             ))}
           </div>
         )}
+
+        <div className="mt-12 text-center">
+          <Link to="/account/delete" className="text-xs text-muted hover:text-red-600 underline">{t(lang, 'deleteAccountLink')}</Link>
+        </div>
       </div>
     </div>
   )

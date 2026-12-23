@@ -140,7 +140,8 @@ public record PublicBusinessDto(
     string Language, bool IsRTL, int[] ActiveDays, List<ItemDto> Items, bool IsFollowed,
     bool WaitlistEnabled,
     string? City, string? AddressLine, string? MapUrl, int RatingCount, double RatingAverage,
-    List<string> OpenDates, List<OpeningDayDto> OpeningHours, bool AcceptsBookings);
+    List<string> OpenDates, List<OpeningDayDto> OpeningHours, bool AcceptsBookings,
+    string? BusinessTypeKey = null, int FollowerCount = 0);
 
 // One storefront opening-hours row; null times = closed that day.
 public record OpeningDayDto(string Date, int DayOfWeek, string? StartTime, string? EndTime);

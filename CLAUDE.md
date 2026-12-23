@@ -173,6 +173,47 @@ gone). Customer pages and the owner sign-in pages stay in the main bundle. `vite
 libraries in a separate `vendor` chunk so it stays cached across deploys. `Suspense` boundaries: the root
 route's `Outlet` and `AdminLayout`'s.
 
+### Mobile app (Capacitor, Android first)
+The same React build runs as the Torlink app (`capacitor.config.ts`, appId `com.torlink.app` -- never
+change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
+- Everything app-only checks `isNativeApp()` (`lib/native.ts`), so the website is unchanged.
+  `setUpNativeApp` (called once in `App.tsx`) adds the `native-app` class on `<html>` (safe-area padding in
+  `index.css`), wires the Android back button, and catches link clicks: another site (maps, photos on the
+  API host, wa.me) opens through `openExternal` (`@capacitor/browser`); a `target="_blank"` link to our own
+  pages opens in place. In the app `/` redirects to `/browse`; owners use the nav's "For businesses" link.
+- Build: `npm run build:app` (`vite --mode app` reads `.env.app` = the production API), then
+  `cap sync android` and Gradle. The Capacitor CLI needs Node 22+: run it with Cursor's Node 24
+  (`<cursor-agent>\versions\<latest>\node.exe node_modules\@capacitor\cli\bin\capacitor sync android`), and
+  Gradle with a Java 21 `JAVA_HOME` (2026-12-23: `C:\Users\Jamel\.jdks\corretto-21.0.7`; the one in
+  `Android Studio1\jbr` is Java 25, untested). Emulator: AVD `Pixel_7`.
+- Android's status and navigation bars are always dark with light icons (`styles.xml` `systemBars`,
+  `SystemBars.style` in `capacitor.config.ts`); the page sits between them.
+- The app's pages run at `https://localhost`: production `AllowedOrigin` must list it, or every API call
+  fails CORS. Release signing reads `android/keystore.properties` (gitignored, like `*.jks` and
+  `app/google-services.json`; the repo is public).
+- **Customer account deletion** (Google Play requirement): `DELETE /api/customer/account`
+  (`CustomerAccountController`) removes the account, follows, reviews (ratings recomputed), waitlist entries,
+  its activity rows, OTPs and booking-link tokens; the business keeps its `Customer` row (detached),
+  appointments and chats. Impersonation tokens get 403. `Filters/BlockDeletedCustomerFilter` answers 401 to a
+  `CustomerOnly` action whose account is gone, and `ActivityLogFilter` skips a customer token whose account
+  no longer exists (its row would break the foreign key). Page: `/account/delete` (public; it is the Play
+  listing's deletion URL), linked at the bottom of My bookings. Owners ask through the `DeleteAccount`
+  support-ticket category.
+
+**The app has its own screens** (`frontend/src/app/`), not the website's layout:
+- `vite.config.ts`'s `app-entry` plugin swaps `src/main.tsx` for `src/app/main.tsx` in mode `app` only; the
+  website build never loads `src/app/`. Preview in a browser: `npx vite --mode app` (with `VITE_API_URL=`
+  empty it uses the local API through the dev proxy).
+- `Start.tsx` asks customer or business owner; `customer/`, `owner/` and `shared/Chat.tsx` are the screens;
+  `shell.tsx` has the bottom tabs and the sign-in guards. Addresses match the website's where both exist.
+- Look: `app.css` (`.a-*` classes, colour tokens for dark and light), imported before `index.css` so
+  Tailwind utilities win. Schedule, services, recurring, reviews, support, legal and the platform-admin pages
+  are the website's own components inside `.a-legacy`, which only restyles them. A change to them shows in both.
+- Texts: `strings.ts` `tr(lang, key)` -- app-only strings as `[EN, HE, AR]`, else the website's `t()`.
+- **Direct chat** (`AppChatMessage`, `AppChatService`, `AppChatController`): customer account and business
+  write to each other inside the app, no WhatsApp number needed; photos only; the screens poll every 4 s.
+  Separate from `ChatMessage` (the WhatsApp chat of a phone number). Table: migration `AddAppChat`.
+
 ### Back navigation (customer pages)
 `frontend/src/components/BackButton.tsx` — browser-history back (`navigate(-1)`), not a fixed
 route, so it works regardless of how the customer arrived. Used on every customer-facing page

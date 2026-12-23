@@ -75,6 +75,46 @@ namespace BarberSaas.Api.Migrations
                     b.ToTable("ActivityLogs");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.AppChatMessage", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AttachmentId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CustomerAccountId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("FromOwner")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttachmentId");
+
+                    b.HasIndex("CustomerAccountId", "CreatedAt");
+
+                    b.HasIndex("BusinessId", "CustomerAccountId", "CreatedAt");
+
+                    b.ToTable("AppChatMessages");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.Appointment", b =>
                 {
                     b.Property<string>("Id")
@@ -1518,6 +1558,32 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("CustomerAccount");
 
                     b.Navigation("ImpersonatedByPlatformAdmin");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.AppChatMessage", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.ChatAttachment", "Attachment")
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberSaas.Api.Models.CustomerAccount", "CustomerAccount")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attachment");
+
+                    b.Navigation("Business");
+
+                    b.Navigation("CustomerAccount");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.Appointment", b =>

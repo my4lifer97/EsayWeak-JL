@@ -235,6 +235,7 @@ public class SupportController(AppDbContext db, IConfiguration config, Notificat
         SupportTicketCategory.Account => "Account & login",
         SupportTicketCategory.Payment => "Payment",
         SupportTicketCategory.Suggestion => "Suggestion",
+        SupportTicketCategory.DeleteAccount => "Delete my account",
         _ => "Other",
     };
 

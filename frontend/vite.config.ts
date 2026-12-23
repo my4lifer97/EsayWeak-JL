@@ -6,11 +6,20 @@ import { readFileSync } from 'node:fs'
 // Read, not imported: this config is type-checked with node16 module resolution.
 const BRAND_NAME = /BRAND_NAME = '([^']+)'/.exec(readFileSync('src/lib/brand.ts', 'utf8'))![1]
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     // index.html's <title> is the one place outside src/ that shows the product name.
     { name: 'brand-title', transformIndexHtml: html => html.replace('%BRAND_NAME%', BRAND_NAME) },
+    // `--mode app` builds the phone app (src/app) instead of the website: same index.html, other
+    // entry, and without the website's web fonts (the app carries its own, so it opens offline).
+    ...(mode === 'app' ? [{
+      name: 'app-entry',
+      transformIndexHtml: {
+        order: 'pre' as const,
+        handler: (html: string) => html.replace('/src/main.tsx', '/src/app/main.tsx').replace(/\s*<link[^>]*fonts\.g[^>]*>/g, ''),
+      },
+    }] : []),
   ],
   server: {
     proxy: {
@@ -39,4 +48,4 @@ export default defineConfig({
     // pick them up too and collide with Playwright's own `test` global.
     exclude: ['**/node_modules/**', '**/e2e/**'],
   },
-})
+}))

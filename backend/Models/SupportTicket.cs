@@ -2,7 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace BarberSaas.Api.Models;
 
-public enum SupportTicketCategory { WhatsAppBot, Appointments, Account, Payment, Suggestion, Other }
+// Stored as text (max 20 characters). DeleteAccount: an owner asking to delete their business account
+// (Google Play requires a way to ask from inside the app); the platform admin carries it out.
+public enum SupportTicketCategory { WhatsAppBot, Appointments, Account, Payment, Suggestion, Other, DeleteAccount }
 public enum SupportTicketStatus { Open, Closed }
 
 // A business owner's request for help from the platform admin (owner Support page). Opening one,

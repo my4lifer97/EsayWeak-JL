@@ -29,14 +29,14 @@ export default function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
     <div className="min-h-screen bg-cream text-ink" dir={dir}>
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <div className="flex items-center justify-between mb-8">
+        <div className="web-only flex items-center justify-between mb-8">
           <BackButton lang={lang} />
           <div className="flex items-center gap-2">
             <LanguagePicker value={lang} onChange={pick} />
             <ThemeToggle lang={lang} />
           </div>
         </div>
-        <Link to="/" className="font-bold text-lg">📅 {BRAND_NAME}</Link>
+        <Link to="/" className="web-only font-bold text-lg">📅 {BRAND_NAME}</Link>
         <h1 className="text-3xl font-bold mt-4 mb-2">{text.title}</h1>
         <p className="text-muted text-sm mb-6">{t(lang, 'legalUpdated')} <bdi dir="ltr">{LEGAL_UPDATED}</bdi></p>
         <p className="leading-relaxed mb-8">{text.intro}</p>

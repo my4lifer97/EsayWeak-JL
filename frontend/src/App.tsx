@@ -30,6 +30,8 @@ import LegalPage from './pages/public/LegalPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
 import { lazyPage } from './lib/lazyPage'
+import { isNativeApp, setUpNativeApp } from './lib/native'
+import DeleteAccountPage from './pages/public/DeleteAccountPage'
 
 // Owner dashboard and platform-admin pages load on demand (see lib/lazyPage).
 const DashboardPage = lazyPage(() => import('./pages/admin/DashboardPage'))
@@ -67,7 +69,8 @@ const queryClient = new QueryClient({
 // leaving with unsaved edits (components/admin/useUnsavedChangesGuard).
 const router = createBrowserRouter(createRoutesFromElements(
   <Route errorElement={<RouteErrorPage />} element={<><DocumentLanguage /><ImpersonationBanner /><Suspense fallback={null}><Outlet /></Suspense></>}>
-    <Route path="/" element={<HomePage />} />
+    {/* The app opens on the customer directory; the website keeps its home page. */}
+    <Route path="/" element={isNativeApp() ? <Navigate to="/browse" replace /> : <HomePage />} />
     <Route path="/admin/login" element={<LoginPage />} />
     <Route path="/admin/register" element={<RegisterPage />} />
     <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
@@ -94,6 +97,8 @@ const router = createBrowserRouter(createRoutesFromElements(
         having already messaged the business on WhatsApp. */}
     <Route path="/login" element={<CustomerLoginPage />} />
     <Route path="/browse" element={<BrowseBusinessesPage />} />
+    {/* Public: it is also the account-deletion link on the Google Play listing. */}
+    <Route path="/account/delete" element={<DeleteAccountPage />} />
     <Route path="/terms" element={<LegalPage doc="terms" />} />
     <Route path="/privacy" element={<LegalPage doc="privacy" />} />
     <Route path="/accessibility" element={<LegalPage doc="accessibility" />} />
@@ -127,6 +132,9 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="*" element={<NotFoundPage />} />
   </Route>
 ))
+
+// Back button, outside links and status-bar spacing inside the Android/iOS app; nothing on the website.
+void setUpNativeApp((path) => void router.navigate(path))
 
 export default function App() {
   return (

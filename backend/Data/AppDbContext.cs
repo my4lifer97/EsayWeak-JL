@@ -27,6 +27,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ChatbotInquiry> ChatbotInquiries => Set<ChatbotInquiry>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
+    public DbSet<AppChatMessage> AppChatMessages => Set<AppChatMessage>();
     public DbSet<QuickReply> QuickReplies => Set<QuickReply>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportTicketMessage> SupportTicketMessages => Set<SupportTicketMessage>();
@@ -99,6 +100,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .HasIndex(x => new { x.BusinessId, x.IsRead });
         b.Entity<ChatMessage>()
             .Property(x => x.Sender).HasConversion<string>();
+
+        // The app's direct chat: one conversation in order, and each side's list of conversations.
+        b.Entity<AppChatMessage>()
+            .HasIndex(x => new { x.BusinessId, x.CustomerAccountId, x.CreatedAt });
+        b.Entity<AppChatMessage>()
+            .HasIndex(x => new { x.CustomerAccountId, x.CreatedAt });
 
         b.Entity<BusinessEmailOtp>()
             .HasIndex(x => new { x.Email, x.CreatedAt });
@@ -341,6 +348,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<ChatAttachment>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        // A deleted customer account takes its app chats with it.
+        b.Entity<AppChatMessage>()
+            .HasOne(x => x.Business).WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<AppChatMessage>()
+            .HasOne(x => x.CustomerAccount).WithMany()
+            .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<AppChatMessage>()
+            .HasOne(x => x.Attachment).WithMany()
+            .HasForeignKey(x => x.AttachmentId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<QuickReply>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);

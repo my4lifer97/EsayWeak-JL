@@ -3,6 +3,7 @@ import { useCustomerAuth } from '../../lib/customerAuth'
 import { t } from '../../lib/i18n'
 import LanguageSwitcher from './LanguageSwitcher'
 import ThemeToggle from '../ThemeToggle'
+import { isNativeApp } from '../../lib/native'
 
 export default function CustomerAccountNav() {
   const { language: lang, isAuthenticated, logout } = useCustomerAuth()
@@ -12,6 +13,8 @@ export default function CustomerAccountNav() {
   const links = [
     { to: '/browse', key: 'navBrowse' as const },
     { to: '/account/bookings', key: 'navBookings' as const },
+    // The app opens on the customer side; owners sign in from here. The website has its home page for that.
+    ...(isNativeApp() ? [{ to: '/admin/login', key: 'navForBusinesses' as const }] : []),
   ]
 
   function handleSignOut() {

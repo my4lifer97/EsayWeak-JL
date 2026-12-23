@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (src/debug): lets the app reach a backend running on this PC over plain HTTP
+     (adb reverse tcp:5280 tcp:5280, API at http://localhost:5280). Release builds don't include
+     this file, so Android's default (HTTPS only) applies there. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

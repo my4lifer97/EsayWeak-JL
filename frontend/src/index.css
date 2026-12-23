@@ -48,3 +48,13 @@ body {
     font-family: theme('fontFamily.display');
   }
 }
+
+/* Inside the Android/iOS app only (lib/native.ts adds the class): the app draws under the status
+   and navigation bars (Android 15+ edge-to-edge, iPhone notch), so keep the page clear of them.
+   Capacitor's --safe-area-inset-* variables are used when present, else the browser's env(). */
+.native-app body {
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  padding-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}

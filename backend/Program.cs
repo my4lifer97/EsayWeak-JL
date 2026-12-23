@@ -14,6 +14,7 @@ builder.Services.AddControllers(opt =>
     opt.Filters.Add<ActivityLogFilter>();
     opt.Filters.Add<RequirePasswordChangeFilter>();
     opt.Filters.Add<BlockDisabledBusinessFilter>();
+    opt.Filters.Add<BlockDeletedCustomerFilter>();
     opt.Filters.Add<ValidateInputFilter>();
     opt.Filters.Add<DispatchNotificationsFilter>();
     // Before ClientErrorResultFilter (-2000): see NotFoundBodyFilter.
@@ -73,6 +74,7 @@ builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<RecurringAppointmentService>();
 builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<ReviewService>();
+builder.Services.AddScoped<AppChatService>();
 builder.Services.AddScoped<SchedulePresetService>();
 // WhatsApp chatbot transport: self-hosted Baileys via whatsapp-bridge (see BridgeWhatsAppSender) --
 // TwilioWhatsAppSender is kept in the codebase, unregistered, as the fallback path if a real

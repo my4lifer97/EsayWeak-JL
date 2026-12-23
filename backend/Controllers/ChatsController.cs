@@ -333,7 +333,9 @@ public class ChatsController(
         [FromQuery] string? date, [FromQuery] string? itemId)
     {
         var customerPhone = PhoneNormalizer.Normalize(phone ?? "");
-        if (!await db.ChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerPhone == customerPhone))
+        // A conversation on WhatsApp, or in the mobile app.
+        if (!await db.ChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerPhone == customerPhone)
+            && !await db.AppChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerAccount.Phone == customerPhone))
             return NotFound(new { error = "Not found" });
         var business = (await db.Businesses.FindAsync(BusinessId))!;
         var lang = await db.WhatsAppConversationStates

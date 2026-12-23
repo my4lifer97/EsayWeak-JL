@@ -13,6 +13,10 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Behind the phone's status and navigation bars. SystemBars paints it there. -->
+        <item name="android:windowBackground">@color/systemBars</item>
+        <item name="android:statusBarColor">@color/systemBars</item>
+        <item name="android:navigationBarColor">@color/systemBars</item>
     </style>
 
 

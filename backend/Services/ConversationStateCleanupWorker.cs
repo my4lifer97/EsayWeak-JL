@@ -42,6 +42,14 @@ public class ConversationStateCleanupWorker(IServiceScopeFactory scopeFactory, I
                 m.Text = m.Text.Length > 0 ? $"{label}\n{m.Text}" : label;
                 m.AttachmentId = null;
             }
+            // The app's direct chats keep their text the same way.
+            var appMessages = await db.AppChatMessages.Where(m => m.AttachmentId != null && ids.Contains(m.AttachmentId)).ToListAsync(ct);
+            foreach (var m in appMessages)
+            {
+                var label = $"📎 {names[m.AttachmentId!]}";
+                m.Text = m.Text.Length > 0 ? $"{label}\n{m.Text}" : label;
+                m.AttachmentId = null;
+            }
             await db.SaveChangesAsync(ct);
             await db.ChatAttachments.Where(a => ids.Contains(a.Id)).ExecuteDeleteAsync(ct);
             db.ChangeTracker.Clear();
