@@ -98,6 +98,11 @@ public class AppChatTests : IntegrationTestBase
             rowId = row.Id;
         }
 
+        // Ready messages work before anyone has written; not for a phone this business doesn't know.
+        var ready = "/api/admin/chats/system-message?kind=page&phone=";
+        Assert.Equal(HttpStatusCode.OK, (await Get(ready + Uri.EscapeDataString(customer.Phone), owner)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await Get(ready + Uri.EscapeDataString("+972501239999"), owner)).Status);
+
         Assert.Equal(customer.CustomerId, (await Get($"/api/admin/app-chats/for-customer/{rowId}", owner)).Body.GetProperty("accountId").GetString());
         Assert.Equal(HttpStatusCode.OK, (await Post($"/api/admin/app-chats/{customer.CustomerId}/messages", owner, new { text = "See you at 5" })).Status);
         var list = (await Get("/api/customer/chats", customer.Token)).Body;

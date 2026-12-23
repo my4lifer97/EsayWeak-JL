@@ -12,12 +12,19 @@ import { itemName } from '../../lib/i18n'
 import { localToday } from '../../lib/localDate'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Head, LoadFailed, Loading } from '../ui'
+import { Head, LoadFailed, Loading, Sheet } from '../ui'
 import { fullName, useRange, useSchedule, type OwnerAppt } from './data'
 
-const HOUR = 76
+// Tall enough for a half-hour booking to be a full-size button.
+const HOUR = 96
 const min = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5)
 const iso = (d: Date) => format(d, 'yyyy-MM-dd')
+// Nothing can be booked in a half hour that is already over, as on the website.
+function isOver(day: string, m: number) {
+  const now = new Date()
+  return day < localToday() || (day === localToday() && m <= now.getHours() * 60 + now.getMinutes())
+}
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const colour = (a: OwnerAppt) => a.status === 'COMPLETED' ? '#5c554d' : a.pendingCancellationApproval ? '#ff9a62' : a.recurringSeriesId ? '#8A4B6B' : '#2F6A70'
 const LEGEND = [['#2F6A70', 'calLegendAppointment'], ['#8A4B6B', 'calLegendRecurring'], ['#ff9a62', 'calLegendCancelRequest'], ['#5c554d', 'calLegendCompleted']] as const
 
@@ -38,6 +45,7 @@ export default function Calendar() {
   const navigate = useNavigate()
   const [date, setDate] = useState(localToday())
   const [adding, setAdding] = useState<{ time?: string } | null>(null)
+  const [info, setInfo] = useState<{ blocked: boolean; startTime: string | null; endTime: string | null; reason: string | null } | null>(null)
   const day = parseISO(date)
   const week = addDays(day, -day.getDay())
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i))
@@ -89,11 +97,15 @@ export default function Calendar() {
             {Array.from({ length: to - from + 1 }, (_, i) => (
               <div key={i} className="absolute inset-x-0 flex" style={{ top: i * HOUR }}>
                 <bdi dir="ltr" className="w-[50px] a-mu text-[13px]">{String(from + i).padStart(2, '0')}:00</bdi>
-                {i < to - from && <button type="button" tabIndex={-1} aria-hidden="true" className="flex-1 border-t border-line" style={{ height: HOUR }} onClick={() => setAdding({ time: `${String(from + i).padStart(2, '0')}:00` })} />}
+                {i < to - from && (
+                  <span className="flex-1 border-t border-line flex flex-col" style={{ height: HOUR }}>
+                    {[0, 30].map((m) => { const at = (from + i) * 60 + m; return <button key={m} type="button" tabIndex={-1} aria-hidden="true" className="flex-1" disabled={isOver(date, at + 30)} onClick={() => setAdding({ time: hhmm(at) })} /> })}
+                  </span>
+                )}
               </div>
             ))}
-            {[...breaks.map((b) => ({ ...b, label: tr(lang, 'calBreak') })), ...blocks.filter((b) => b.startTime).map((b) => ({ id: b.id, startTime: b.startTime!, endTime: b.endTime!, label: b.reason || tr(lang, 'calBlocked') }))].map((b, i) => (
-              <div key={i} className="absolute end-0 rounded-2xl px-3 flex items-center text-sm text-muted overflow-hidden pointer-events-none" style={{ insetInlineStart: 54, top: y(b.startTime) + 2, height: Math.max(24, y(b.endTime) - y(b.startTime) - 4), background: 'var(--up)' }}><bdi dir="ltr" className="me-2">{b.startTime.slice(0, 5)}</bdi>{b.label}</div>
+            {[...breaks.map((b) => ({ ...b, blocked: false, reason: null, label: tr(lang, 'calBreak') })), ...blocks.filter((b) => b.startTime).map((b) => ({ blocked: true, reason: b.reason, startTime: b.startTime!, endTime: b.endTime!, label: b.reason || tr(lang, 'calBlocked') }))].map((b, i) => (
+              <button key={i} type="button" onClick={() => setInfo(b)} className="absolute end-0 rounded-2xl px-3 flex items-center gap-2 text-start text-sm text-muted overflow-hidden" style={{ insetInlineStart: 54, top: y(b.startTime) + 2, height: Math.max(24, y(b.endTime) - y(b.startTime) - 4), background: 'var(--up)' }}><bdi dir="ltr">{b.startTime.slice(0, 5)}</bdi>{b.label}</button>
             ))}
             {todays.map((a) => {
               const height = Math.max(34, y(a.endTime) - y(a.startTime) - 4)
@@ -109,6 +121,14 @@ export default function Calendar() {
           </div>
         )}
       </div>
+      {info && (
+        <Sheet title={tr(lang, info.blocked ? 'calBlocked' : 'calBreak')} onClose={() => setInfo(null)}>
+          <p className="m-0 font-semibold">{formatDay(day, lang, 'long')}, <bdi dir="ltr">{info.startTime?.slice(0, 5)} – {info.endTime?.slice(0, 5)}</bdi></p>
+          {info.reason && <p className="m-0 wrap-anywhere">{tr(lang, 'calReason')}: {info.reason}</p>}
+          <p className="a-mu m-0">{tr(lang, info.blocked ? 'calBlockedBody' : 'calBreakBody')}</p>
+          <button type="button" className="a-btn lg soft" onClick={() => navigate('/admin/schedule')}>{tr(lang, 'calEditInSchedule')}</button>
+        </Sheet>
+      )}
       {adding && <NewAppointmentModal lang={lang} defaultDate={date} defaultTime={adding.time} onClose={() => setAdding(null)} />}
     </div>
   )

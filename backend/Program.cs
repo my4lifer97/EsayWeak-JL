@@ -75,6 +75,15 @@ builder.Services.AddScoped<RecurringAppointmentService>();
 builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<AppChatService>();
+builder.Services.AddScoped<AppChatNotices>();
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<AppChatFileLinks>();
+builder.Services.AddScoped<PushService>();
+builder.Services.AddScoped<PushDelivery>();
+if (!string.IsNullOrEmpty(builder.Configuration["Firebase:ServiceAccount"]))
+    builder.Services.AddSingleton<IPushSender, FcmPushSender>();
+else
+    builder.Services.AddSingleton<IPushSender, DevPushSender>();
 builder.Services.AddScoped<SchedulePresetService>();
 // WhatsApp chatbot transport: self-hosted Baileys via whatsapp-bridge (see BridgeWhatsAppSender) --
 // TwilioWhatsAppSender is kept in the codebase, unregistered, as the fallback path if a real
@@ -96,8 +105,10 @@ builder.Services.AddScoped<IWhatsAppSender, BridgeWhatsAppSender>();
 builder.Services.AddScoped<IOpenAiChatClient, OpenAiChatClient>();
 // Customer login OTP is sent via SMS (not WhatsApp -- this runs before any business is
 // identified), using a dedicated platform SMS number separate from any business's WhatsApp
-// sender. See TwilioOtpSender.
-if (!string.IsNullOrEmpty(builder.Configuration["Twilio:FromNumber"]))
+// sender. See SendySmsSender (cheap in Israel) and TwilioOtpSender; Sendy wins when both are set.
+if (!string.IsNullOrEmpty(builder.Configuration["Sendy:ApiKey"]))
+    builder.Services.AddHttpClient<IOtpSender, SendySmsSender>();
+else if (!string.IsNullOrEmpty(builder.Configuration["Twilio:FromNumber"]))
     builder.Services.AddScoped<IOtpSender, TwilioOtpSender>();
 else
     builder.Services.AddScoped<IOtpSender, DevOtpSender>();

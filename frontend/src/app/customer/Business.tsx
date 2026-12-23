@@ -9,7 +9,7 @@ import { formatDay } from '../../lib/dateLocale'
 import Icon from '../icons'
 import { tr } from '../strings'
 import { Avatar, BackBtn, Cover, Head, LoadFailed, Loading, Stars, useBack } from '../ui'
-import { typeLabel, useBookings, useBusiness, useTypes, isOpen, type Item } from './data'
+import { typeLabel, useBookings, useBusiness, useTypes, isOpen, type Business as BusinessInfo, type Item } from './data'
 import { HeartBtn, useFollow } from './parts'
 
 export const meta = (i: Pick<Item, 'durationMinutes' | 'price'>, lang: string) =>
@@ -92,31 +92,41 @@ export default function Business() {
           </div>
         )}
 
-        {b.openingHours?.some((d) => d.startTime) && (
-          <>
-            <h2 className="a-h2">{tr(lang, 'openingHours')}</h2>
-            <div className="a-card flex flex-col gap-2.5 text-[15px]">
-              {b.openingHours.map((d, i) => (
-                <div key={d.date} className={`flex justify-between gap-4 ${i === 0 ? 'font-semibold' : 'text-muted'}`}>
-                  <span>{i === 0 ? tr(lang, 'today') : formatDay(new Date(`${d.date}T00:00:00`), lang, 'long')}</span>
-                  {d.startTime ? <bdi dir="ltr">{d.startTime} – {d.endTime}</bdi> : <span>{tr(lang, 'dayClosedLabel')}</span>}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        {hasPlace(b) && (
-          <button type="button" className="a-card flex items-center gap-3" onClick={() => openMap(b)}>
-            <Icon n="pin" className="a-ac" />
-            <span className="flex-1 min-w-0"><bdi className="block wrap-anywhere">{[b.addressLine, b.city].filter(Boolean).join(', ') || tr(lang, 'viewOnMap')}</bdi><span className="a-mu">{tr(lang, 'directions')}</span></span>
-            <Icon n="next" s={18} flip className="opacity-60" />
-          </button>
-        )}
+        <Hours b={b} lang={lang} />
+        <Place b={b} lang={lang} />
         <div ref={reviews} className="a-legacy" style={{ padding: 0, scrollMarginTop: 60 }}>
           <BusinessReviews slug={b.slug} lang={lang} isAuthenticated={isAuthenticated} openForm={hash === '#reviews'} />
         </div>
       </div>
     </div>
+  )
+}
+
+export function Hours({ b, lang }: { b: BusinessInfo; lang: string }) {
+  if (!b.openingHours?.some((d) => d.startTime)) return null
+  return (
+    <>
+      <h2 className="a-h2">{tr(lang, 'openingHours')}</h2>
+      <div className="a-card flex flex-col gap-2.5 text-[15px]">
+        {b.openingHours.map((d, i) => (
+          <div key={d.date} className={`flex justify-between gap-4 ${i === 0 ? 'font-semibold' : 'text-muted'}`}>
+            <span>{i === 0 ? tr(lang, 'today') : formatDay(new Date(`${d.date}T00:00:00`), lang, 'long')}</span>
+            {d.startTime ? <bdi dir="ltr">{d.startTime} – {d.endTime}</bdi> : <span>{tr(lang, 'dayClosedLabel')}</span>}
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+export function Place({ b, lang }: { b: BusinessInfo; lang: string }) {
+  if (!hasPlace(b)) return null
+  return (
+    <button type="button" className="a-card flex items-center gap-3" onClick={() => openMap(b)}>
+      <Icon n="pin" className="a-ac" />
+      <span className="flex-1 min-w-0"><bdi className="block wrap-anywhere">{[b.addressLine, b.city].filter(Boolean).join(', ') || tr(lang, 'viewOnMap')}</bdi><span className="a-mu">{tr(lang, 'directions')}</span></span>
+      <Icon n="next" s={18} flip className="opacity-60" />
+    </button>
   )
 }
 

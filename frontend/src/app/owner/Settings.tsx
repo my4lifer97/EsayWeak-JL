@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
@@ -10,6 +10,8 @@ import { dateLocale } from '../../lib/dateLocale'
 import { imageTooLarge } from '../../lib/imageFile'
 import { openExternal } from '../../lib/native'
 import Icon from '../icons'
+import { forgetPush } from '../push'
+import { PushSwitch } from '../PushOffer'
 import { tr, type AnyKey } from '../strings'
 import { Area, Avatar, DarkRow, Field, Head, LangSeg, LoadFailed, Loading, Row, Toggle, toast, useAppLang } from '../ui'
 import { rememberSide } from '../util'
@@ -22,7 +24,6 @@ const EDITABLE = ['name', 'phone', 'description', 'language', 'maxBookingsPerDay
 export function useSaveSettings() {
   const queryClient = useQueryClient()
   const { updateUserName, language: lang } = useAuth()
-  const { setLang } = useAppLang('owner')
   const { data: current } = useSettings()
   async function save(changes: Partial<Settings>) {
     if (!current) return false
@@ -32,16 +33,45 @@ export function useSaveSettings() {
       queryClient.setQueryData(['settings'], next)
       void queryClient.invalidateQueries({ queryKey: ['settings'] })
       if (changes.name) updateUserName(changes.name)
-      if (changes.language) setLang(changes.language)
       return true
     } catch (err) {
       toast(apiError(err) ?? tr(lang, 'failedToSave'))
       return false
     }
   }
-  // The owner's language is also the business's own one, as on the website.
-  const language = async (l: string) => { if (await save({ language: l as Settings['language'] })) toast(tr(l, 'savedT')) }
-  return { save, language }
+  return save
+}
+
+// The owner's language is also the business's own one, as on the website. The screen changes at the
+// tap: waiting for the server, or for the settings to load first, looked like a dead button.
+export function useOwnerLanguage() {
+  const queryClient = useQueryClient()
+  const { language: lang } = useAuth()
+  const { setLang } = useAppLang('owner')
+  const last = useRef<Promise<unknown>>(Promise.resolve())
+  const tap = useRef(0)
+  const waiting = useRef(0)
+  const saved = useRef(lang)
+  return async (l: string) => {
+    if (l === lang) return
+    const mine = ++tap.current
+    if (!waiting.current++) saved.current = lang
+    setLang(l)
+    // One at a time, so the last tap is also the last one saved.
+    const request = last.current.then(() => api.patch('/admin/settings', { language: l }))
+    last.current = request.catch(() => {})
+    try {
+      await request
+      saved.current = l
+      queryClient.setQueryData<Settings>(['settings'], (s) => s && { ...s, language: l as Settings['language'] })
+      void queryClient.invalidateQueries({ queryKey: ['settings'] })
+      if (mine === tap.current) toast(tr(l, 'savedT'))
+    } catch (err) {
+      if (mine !== tap.current) return
+      setLang(saved.current)
+      toast(apiError(err) ?? tr(saved.current, 'failedToSave'))
+    } finally { waiting.current-- }
+  }
 }
 
 export function planLabel(s: Settings, lang: string) {
@@ -57,7 +87,8 @@ export function SettingsMenu() {
   const { language: lang, logout } = useAuth()
   const navigate = useNavigate()
   const { data: s } = useSettings()
-  const { language } = useSaveSettings()
+  const language = useOwnerLanguage()
+  async function signOut() { await forgetPush('owner'); rememberSide(null); void navigate('/', { replace: true, flushSync: true }); logout() }
   return (
     <div className="a-screen">
       <Head lang={lang} back="/admin/business" title={tr(lang, 'settings')} />
@@ -75,7 +106,8 @@ export function SettingsMenu() {
           <Row icon="help" title={tr(lang, 'navSupport')} onClick={() => navigate('/admin/support')} />
           <Row icon="doc" title={tr(lang, 'legalTerms')} onClick={() => navigate(`/terms?lang=${lang}`)} />
           <Row icon="lock" title={tr(lang, 'legalPrivacy')} onClick={() => navigate(`/privacy?lang=${lang}`)} />
-          <Row icon="out" title={tr(lang, 'signOut')} onClick={() => { rememberSide(null); void navigate('/', { replace: true, flushSync: true }); logout() }} />
+          <Row icon="help" title={tr(lang, 'legalAccessibility')} onClick={() => navigate(`/accessibility?lang=${lang}`)} />
+          <Row icon="out" title={tr(lang, 'signOut')} onClick={() => void signOut()} />
         </div>
       </div>
     </div>
@@ -86,7 +118,7 @@ export function SettingsMenu() {
 function Form({ title, children }: { title: AnyKey; children: (v: Settings, set: (c: Partial<Settings>) => void, lang: string) => ReactNode }) {
   const { language: lang } = useAuth()
   const { data, isLoading, refetch } = useSettings()
-  const { save } = useSaveSettings()
+  const save = useSaveSettings()
   const [edits, setEdits] = useState<Partial<Settings>>({})
   const [busy, setBusy] = useState(false)
   const dirty = !!data && (Object.keys(edits) as (keyof Settings)[]).some((k) => (edits[k] ?? '') !== (data[k] ?? ''))
@@ -193,12 +225,14 @@ export function AlertSettings() {
   return (
     <Form title="setAl">{(v, set, lang) => (
       <>
+        <PushSwitch side="owner" lang={lang} />
         <p className="a-mu px-1 m-0">{tr(lang, 'cancelAsk')}</p>
         <Switch title={tr(lang, 'inquiryNotifyViaWhatsApp')} sub={v.whatsAppNumber ? undefined : tr(lang, 'waNeed')} on={v.cancelApprovalNotifyViaWhatsApp} onChange={(on) => set({ cancelApprovalNotifyViaWhatsApp: on })} />
         {v.cancelApprovalNotifyViaWhatsApp && <div className="a-card"><Field label={tr(lang, 'phone')} type="tel" dir="ltr" placeholder={v.phone ?? ''} value={v.cancelApprovalWhatsAppNumber ?? ''} onChange={(e) => set({ cancelApprovalWhatsAppNumber: e.target.value })} /></div>}
         <Switch title={tr(lang, 'inquiryNotifyViaEmail')} on={v.cancelApprovalNotifyViaEmail} onChange={(on) => set({ cancelApprovalNotifyViaEmail: on })} />
         {v.cancelApprovalNotifyViaEmail && <div className="a-card"><Field label={tr(lang, 'authEmail')} type="email" dir="ltr" placeholder={v.ownerEmail} value={v.cancelApprovalEmail ?? ''} onChange={(e) => set({ cancelApprovalEmail: e.target.value })} /></div>}
         <p className="a-mu px-1 m-0">{tr(lang, 'fallbackN')}</p>
+        <div className="a-card"><span className="block">{tr(lang, 'whatsappSetup')}</span><span className="block a-mu mt-0.5">{v.whatsAppNumber ? <bdi dir="ltr">{v.whatsAppNumber}</bdi> : tr(lang, 'whatsappNumberUnassigned')}</span></div>
         {!v.requireApprovalOnCustomerCancel && <p className="a-mu px-1 m-0">{tr(lang, 'onlyAsk')}</p>}
         {v.requireApprovalOnCustomerCancel && !v.cancelApprovalNotifyViaWhatsApp && !v.cancelApprovalNotifyViaEmail && <p className="a-err m-0">{tr(lang, 'cancelApprovalNoChannel')}</p>}
       </>

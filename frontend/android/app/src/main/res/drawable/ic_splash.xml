@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The opening screen's mark. Android shows only the middle two thirds, hence the margin. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp" android:viewportWidth="680" android:viewportHeight="680">
+    <group android:translateX="84" android:translateY="84">
+        <path android:strokeColor="#FF9A62" android:strokeWidth="44" android:pathData="M162,178h56a78,78 0 0 1 0,156h-56a78,78 0 0 1 0,-156z" />
+        <path android:strokeColor="@color/systemBars" android:strokeWidth="72" android:pathData="M294,178h56a78,78 0 0 1 0,156h-56a78,78 0 0 1 0,-156z" />
+        <path android:strokeColor="#F6F1EA" android:strokeWidth="44" android:pathData="M294,178h56a78,78 0 0 1 0,156h-56a78,78 0 0 1 0,-156z" />
+        <group>
+            <clip-path android:pathData="M200,262h150v120h-150z" />
+            <path android:strokeColor="@color/systemBars" android:strokeWidth="72" android:pathData="M162,178h56a78,78 0 0 1 0,156h-56a78,78 0 0 1 0,-156z" />
+        </group>
+        <group>
+            <clip-path android:pathData="M80,255h240v130h-240z" />
+            <path android:strokeColor="#FF9A62" android:strokeWidth="44" android:pathData="M162,178h56a78,78 0 0 1 0,156h-56a78,78 0 0 1 0,-156z" />
+        </group>
+    </group>
+</vector>

@@ -333,9 +333,11 @@ public class ChatsController(
         [FromQuery] string? date, [FromQuery] string? itemId)
     {
         var customerPhone = PhoneNormalizer.Normalize(phone ?? "");
-        // A conversation on WhatsApp, or in the mobile app.
+        // A conversation on WhatsApp or in the mobile app, or a customer with an account who booked
+        // here: the owner may start an app chat with them (OwnerAppChatController.MayChatAsync).
         if (!await db.ChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerPhone == customerPhone)
-            && !await db.AppChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerAccount.Phone == customerPhone))
+            && !await db.AppChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerAccount.Phone == customerPhone)
+            && !await db.Customers.AnyAsync(c => c.BusinessId == BusinessId && c.CustomerAccountId != null && c.Phone == customerPhone))
             return NotFound(new { error = "Not found" });
         var business = (await db.Businesses.FindAsync(BusinessId))!;
         var lang = await db.WhatsAppConversationStates

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CustomerSelection } from '../../components/admin/CustomerPicker'
+import CancelOptionsModal from '../../components/admin/CancelOptionsModal'
 import NewAppointmentModal from '../../components/admin/NewAppointmentModal'
 import ReadyMessagesModal from '../../components/admin/ReadyMessagesModal'
 import { api } from '../../lib/api'
@@ -9,11 +11,11 @@ import { itemName } from '../../lib/i18n'
 import { Attached } from '../customer/Bookings'
 import { Empty } from '../customer/parts'
 import Icon from '../icons'
-import Chat, { ChatList } from '../shared/Chat'
+import Chat, { ChatList, type Notice, type NoticeAction } from '../shared/Chat'
 import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
 import { websiteUrl } from './Hub'
-import { useComing, useOwnerChats } from './data'
+import { useComing, useOwnerChats, useServices, useSettings } from './data'
 
 export function OwnerChats() {
   const { language: lang } = useAuth()
@@ -35,6 +37,9 @@ export function OwnerChats() {
 }
 
 type Person = { accountId: string; name: string; phone: string; customerId: string | null }
+// Someone who has only written so far is not a saved customer yet, so the forms get their details.
+const customerOf = (p: Person): CustomerSelection => p.customerId ? { customerId: p.customerId, label: p.name }
+  : { customerName: p.name.split(' ')[0], customerFamilyName: p.name.split(' ').slice(1).join(' '), customerPhone: p.phone }
 const drafts = new Map<string, string>()
 
 export function OwnerThread() {
@@ -47,13 +52,25 @@ export function OwnerThread() {
   const { data: coming = [] } = useComing()
   const next = who?.customerId ? coming.find((a) => a.customer.id === who.customerId && a.status === 'CONFIRMED') : undefined
   const [draft, setText] = useState(() => drafts.get(draftKey) ?? '')
-  const [open, setOpen] = useState<'tools' | 'ready' | 'book' | null>(null)
+  const [open, setOpen] = useState<'tools' | 'ready' | 'book' | 'link' | null>(null)
+  const [deciding, setDeciding] = useState<string>()
+  const queryClient = useQueryClient()
+  const { data: services = [] } = useServices()
+  const { data: settings } = useSettings()
   function setDraft(v: string) { setText(v); drafts.set(draftKey, v) }
 
-  async function sendLink() {
+  function refresh() { for (const key of ['app-chat', 'app-chats', 'appointments']) void queryClient.invalidateQueries({ queryKey: [key] }) }
+  function onNotice(n: Notice, action: NoticeAction | null) {
+    if (action === 'decide') setDeciding(n.appointmentId!)
+    else if (n.appointmentId) navigate(`/admin/appointments/${n.appointmentId}`)
+  }
+
+  async function sendLink(service?: { id: string; name: string }) {
     setOpen(null)
+    const url = websiteUrl(user?.slug)
     try {
-      await api.post(`${base}/messages`, { text: `${websiteUrl(user?.slug)}` })
+      await api.post(`${base}/messages`, { text: service ? `${tr(lang, 'bookHere').replace('{service}', service.name)}\n${url}/book?itemId=${service.id}` : url })
+      refresh()
       toast(tr(lang, 'chatsLinkSent'))
     } catch { toast(tr(lang, 'notSent')) }
   }
@@ -62,23 +79,32 @@ export function OwnerThread() {
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/admin/chats" right={<button type="button" className="a-ic" aria-label={tr(lang, 'actions')} disabled={!who} onClick={() => setOpen('tools')}><Icon n="plus" /></button>} title={
         <span className="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{who?.name}</span><span className="block a-mu font-normal">{tr(lang, 'customer')}</span></span></span>} />
-      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" lang={lang} quick={['oq1', 'oq2', 'oq3']} draft={draft} onDraft={setDraft}
+      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" lang={lang} quick={['oq1', 'oq2', 'oq3']} draft={draft} onDraft={setDraft} onNotice={onNotice}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/admin/appointments/${next.id}`)} />} />
       {open === 'tools' && who && (
         <Sheet title={tr(lang, 'actions')} onClose={() => setOpen(null)}>
           <div className="-mx-4">
             <Row icon="cal" title={tr(lang, 'chatsBookAppointment')} onClick={() => setOpen('book')} />
-            <Row icon="share" title={tr(lang, 'chatsSendLink')} onClick={() => void sendLink()} />
+            <Row icon="repeat" title={tr(lang, 'chatsAddRecurring')} onClick={() => navigate('/admin/recurring', { state: { customer: customerOf(who) } })} />
+            <Row icon="share" title={tr(lang, 'chatsSendLink')} onClick={() => setOpen('link')} />
             <Row icon="list" title={tr(lang, 'chatsCustomerAppointments')} onClick={() => navigate(`/admin/appointments?show=all&q=${encodeURIComponent(who.phone)}`)} />
             <Row icon="chat" title={tr(lang, 'chatsReady')} onClick={() => setOpen('ready')} />
             <a className="a-row" href={`tel:${who.phone}`}><Icon n="phone" className="a-ac" />{tr(lang, 'call')} <bdi dir="ltr" className="a-mu">{who.phone}</bdi></a>
           </div>
         </Sheet>
       )}
+      {open === 'link' && (
+        <Sheet title={tr(lang, 'chatsSendLink')} onClose={() => setOpen(null)}>
+          <div className="-mx-4">
+            <Row icon="share" title={tr(lang, 'anySvc')} onClick={() => void sendLink()} />
+            {services.filter((s) => s.isBookable).map((s) => <Row key={s.id} icon="cut" title={itemName(s, lang)} onClick={() => void sendLink({ id: s.id, name: itemName(s, lang) })} />)}
+          </div>
+        </Sheet>
+      )}
+      {deciding && <CancelOptionsModal lang={lang} appointmentId={deciding} waitlistEnabled={settings?.waitlistEnabled ?? false} pendingCancellation onClose={() => setDeciding(undefined)} onDone={() => { setDeciding(undefined); refresh() }} />}
       {open === 'ready' && who && <ReadyMessagesModal lang={lang} phone={who.phone} onClose={() => setOpen(null)} onPick={(text) => { setDraft(text); setOpen(null) }} />}
       {open === 'book' && who && (
-        <NewAppointmentModal lang={lang} onClose={() => setOpen(null)}
-          initialCustomer={who.customerId ? { customerId: who.customerId, label: who.name } : { customerName: who.name.split(' ')[0], customerFamilyName: who.name.split(' ').slice(1).join(' '), customerPhone: who.phone }} />
+        <NewAppointmentModal lang={lang} onClose={() => { setOpen(null); refresh() }} initialCustomer={customerOf(who)} />
       )}
     </div>
   )

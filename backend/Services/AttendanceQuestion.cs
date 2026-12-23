@@ -59,6 +59,12 @@ public static class AttendanceQuestion
             .ToListAsync());
     }
 
+    // Answered in the mobile app: the WhatsApp question about it is done. Saves.
+    public static Task CloseAsync(AppDbContext db, Appointment appointment) =>
+        db.WhatsAppConversationStates
+            .Where(s => s.BusinessId == appointment.BusinessId && s.ChatbotMode == ModePrefix + appointment.Id)
+            .ExecuteDeleteAsync();
+
     // The question stays open until the appointment starts. Returns the state row.
     public static WhatsAppConversationState Park(AppDbContext db, WhatsAppConversationState? existing, Appointment appointment, string lang)
     {

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import Icon, { type IconName } from './icons'
+import { useKeepPush } from './push'
 import { tr, type AnyKey } from './strings'
 import { Head } from './ui'
 import { isRtl, rememberSide, type Side } from './util'
@@ -16,8 +17,22 @@ export function Frame({ side, children }: { side: Side | 'admin'; children?: Rea
   const owner = useAuth().language
   const customer = useCustomerAuth().language
   const lang = side === 'admin' ? 'EN' : side === 'owner' ? owner : customer
-  return <div className="a-app" dir={isRtl(lang) ? 'rtl' : 'ltr'} lang={lang.toLowerCase()}>{children ?? <Outlet />}</div>
+  const online = useOnline()
+  return (
+    <div className="a-app" dir={isRtl(lang) ? 'rtl' : 'ltr'} lang={lang.toLowerCase()}>
+      {!online && <p role="status" className="a-offline">{tr(lang, 'offline')}</p>}
+      {/* The line above already keeps clear of the status bar, so what follows need not. */}
+      <div style={online ? undefined : { '--sat': '0px' } as CSSProperties}>{children ?? <Outlet />}</div>
+    </div>
+  )
 }
+
+function watchOnline(changed: () => void) {
+  window.addEventListener('online', changed)
+  window.addEventListener('offline', changed)
+  return () => { window.removeEventListener('online', changed); window.removeEventListener('offline', changed) }
+}
+const useOnline = () => useSyncExternalStore(watchOnline, () => navigator.onLine)
 
 const TABS: Record<Side, [string, IconName, AnyKey][]> = {
   customer: [['/account/home', 'home', 'tHome'], ['/browse', 'search', 'tFind'], ['/account/chats', 'chat', 'navChats'], ['/account/me', 'user', 'me']],
@@ -28,6 +43,7 @@ export function Tabs({ side }: { side: Side }) {
   const owner = useAuth().language
   const customer = useCustomerAuth().language
   const lang = side === 'owner' ? owner : customer
+  useKeepPush(side, lang)
   const http: AxiosInstance = side === 'owner' ? api : customerApi
   const { data: unread = 0 } = useQuery({
     queryKey: ['app-chats', side, 'unread'],

@@ -4,6 +4,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
 import Icon from '../icons'
+import { forgetPush } from '../push'
+import { PushOffer, PushSwitch } from '../PushOffer'
 import { ChatList } from '../shared/Chat'
 import { tr } from '../strings'
 import { Avatar, DarkRow, Head, LangPill, LangSeg, Links, LoadFailed, Loading, Logo, Row, useAppLang } from '../ui'
@@ -43,7 +45,7 @@ export function Home() {
           <h2 className="a-h2 flex-1">{tr(lang, 'upcoming')}</h2>
           {open.length > 0 && <button type="button" className="a-btn link" onClick={() => navigate('/account/bookings')}>{tr(lang, 'seeAll')}</button>}
         </div>
-        {upcoming.isLoading ? <Loading lang={lang} /> : upcoming.isError ? <LoadFailed lang={lang} onRetry={() => void upcoming.refetch()} /> : next ? (
+        {upcoming.isLoading ? <Loading lang={lang} /> : upcoming.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void upcoming.refetch()} /> : next ? (
           <div className="a-card">
             <BookingHead appt={next} lang={lang} />
             <When date={next.date} time={next.startTime} lang={lang} className="text-xl font-semibold my-3.5" />
@@ -53,6 +55,7 @@ export function Home() {
             </div>
           </div>
         ) : <Empty title={tr(lang, 'freeDay')} sub={tr(lang, 'freeDaySub')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}>{tr(lang, 'findPlace')}</button>} />}
+        {next && <PushOffer side="customer" lang={lang} />}
         {again.size > 0 && <h2 className="a-h2">{tr(lang, 'again')}</h2>}
         {[...again].slice(0, 5).map(([slug, name]) => (
           <button key={slug} type="button" className="a-card flex items-center gap-3" onClick={() => navigate(`/${slug}`)}>
@@ -109,7 +112,7 @@ export function Find() {
             {SORTS.map(([v, k]) => <option key={v} value={v} className="text-black">{tr(lang, k)}</option>)}
           </select>
         </div>
-        {list.isLoading ? <Loading lang={lang} /> : list.isError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
+        {list.isLoading ? <Loading lang={lang} /> : list.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
           : found.length === 0 ? <p className="a-mu text-center py-10">{tr(lang, 'noBusinessesMatch')}</p>
           : found.map((b) => <BusinessCard key={b.slug} b={b} lang={lang} />)}
         {list.hasNextPage && <button type="button" className="a-btn soft" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{tr(lang, 'loadMore')}</button>}
@@ -154,7 +157,7 @@ export function Me() {
   const navigate = useNavigate()
   const { data: followed } = useFollowed()
   // Leaves first: signing out on this page would send them to the sign-in page instead.
-  function signOut() { rememberSide(null); void navigate('/', { replace: true, flushSync: true }); logout() }
+  async function signOut() { await forgetPush('customer'); rememberSide(null); void navigate('/', { replace: true, flushSync: true }); logout() }
   return (
     <div className="a-screen tabbed">
       <Head lang={lang} big title={tr(lang, 'me')} />
@@ -171,6 +174,7 @@ export function Me() {
           <div className="flex items-center gap-3.5 mb-3"><Icon n="globe" className="a-ac" />{tr(lang, 'language')}</div>
           <LangSeg value={lang} onChange={setLang} />
         </div>
+        <PushSwitch side="customer" lang={lang} />
         <div className="a-rows"><DarkRow lang={lang} /></div>
         <div className="a-rows">
           <Row icon="doc" title={tr(lang, 'legalTerms')} onClick={() => navigate(`/terms?lang=${lang}`)} />
@@ -183,7 +187,7 @@ export function Me() {
           <Icon n="next" s={18} flip />
         </button>
         <div className="a-rows">
-          <Row icon="out" title={tr(lang, 'signOut')} onClick={signOut} />
+          <Row icon="out" title={tr(lang, 'signOut')} onClick={() => void signOut()} />
           <Row icon="trash" danger title={tr(lang, 'deleteAccountLink')} onClick={() => navigate('/account/delete')} />
         </div>
       </div>

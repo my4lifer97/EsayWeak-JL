@@ -12,7 +12,7 @@ namespace BarberSaas.Api.Services;
 // REST call, so it isn't subject to Railway's outbound SMTP port restriction.
 public class TwilioOtpSender(IConfiguration config) : IOtpSender
 {
-    public Task SendAsync(string phone, string code)
+    public Task SendAsync(string phone, string text)
     {
         var accountSid = config["Twilio:AccountSid"]!;
         var authToken = config["Twilio:AuthToken"]!;
@@ -22,6 +22,6 @@ public class TwilioOtpSender(IConfiguration config) : IOtpSender
         return MessageResource.CreateAsync(
             from: new Twilio.Types.PhoneNumber(fromNumber),
             to: new Twilio.Types.PhoneNumber(PhoneNormalizer.ToE164(phone)),
-            body: $"Your {Brand.Name} verification code is {code}");
+            body: text);
     }
 }

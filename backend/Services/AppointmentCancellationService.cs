@@ -1,4 +1,5 @@
 using BarberSaas.Api.Data;
+using BarberSaas.Api.Filters;
 using BarberSaas.Api.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,7 +9,7 @@ namespace BarberSaas.Api.Services;
 // hook is written once instead of duplicated at every call site. Caller still owns
 // SaveChangesAsync -- keeps this composable with bulk-cancel loops (e.g. deleting a recurring
 // series cancels every future occurrence in one save after the loop).
-public class AppointmentCancellationService(AppDbContext db, WaitlistService waitlist, NotificationOutbox notifications, IConfiguration config, OwnerEmailHealth ownerEmailHealth)
+public class AppointmentCancellationService(AppDbContext db, WaitlistService waitlist, NotificationOutbox notifications, PushService push, AppChatNotices chat, IConfiguration config, OwnerEmailHealth ownerEmailHealth)
 {
     // False when the appointment changed since the caller loaded it (another cancel, keep or
     // replace got there first) -- the caller should answer 409 and send nothing.
@@ -60,13 +61,15 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
         // A disabled business's owner can't sign in to decide, so the cancel would hang as
         // "pending" for good (QA run 6).
         if (business is null || !business.RequireApprovalOnCustomerCancel || business.IsDisabled)
-            return await CancelAsync(appointment, notifyWaitlist: true);
+            return await CancelAndTellOwnerAsync(appointment, business);
 
         // Each channel the owner turned on, if it can actually reach them. WhatsApp also needs the
         // business's own bot number to send from; a blank contact falls back to the business's
         // own Phone/Email.
         var ownerWhatsApp = business.CancelApprovalWhatsAppNumber ?? business.Phone;
-        var viaWhatsApp = business.CancelApprovalNotifyViaWhatsApp
+        // An owner who uses the app is asked there, in the customer's chat, and not on WhatsApp.
+        var viaApp = AppChatNotices.UsesApp(business.AppSeenAt);
+        var viaWhatsApp = business.CancelApprovalNotifyViaWhatsApp && !viaApp
             && business.WhatsAppNumber is not null
             && !string.IsNullOrWhiteSpace(ownerWhatsApp);
         var ownerEmail = business.CancelApprovalEmail ?? business.Email;
@@ -76,8 +79,8 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
             && ownerEmailHealth.GetSnapshot().Status != "failing";
 
         // Can't ask anyone -- don't freeze a slot the owner will never hear about.
-        if (!viaWhatsApp && !viaEmail)
-            return await CancelAsync(appointment, notifyWaitlist: true);
+        if (!viaApp && !viaWhatsApp && !viaEmail && !await push.ReachesOwnerAsync(business.Id))
+            return await CancelAndTellOwnerAsync(appointment, business);
 
         if (!await TryClaimAsync(appointment, AppointmentStatus.CONFIRMED, pendingApproval: true)) return false;
         appointment.PendingCancellationApproval = true;
@@ -104,6 +107,9 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
             ["url"] = $"{appUrl}/admin/appointments",
         });
 
+        chat.Add("asksCancel", fromOwner: false, appointment, customer?.CustomerAccountId);
+        push.ToOwner(business.Id, PushService.About("push.asksCancel", appointment, business.Name, FullName(customer), item, PushService.OwnerUrl(appointment)));
+
         // Best-effort on each channel, sent after the response (NotificationQueue) -- the
         // appointment stays frozen (PendingCancellationApproval already set above) whether or not
         // the owner could actually be reached. Email goes through the platform's own Gmail
@@ -118,4 +124,19 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
                 $"cancellation-approval email to the owner of business {business.Id} for appointment {appointment.Id}");
         return true;
     }
+
+    private async Task<bool> CancelAndTellOwnerAsync(Appointment appointment, Business? business)
+    {
+        if (!await CancelAsync(appointment, notifyWaitlist: true)) return false;
+        if (business is null) return true;
+        var customer = await db.Customers.FindAsync(appointment.CustomerId);
+        chat.Add("customerCancelled", fromOwner: false, appointment, customer?.CustomerAccountId);
+        if (push.Enabled)
+            push.ToOwner(business.Id, PushService.About("push.customerCancelled", appointment, business.Name,
+                FullName(customer), await db.Items.FindAsync(appointment.ItemId), PushService.OwnerUrl(appointment)));
+        return true;
+    }
+
+    private static string FullName(Customer? customer) =>
+        customer is null ? "" : ActivityDetailExtensions.FullName(customer.Name, customer.FamilyName);
 }

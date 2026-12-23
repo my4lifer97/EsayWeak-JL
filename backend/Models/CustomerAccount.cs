@@ -15,6 +15,10 @@ public class CustomerAccount
     // has answered them once; callers then fall back to the business's language.
     public string? LastMessageLanguage { get; set; }
 
+    // When the mobile app last loaded their chats (to the day). Someone who uses the app is told things
+    // there, not on WhatsApp (AppChatNotices.UsesApp).
+    public DateTime? AppSeenAt { get; set; }
+
     public ICollection<Customer> Profiles { get; set; } = [];
     public ICollection<Follow> Follows { get; set; } = [];
     public ICollection<WaitlistEntry> WaitlistEntries { get; set; } = [];

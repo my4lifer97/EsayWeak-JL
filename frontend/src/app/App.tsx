@@ -24,6 +24,7 @@ import { OwnerChats, OwnerThread } from './owner/Chats'
 import Hub from './owner/Hub'
 import { AlertSettings, BookingSettings, InfoSettings, PlanSettings, SettingsMenu } from './owner/Settings'
 import Today from './owner/Today'
+import { openTappedPush } from './push'
 import { CustomerOnly, Frame, OwnerOnly, ScrollTop, Shared, Tabs } from './shell'
 import Start from './Start'
 import { ToastHost } from './ui'
@@ -48,10 +49,14 @@ const AdminSupport = lazyPage(() => import('../pages/platform-admin/SupportPage'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      // Without a connection a request fails and the screen says so. By default it would wait
+      // silently, and an owner with a full day would read "0 appointments".
+      networkMode: 'always',
+      refetchOnReconnect: true,
       // As on the website: a 4xx won't change on a retry.
       retry: (count, error) => {
         const status = (error as { response?: { status?: number } })?.response?.status
-        return !(status !== undefined && status >= 400 && status < 500) && count < 2
+        return !(status !== undefined && status >= 400 && status < 500) && navigator.onLine && count < 2
       },
     },
   },
@@ -139,6 +144,7 @@ export const routes = createRoutesFromElements(
 
 const router = createBrowserRouter(routes)
 void setUpNativeApp((path) => void router.navigate(path))
+void openTappedPush((path) => void router.navigate(path)).catch(() => {})
 
 // The phone's own clock and battery icons stay readable on the app's background.
 function BarStyle() {

@@ -21,6 +21,11 @@
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <!-- Dark from the first frame, with the app's own mark. -->
+        <item name="windowSplashScreenBackground">@color/systemBars</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="android:windowBackground">@color/systemBars</item>
+        <item name="android:statusBarColor">@color/systemBars</item>
+        <item name="android:navigationBarColor">@color/systemBars</item>
     </style>
 </resources>

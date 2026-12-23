@@ -5,13 +5,13 @@ import { apiError } from '../../lib/apiError'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
 import { mediaUrl } from '../../lib/media'
-import Chat from '../shared/Chat'
+import Chat, { type Notice, type NoticeAction } from '../shared/Chat'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Avatar, Head, LoadFailed, Loading, Sheet, toast } from '../ui'
+import { Avatar, Head, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
 import { dayName, rememberSide } from '../util'
 import { itemName } from '../../lib/i18n'
-import { hasPlace, meta, openMap } from './Business'
+import { hasPlace, Hours, meta, openMap, Place } from './Business'
 import { PhotoPick } from './Book'
 import { isOpen, useBookings, useBusiness, useFollowed, type Appointment } from './data'
 import { BookingCard, BookingHead, BusinessCard, DayStrip, Empty, When } from './parts'
@@ -20,7 +20,7 @@ export function Bookings() {
   const { language: lang } = useCustomerAuth()
   const navigate = useNavigate()
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
-  const { data = [], isLoading, isError, refetch } = useBookings('all')
+  const { data = [], isLoading, isLoadingError, refetch } = useBookings('all')
   // A booking earlier today is over: it belongs under Past.
   const rows = tab === 'upcoming'
     ? data.filter(isOpen).sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))
@@ -32,7 +32,7 @@ export function Bookings() {
         <div className="a-seg">
           {(['upcoming', 'past'] as const).map((k) => <button key={k} type="button" className={`a-chip ${tab === k ? 'on' : ''}`} aria-pressed={tab === k} onClick={() => setTab(k)}>{tr(lang, k)}</button>)}
         </div>
-        {isLoading ? <Loading lang={lang} /> : isError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
+        {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : rows.length === 0 ? <Empty title={tr(lang, tab === 'past' ? 'noPastBookings' : 'freeDay')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}>{tr(lang, 'findPlace')}</button>} />
           : rows.map((a) => <BookingCard key={a.id} appt={a} lang={lang} />)}
       </div>
@@ -54,33 +54,52 @@ export function Booking() {
   )
 }
 
-function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
-  const navigate = useNavigate()
+// Moving and cancelling a booking, from its own page and from the chat.
+function useBookingChange(appt: Appointment | undefined, lang: string) {
   const queryClient = useQueryClient()
-  const { data: b } = useBusiness(appt.businessSlug)
-  const [note, setNote] = useState(appt.notes ?? '')
+  const { data: b } = useBusiness(appt?.businessSlug ?? '', !!appt)
   const [sheet, setSheet] = useState<'move' | 'cancel' | null>(null)
   const [busy, setBusy] = useState(false)
-  const confirmed = appt.status === 'CONFIRMED'
+  const url = `/customer/appointments/${appt?.id}`
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true)
     try {
       await action()
-      await queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
+      await Promise.all([['my-bookings'], ['app-chat', 'customer'], ['app-chats', 'customer']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
       setSheet(null)
       toast(done)
     } catch (err) { toast(apiError(err) ?? tr(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
-  const url = `/customer/appointments/${appt.id}`
 
   async function cancel() {
     await run(() => customerApi.post(`${url}/cancel`), tr(lang, 'savedT'))
     // With owner approval on it is only a request; the refreshed booking says which.
-    const now = queryClient.getQueryData<Appointment[]>(['my-bookings', 'all'])?.find((a) => a.id === appt.id)
+    const now = queryClient.getQueryData<Appointment[]>(['my-bookings', 'all'])?.find((a) => a.id === appt?.id)
     if (now?.status === 'CANCELLATION_PENDING') toast(tr(lang, 'didAsk'))
     else if (now?.status === 'CANCELLED') toast(tr(lang, 'didCancel'))
   }
+
+  const sheets = appt && (
+    <>
+      {sheet === 'cancel' && (
+        <Sheet title={tr(lang, 'cancelConfirm')} onClose={() => setSheet(null)}>
+          <button type="button" className="a-btn lg" style={{ background: '#b3362a', color: '#fff' }} disabled={busy} onClick={() => void cancel()}>{tr(lang, 'confirmCancelYes')}</button>
+          <button type="button" className="a-btn lg soft" onClick={() => setSheet(null)}>{tr(lang, 'confirmCancelNo')}</button>
+        </Sheet>
+      )}
+      {sheet === 'move' && <Move appt={appt} lang={lang} busy={busy} open={(iso) => b?.openDates?.includes(iso) ?? true} onClose={() => setSheet(null)}
+        onPick={(date, startTime) => void run(() => customerApi.patch(`${url}/reschedule`, { date, startTime }), tr(lang, 'didMove'))} />}
+    </>
+  )
+  return { b, url, busy, run, open: setSheet, sheets }
+}
+
+function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
+  const navigate = useNavigate()
+  const [note, setNote] = useState(appt.notes ?? '')
+  const { b, url, busy, run, open: setSheet, sheets } = useBookingChange(appt, lang)
+  const confirmed = appt.status === 'CONFIRMED'
 
   const actions = [
     ...(confirmed ? [['cal', 'rescheduleAppointment', () => setSheet('move')] as const] : []),
@@ -107,7 +126,7 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
         </form>
       ) : appt.notes && <div className="a-card"><span className="a-mu block">{tr(lang, 'notesLabel')}</span><span className="wrap-anywhere">{appt.notes}</span></div>}
       {appt.photoUrl && (
-        <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(appt.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-28 h-28 rounded-[20px] object-cover" /></div>
+        <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(appt.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[50vh] rounded-[20px] object-contain" /></div>
       )}
       {confirmed && appt.item.photoMode && appt.item.photoMode !== 'None' && (
         <PhotoPick slug={appt.businessSlug} item={appt.item} lang={lang} title={tr(lang, 'changePhoto')} value={{ gallery: appt.item.galleryPhotos?.find((p) => p.url === appt.photoUrl)?.id }}
@@ -117,14 +136,7 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
       {appt.status === 'COMPLETED' && <button type="button" className="a-btn lg" onClick={() => navigate(`/${appt.businessSlug}#reviews`)}>{tr(lang, 'leaveReview')}</button>}
       {!isOpen(appt) && <button type="button" className="a-btn lg soft" onClick={() => navigate(`/${appt.businessSlug}/book?itemId=${appt.item.id}`)}>{tr(lang, 'again')}</button>}
 
-      {sheet === 'cancel' && (
-        <Sheet title={tr(lang, 'cancelConfirm')} onClose={() => setSheet(null)}>
-          <button type="button" className="a-btn lg" style={{ background: '#b3362a', color: '#fff' }} disabled={busy} onClick={() => void cancel()}>{tr(lang, 'confirmCancelYes')}</button>
-          <button type="button" className="a-btn lg soft" onClick={() => setSheet(null)}>{tr(lang, 'confirmCancelNo')}</button>
-        </Sheet>
-      )}
-      {sheet === 'move' && <Move appt={appt} lang={lang} busy={busy} open={(iso) => b?.openDates?.includes(iso) ?? true} onClose={() => setSheet(null)}
-        onPick={(date, startTime) => void run(() => customerApi.patch(`${url}/reschedule`, { date, startTime }), tr(lang, 'didMove'))} />}
+      {sheets}
     </div>
   )
 }
@@ -153,12 +165,12 @@ function Move({ appt, lang, busy, open, onClose, onPick }: {
 
 export function Following() {
   const { language: lang } = useCustomerAuth()
-  const { data = [], isLoading, isError, refetch } = useFollowed()
+  const { data = [], isLoading, isLoadingError, refetch } = useFollowed()
   return (
     <div className="a-screen">
       <Head lang={lang} back="/account/me" title={tr(lang, 'followedBusinesses')} />
       <div className="a-body">
-        {isLoading ? <Loading lang={lang} /> : isError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
+        {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : data.length === 0 ? <Empty title={tr(lang, 'noFollowedYet')} /> : data.map((b) => <BusinessCard key={b.slug} b={{ ...b, isFollowed: true }} lang={lang} />)}
       </div>
     </div>
@@ -174,8 +186,25 @@ export function Thread() {
   const draftKey = `${user?.id} ${slug}`
   const navigate = useNavigate()
   const { data: b } = useBusiness(slug)
-  const { data: upcoming = [] } = useBookings('upcoming')
-  const next = upcoming.find((a) => a.businessSlug === slug && isOpen(a))
+  const { data: all = [] } = useBookings('all')
+  const mine = all.filter((a) => a.businessSlug === slug && isOpen(a)).sort((x, y) => (x.date + x.startTime).localeCompare(y.date + y.startTime))
+  const next = mine[0]
+  const queryClient = useQueryClient()
+  const [about, setAbout] = useState<string>()
+  const change = useBookingChange(all.find((a) => a.id === about), lang)
+  const [menu, setMenu] = useState<'mine' | 'prices' | 'place' | null>(null)
+  const services = b?.items ?? []
+
+  async function onNotice(n: Notice, action: NoticeAction | null) {
+    if (action === 'coming') await change.run(() => customerApi.post(`/customer/appointments/${n.appointmentId}/attendance`), tr(lang, 'comingT'))
+    else if (action === 'move' || action === 'cancel') {
+      // The booking may be newer than this list.
+      if (!all.some((a) => a.id === n.appointmentId)) await queryClient.refetchQueries({ queryKey: ['my-bookings', 'all'] })
+      setAbout(n.appointmentId!)
+      change.open(action)
+    } else if (n.url) navigate(n.url)
+    else if (n.appointmentId) navigate(`/account/bookings/${n.appointmentId}`)
+  }
   const [draft, setDraft] = useState(() => drafts.get(draftKey) ?? '')
   return (
     <div className="a-screen" style={{ paddingBottom: 0 }}>
@@ -183,9 +212,34 @@ export function Thread() {
         <button type="button" className="flex items-center gap-3 text-start" onClick={() => navigate(`/${slug}`)}>
           <Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{b?.name}</span><span className="block a-mu font-normal">{tr(lang, 'owner')}</span></span>
         </button>} />
-      <Chat http={customerApi} base={`/customer/chats/${slug}`} files="/customer/chats/attachments" side="customer" lang={lang} quick={['cq1', 'cq2', 'cq3']}
+      <Chat http={customerApi} base={`/customer/chats/${slug}`} files="/customer/chats/attachments" side="customer" lang={lang} quick={['cq1', 'cq2', 'cq3']} onNotice={onNotice}
+        tools={[
+          ...(b?.acceptsBookings !== false ? [{ icon: 'plus', label: 'mBook', onClick: () => navigate(`/${slug}/book`) } as const] : []),
+          { icon: 'cal', label: 'mMine', onClick: () => setMenu('mine') },
+          { icon: 'list', label: 'mPrices', onClick: () => setMenu('prices') },
+          { icon: 'pin', label: 'mPlace', onClick: () => setMenu('place') },
+        ]}
         draft={draft} onDraft={(v) => { setDraft(v); drafts.set(draftKey, v) }}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/account/bookings/${next.id}`)} />} />
+      {change.sheets}
+      {menu === 'mine' && (
+        <Sheet title={tr(lang, 'mMine')} onClose={() => setMenu(null)}>
+          {mine.length === 0 ? <p className="a-mu m-0">{tr(lang, 'noneHere')}</p> : mine.map((a) => <BookingCard key={a.id} appt={a} lang={lang} />)}
+        </Sheet>
+      )}
+      {menu === 'prices' && (
+        <Sheet title={tr(lang, 'mPrices')} onClose={() => setMenu(null)}>
+          <div className="-mx-4">
+            {services.map((s) => <Row key={s.id} title={itemName(s, lang)} sub={meta(s, lang)} onClick={s.isBookable && b?.acceptsBookings !== false ? () => navigate(`/${slug}/book?itemId=${s.id}`) : undefined} />)}
+          </div>
+        </Sheet>
+      )}
+      {menu === 'place' && b && (
+        <Sheet title={tr(lang, 'mPlace')} onClose={() => setMenu(null)}>
+          <Hours b={b} lang={lang} />
+          <Place b={b} lang={lang} />
+        </Sheet>
+      )}
     </div>
   )
 }

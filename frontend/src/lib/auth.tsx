@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { clearChatDrafts } from './chatDrafts'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ownerSessionChangedElsewhere, setOwnerTabToken } from './api'
@@ -43,7 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
+  // Counts choices, so a slow answer about the saved language can't undo a newer one.
+  const langChoice = useRef(0)
   function setLang(l: string) {
+    langChoice.current++
     localStorage.setItem('lang', l)
     setLanguage(l)
   }
@@ -55,7 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Not while a temp password must be changed: every call is a 403 then (QA run 3).
     if (!user || user.mustChangePassword) return
-    api.get('/admin/settings').then(({ data }) => setLang(data.language)).catch(() => {})
+    const before = langChoice.current
+    api.get('/admin/settings').then(({ data }) => { if (langChoice.current === before) setLang(data.language) }).catch(() => {})
   }, [user?.id, user?.mustChangePassword])
 
   // Every query cached so far belongs to whoever was signed in before (or nobody) -- drop it, or

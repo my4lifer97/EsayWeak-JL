@@ -96,6 +96,9 @@ public class Business
     public string? ChatbotFinalMessageAr { get; set; }
     public string? ChatbotFinalMessageHe { get; set; }
 
+    // When the owner last opened the mobile app, like CustomerAccount.AppSeenAt.
+    public DateTime? AppSeenAt { get; set; }
+
     public string? ResolveChatbotWelcomeMessage(string lang) =>
         lang switch { "AR" => ChatbotWelcomeMessageAr, "HE" => ChatbotWelcomeMessageHe, _ => ChatbotWelcomeMessageEn };
     public string? ResolveChatbotConfirmationMessage(string lang) =>

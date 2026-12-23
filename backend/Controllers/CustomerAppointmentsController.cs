@@ -15,7 +15,7 @@ namespace BarberSaas.Api.Controllers;
 [Authorize(Policy = "CustomerOnly")]
 public class CustomerAppointmentsController(
     AppDbContext db, AvailabilityService availability, WaitlistService waitlist, AppointmentCancellationService cancellationService,
-    BookingRules bookingRules) : ControllerBase
+    BookingRules bookingRules, PushService push, AppChatNotices chat) : ControllerBase
 {
     private string AccountId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -95,7 +95,7 @@ public class CustomerAppointmentsController(
     public async Task<IActionResult> Reschedule(string id, [FromBody] RescheduleRequest req)
     {
         var appt = await db.Appointments
-            .Include(a => a.Item).Include(a => a.Business)
+            .Include(a => a.Item).Include(a => a.Business).Include(a => a.Customer)
             .FirstOrDefaultAsync(a => a.Id == id && a.Customer.CustomerAccountId == AccountId);
         if (appt is null) return NotFound(new { error = "Not found" });
         if (!bookingRules.AcceptsBookings(appt.Business))
@@ -148,10 +148,42 @@ public class CustomerAppointmentsController(
             await db.SaveChangesAsync();
         }
 
+        chat.Add("customerMoved", fromOwner: false, appt, AccountId, AppChatNotices.About(appt, oldDate, oldStartTime));
+        push.ToOwner(appt.BusinessId, PushService.MovedByCustomer(appt, oldDate, oldStartTime));
         this.SetActivityDetail(
             $"Rescheduled appointment: {appt.Item.NameEn} with {appt.Business.Name} from {oldDate} {oldStartTime} to {req.Date} at {req.StartTime}");
 
         return Ok(new { appt.Id, Status = appt.Status.ToString() });
+    }
+
+    // "I'm coming", from the reminder in the app's chat: what "1" answers on WhatsApp.
+    [HttpPost("{id}/attendance")]
+    public async Task<IActionResult> ConfirmAttendance(string id)
+    {
+        var appt = await db.Appointments
+            .Include(a => a.Item).Include(a => a.Business)
+            .FirstOrDefaultAsync(a => a.Id == id && a.Customer.CustomerAccountId == AccountId);
+        if (appt is null) return NotFound(new { error = "Not found" });
+        if (appt.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED")
+            return Conflict(new { error = "This appointment can no longer be modified" });
+        if (appt.AttendanceStatus == AttendanceQuestion.Confirmed) return Ok(new { ok = true });
+
+        // On the row as it was loaded: not on one cancelled or moved meanwhile, and one of two taps.
+        var before = appt.AttendanceStatus;
+        var saved = await db.Appointments
+            .Where(a => a.Id == id && a.Status == AppointmentStatus.CONFIRMED && !a.PendingCancellationApproval
+                && a.Date == appt.Date && a.StartTime == appt.StartTime && a.AttendanceStatus == before)
+            .ExecuteUpdateAsync(u => u.SetProperty(a => a.AttendanceStatus, AttendanceQuestion.Confirmed));
+        if (saved == 1)
+        {
+            // The same question may be open on WhatsApp.
+            await AttendanceQuestion.CloseAsync(db, appt);
+            chat.Add("coming", fromOwner: false, appt, AccountId);
+            this.SetActivityDetail($"Confirmed attendance: {appt.Item.NameEn} with {appt.Business.Name} on {appt.Date:yyyy-MM-dd} at {appt.StartTime}");
+            return Ok(new { ok = true });
+        }
+        await db.Entry(appt).ReloadAsync();
+        return appt.AttendanceStatus == AttendanceQuestion.Confirmed ? Ok(new { ok = true }) : Conflict(new { error = "This appointment can no longer be modified" });
     }
 
     [HttpPatch("{id}/photo")]

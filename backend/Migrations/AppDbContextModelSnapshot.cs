@@ -80,6 +80,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("AppointmentId")
+                        .HasColumnType("text");
+
                     b.Property<string>("AttachmentId")
                         .HasColumnType("text");
 
@@ -94,17 +97,25 @@ namespace BarberSaas.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Details")
+                        .HasColumnType("text");
+
                     b.Property<bool>("FromOwner")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Kind")
+                        .HasColumnType("text");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
 
                     b.HasIndex("AttachmentId");
 
@@ -259,6 +270,9 @@ namespace BarberSaas.Api.Migrations
 
                     b.Property<string>("AddressLine")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("AppSeenAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("BusinessModel")
                         .IsRequired()
@@ -814,6 +828,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("AppSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1034,6 +1051,39 @@ namespace BarberSaas.Api.Migrations
                     b.HasIndex("RevertToPresetId");
 
                     b.ToTable("PresetSchedules");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.PushDevice", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BusinessId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccountId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId");
+
+                    b.HasIndex("CustomerAccountId");
+
+                    b.HasIndex("Token");
+
+                    b.ToTable("PushDevices");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.QuickReply", b =>
@@ -1800,6 +1850,23 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("Preset");
 
                     b.Navigation("RevertToPreset");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.PushDevice", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("BarberSaas.Api.Models.CustomerAccount", "CustomerAccount")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Business");
+
+                    b.Navigation("CustomerAccount");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.QuickReply", b =>

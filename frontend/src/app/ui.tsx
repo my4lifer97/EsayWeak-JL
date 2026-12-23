@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useCustomerAuth } from '../lib/customerAuth'
@@ -42,10 +42,20 @@ export function Head({ lang, title, back, big, right }: {
 // ── Brand ───────────────────────────────────────────────────────────────────────────────────────
 
 export function Logo({ s = 26 }: { s?: number }) {
+  // The app icon's mark: white passes over orange at the top, orange over white at the bottom.
+  // The gaps are cut out, so it sits on any background.
+  const id = useId()
+  const left = { x: 84, y: 178, width: 212, height: 156, rx: 78 }
+  const right = { ...left, x: 216 }
   return (
-    <svg aria-hidden="true" width={s} height={s} viewBox="0 0 28 28" fill="none" strokeWidth="3.6">
-      <rect x="3" y="9" width="15" height="10" rx="5" stroke="#FF9A62" />
-      <path d="M15 9h5a5 5 0 0 1 0 10h-3" stroke="#F6F1EA" strokeLinecap="round" />
+    <svg aria-hidden="true" width={s} height={s} viewBox="56 56 400 400" fill="none" strokeWidth="44">
+      <mask id={`${id}o`} maskUnits="userSpaceOnUse" x="56" y="56" width="400" height="400">
+        <path d="M56 56h400v400H56z" fill="#fff" /><rect {...right} stroke="#000" strokeWidth="72" /><path d="M56 262h264v194H56z" fill="#fff" />
+      </mask>
+      <mask id={`${id}w`} maskUnits="userSpaceOnUse" x="56" y="56" width="400" height="400">
+        <path d="M56 56h400v400H56z" fill="#fff" /><rect {...left} stroke="#000" strokeWidth="72" /><path d="M56 56h400v206H56z" fill="#fff" />
+      </mask>
+      <rect {...left} stroke="#FF9A62" mask={`url(#${id}o)`} /><rect {...right} stroke="#F6F1EA" mask={`url(#${id}w)`} />
     </svg>
   )
 }
@@ -230,8 +240,9 @@ export function ToastHost() {
   return <div role="status" aria-live="polite">{text && <div className="a-toast">{text}</div>}</div>
 }
 
+// Grey shapes where the cards will be, so the screen doesn't jump when they arrive.
 export function Loading({ lang }: { lang: string }) {
-  return <p className="a-mu text-center py-10">{tr(lang, 'loading')}</p>
+  return <div role="status" className="a-skel"><span className="sr-only">{tr(lang, 'loading')}</span>{[0, 1, 2].map((n) => <div key={n} aria-hidden="true" className="a-card"><i /><span><b /><b /></span></div>)}</div>
 }
 
 export function LoadFailed({ lang, onRetry }: { lang: string; onRetry: () => void }) {

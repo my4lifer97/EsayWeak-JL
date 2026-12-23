@@ -3,6 +3,9 @@ import { dateLocale, formatDay } from '../lib/dateLocale'
 import { localToday } from '../lib/localDate'
 import { tr } from './strings'
 
+// Where the website lives: what the app shares, and its own links inside a chat.
+export const SITE_URL = 'https://torlink.esayweek.co.il'
+
 export const isRtl = (lang: string) => lang === 'AR' || lang === 'HE'
 
 // "Today" / "Tomorrow", else "Wed, Oct 28". The time is added by the screens inside <bdi dir="ltr">.
@@ -37,3 +40,26 @@ export function rememberSide(side: Side | null) {
   else localStorage.removeItem('appSide')
 }
 export const lastSide = () => localStorage.getItem('appSide') as Side | null
+
+const OWN_HOSTS = ['torlink.esayweek.co.il', 'www.esayweek.co.il', 'esayweek.co.il']
+
+// A message cut into plain text and web links, in order.
+export function splitLinks(text: string): { text: string; url?: string }[] {
+  const parts: { text: string; url?: string }[] = []
+  let at = 0
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"]+/gi)) {
+    const url = m[0].replace(/[.,!?;:)\]،؛؟]+$/, '')
+    try { new URL(url) } catch { continue }
+    if (m.index > at) parts.push({ text: text.slice(at, m.index) })
+    parts.push({ text: url, url })
+    at = m.index + url.length
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) })
+  return parts
+}
+
+// The screen of the app for one of the website's own addresses, or null for any other site.
+export function appPath(url: string): string | null {
+  const u = new URL(url)
+  return u.protocol === 'https:' && OWN_HOSTS.includes(u.host) ? u.pathname + u.search + u.hash : null
+}

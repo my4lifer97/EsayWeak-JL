@@ -8,7 +8,7 @@ namespace BarberSaas.Api.Controllers;
 
 [ApiController]
 [Route("api/cron")]
-public class CronController(AppDbContext db, IConfiguration config, ILogger<CronController> logger, RecurringAppointmentService recurringAppointments, IWhatsAppSender whatsAppSender, ICardcomService cardcom, WaitlistService waitlist, SchedulePresetService schedulePresets) : ControllerBase
+public class CronController(AppDbContext db, IConfiguration config, ILogger<CronController> logger, RecurringAppointmentService recurringAppointments, IWhatsAppSender whatsAppSender, ICardcomService cardcom, WaitlistService waitlist, SchedulePresetService schedulePresets, PushService push, AppChatNotices chat) : ControllerBase
 {
     // Daily sweep for PresetSchedule rows: applies any whose StartDate has arrived, reverts any
     // applied one whose EndDate has passed -- see SchedulePresetService.ApplyDueScheduledPresets
@@ -110,6 +110,8 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
         // (see AvailabilityService) — compute "tomorrow"/"now" from local time or this fires
         // reminders a day early/late (or at the wrong hour) for any business off UTC.
         var tomorrow = AppClock.Now.AddDays(1).Date;
+        var pushOn = push.Enabled;
+        var appSince = AppChatNotices.AppUserSince;
         var dayBeforeAppointments = await db.Appointments
             .Include(a => a.Business)
             .Include(a => a.Customer)
@@ -117,10 +119,12 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
             // A customer cancellation waiting on the owner's approval stays CONFIRMED internally, but the
             // customer already sees it as cancelled -- no reminder for it.
             // Nor for a business the platform disabled (QA run 6).
-            // Without a linked number nothing can be sent; counting those in "total" on every run
+            // Without a linked number (or, for a customer who uses the mobile app, its chat) nothing can be sent; counting those in "total" on every run
             // made the output useless as a health check (QA run 11).
             .Where(a => a.Date == tomorrow && a.Status == AppointmentStatus.CONFIRMED && !a.PendingCancellationApproval && !a.ReminderSent
-                && !a.Business.IsDisabled && a.Business.WhatsAppNumber != null)
+                && !a.Business.IsDisabled && (a.Business.WhatsAppNumber != null
+                    || db.CustomerAccounts.Any(c => c.Id == a.Customer.CustomerAccountId && c.AppSeenAt > appSince)
+                    || (pushOn && db.PushDevices.Any(d => d.CustomerAccountId != null && d.CustomerAccountId == a.Customer.CustomerAccountId))))
             // In time order: with two appointments the same day, the question goes with the first
             // one's reminder, not an arbitrary one (QA run 5). Each reminder names its own time.
             .OrderBy(a => a.StartTime)
@@ -130,7 +134,7 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
         var soonCutoff = AppClock.Now.AddHours(3);
         dayBeforeAppointments = dayBeforeAppointments.Where(a => a.Date.Date.Add(TimeSpan.Parse(a.StartTime)) > soonCutoff).ToList();
 
-        var (dayBeforeSent, dayBeforeFailed) = await SendBatchAsync(dayBeforeAppointments, "reminder.message", appUrl,
+        var (dayBeforeSent, dayBeforeFailed) = await SendBatchAsync(dayBeforeAppointments, "reminder.message", "push.reminderTomorrow", appUrl,
             (appt) => appt.ReminderSent = true,
             (id, value) => db.Appointments.Where(a => a.Id == id && a.ReminderSent != value)
                 .ExecuteUpdateAsync(u => u.SetProperty(a => a.ReminderSent, value)),
@@ -148,7 +152,10 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
             .Include(a => a.Customer)
             .Include(a => a.Item)
             .Where(a => a.Status == AppointmentStatus.CONFIRMED && !a.PendingCancellationApproval && !a.ReminderSentSoon
-                && !a.Business.IsDisabled && a.Business.WhatsAppNumber != null && a.Date >= now.Date && a.Date <= in3Hours.Date)
+                && !a.Business.IsDisabled && (a.Business.WhatsAppNumber != null
+                    || db.CustomerAccounts.Any(c => c.Id == a.Customer.CustomerAccountId && c.AppSeenAt > appSince)
+                    || (pushOn && db.PushDevices.Any(d => d.CustomerAccountId != null && d.CustomerAccountId == a.Customer.CustomerAccountId)))
+                && a.Date >= now.Date && a.Date <= in3Hours.Date)
             .ToListAsync();
         // Not one that just got its day-before reminder in this same run: an appointment right
         // after midnight got both at once (QA run 6). Its "soon" one goes on a later run.
@@ -157,7 +164,7 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
             .Where(a => !sentDayBefore.Contains(a.Id))
             .ToList();
 
-        var (soonSent, soonFailed) = await SendBatchAsync(soonAppointments, "reminder.message.soon", appUrl,
+        var (soonSent, soonFailed) = await SendBatchAsync(soonAppointments, "reminder.message.soon", "push.reminderSoon", appUrl,
             (appt) => appt.ReminderSentSoon = true,
             (id, value) => db.Appointments.Where(a => a.Id == id && a.ReminderSentSoon != value)
                 .ExecuteUpdateAsync(u => u.SetProperty(a => a.ReminderSentSoon, value)));
@@ -176,7 +183,7 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
     // already `value`, returning the rows changed. Each reminder is claimed with it before its send,
     // so two overlapping runs (a slow run and the next one, or a retry) can't both send it: they
     // both sent every reminder (QA run 6). A failed send gives the claim back.
-    private async Task<(int sent, int failed)> SendBatchAsync(List<Appointment> appointments, string messageKey, string appUrl,
+    private async Task<(int sent, int failed)> SendBatchAsync(List<Appointment> appointments, string messageKey, string pushKey, string appUrl,
         Action<Appointment> markSent, Func<string, bool, Task<int>> setSentFlag, bool askAttendance = false)
     {
         int sent = 0, failed = 0;
@@ -192,12 +199,27 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
             .Select(a => new { a.Id, a.Phone, a.LastMessageLanguage })
             .ToListAsync();
 
+        var appUsers = (await db.CustomerAccounts
+            .Where(a => accountIds.Contains(a.Id) && a.AppSeenAt > AppChatNotices.AppUserSince).Select(a => a.Id).ToListAsync()).ToHashSet();
+
         foreach (var appt in appointments)
         {
-            if (appt.Business.WhatsAppNumber is null)
-                continue;
             if (await setSentFlag(appt.Id, true) == 0)
                 continue; // another run has it
+
+            var note = PushService.About(pushKey, appt, appt.Business.Name, appt.Customer.Name, appt.Item, PushService.CustomerUrl(appt));
+            var kind = pushKey["push.".Length..];
+            var usesApp = appt.Customer.CustomerAccountId is { } accountId && appUsers.Contains(accountId);
+            if (usesApp || appt.Business.WhatsAppNumber is null)
+            {
+                // In the app only: its chat asks "coming?" with a button. Claimed above, so told once.
+                chat.Add(kind, fromOwner: true, appt, appt.Customer.CustomerAccountId);
+                push.ToCustomer(appt.Customer.CustomerAccountId, note);
+                if (askAttendance && usesApp && appt.AttendanceStatus is null) appt.AttendanceStatus = AttendanceQuestion.Asked;
+                markSent(appt);
+                sent++;
+                continue;
+            }
 
             var delivered = false;
             try
@@ -234,6 +256,8 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
 
                 await whatsAppSender.SendAsync(appt.Business, appt.Customer.Phone, message);
                 delivered = true;
+                chat.Add(kind, fromOwner: true, appt, appt.Customer.CustomerAccountId);
+                push.ToCustomer(appt.Customer.CustomerAccountId, note);
 
                 // Saved per reminder, right after its send: one save for the whole run meant any
                 // failure left every ReminderSent unsaved, and the next run sent them all again

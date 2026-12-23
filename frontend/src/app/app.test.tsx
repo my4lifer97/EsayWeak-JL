@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
 import { useAuth } from '../lib/auth'
@@ -97,10 +97,11 @@ describe('customer sign-in', () => {
 
 describe('chat', () => {
   const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: '1', fromOwner: true, text: 'Hello', isRead: true, createdAt: new Date().toISOString(), attachment: null, ...over })
-  function openChat(http: { get: unknown; post: unknown }, onDraft = vi.fn(), draft = '') {
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Chat http={http as AxiosInstance} base="/customer/chats/joe" files="/customer/chats/attachments" side="customer" lang="EN" quick={['cq1']} draft={draft} onDraft={onDraft} />
-    </QueryClientProvider>)
+  function openChat(http: { get: unknown; post: unknown }, onDraft = vi.fn(), draft = '', onNotice = vi.fn()) {
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Chat http={http as AxiosInstance} base="/customer/chats/joe" files="/customer/chats/attachments" side="customer" lang="EN" quick={['cq1']} draft={draft} onDraft={onDraft} onNotice={onNotice} />
+      <Routes><Route path="/joe/book" element={<p>Booking screen</p>} /><Route path="*" element={null} /></Routes>
+    </QueryClientProvider></MemoryRouter>)
     return onDraft
   }
 
@@ -117,6 +118,35 @@ describe('chat', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }))
     expect(post).toHaveBeenCalledWith('/customer/chats/joe/messages', { text: 'I am late' })
     await waitFor(() => expect(onDraft).toHaveBeenCalledWith(''))
+  })
+
+  it('shows an automatic message with its buttons', async () => {
+    const onNotice = vi.fn()
+    const notice = { kind: 'reminderTomorrow', title: 'You are booked tomorrow', appointmentId: 'a1', actions: ['coming' as const, 'cancel' as const], url: null, over: false }
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text: 'Cut at 17:00', notice })], hasOlder: false } }), post: vi.fn() }, vi.fn(), '', onNotice)
+    await userEvent.click(await screen.findByRole('button', { name: "I'm coming" }))
+    expect(onNotice).toHaveBeenCalledWith(notice, 'coming')
+    await userEvent.click(screen.getByRole('button', { name: /Cut at 17:00/ }))
+    expect(onNotice).toHaveBeenLastCalledWith(notice, null)
+    expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()
+  })
+
+  it('opens a booking link inside the app and leaves other sites to the browser', async () => {
+    const text = 'Haircut: https://torlink.esayweek.co.il/joe/book?itemId=1. Map: https://evil.example/torlink.esayweek.co.il'
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text })], hasOlder: false } }), post: vi.fn() })
+    expect(await screen.findByRole('link', { name: /evil/ })).toHaveAttribute('target', '_blank')
+    const link = screen.getByRole('link', { name: 'https://torlink.esayweek.co.il/joe/book?itemId=1' })
+    expect(link).toHaveAttribute('href', '/joe/book?itemId=1')
+    await userEvent.click(link)
+    expect(await screen.findByText('Booking screen')).toBeInTheDocument()
+  })
+
+  it('puts a quick reply in the box without sending it', async () => {
+    const post = vi.fn()
+    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false } }), post })
+    await userEvent.click(await screen.findByRole('button', { name: 'On my way' }))
+    expect(onDraft).toHaveBeenCalledWith('On my way')
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('keeps the draft when sending fails', async () => {

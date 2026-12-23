@@ -113,7 +113,7 @@ describe('CancelOptionsModal', () => {
     vi.mocked(api.post).mockResolvedValue({ data: { id: 'appt-1' } })
     renderModal(true, true)
 
-    await userEvent.click(await screen.findByLabelText('Let the customer know on WhatsApp'))
+    await userEvent.click(await screen.findByLabelText('Let the customer know'))
     await userEvent.click(screen.getByText('Keep the Appointment'))
     await userEvent.click(screen.getByText('Cancel Only'))
 
@@ -126,6 +126,6 @@ describe('CancelOptionsModal', () => {
 
     await screen.findByText('Cancel Only')
     await new Promise((r) => setTimeout(r, 0))
-    expect(screen.queryByLabelText('Let the customer know on WhatsApp')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Let the customer know')).not.toBeInTheDocument()
   })
 })

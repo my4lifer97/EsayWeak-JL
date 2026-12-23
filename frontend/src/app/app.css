@@ -65,7 +65,9 @@ button, input, textarea, select { font: inherit; }
 .a-screen { min-height: 100dvh; padding-bottom: calc(40px + var(--sab)); }
 .a-screen.tabbed { padding-bottom: calc(116px + var(--sab)); }
 .a-screen.barred { padding-bottom: calc(120px + var(--sab)); }
-.a-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: calc(16px + var(--sat)) 16px 12px; background: rgb(var(--color-cream)); }
+.a-app:has(> .a-offline) { --bar: calc(38px + var(--sat)); }
+.a-offline { position: sticky; top: 0; z-index: 30; margin: 0; min-height: 38px; padding: calc(9px + var(--sat)) 12px 9px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 500; text-align: center; }
+.a-head { position: sticky; top: var(--bar, 0px); z-index: 20; display: flex; align-items: center; gap: 12px; padding: calc(16px + var(--sat)) 16px 12px; background: rgb(var(--color-cream)); }
 .a-head h1 { margin: 0; flex: 1; min-width: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .a-head h1.big { font-size: 28px; font-weight: 700; padding: 0 4px; }
 .a-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 0; }
@@ -84,6 +86,20 @@ button, input, textarea, select { font: inherit; }
 .a-btn.link { background: none; color: var(--ac); min-height: 44px; padding: 0 6px; font-weight: 500; }
 .a-btn:disabled { opacity: .45; }
 
+/* Every tap answers under the finger. */
+.a-app :is(button, a):not(:disabled):active { opacity: .7; }
+.a-app :is(.a-btn, .a-ic, .a-chip, .a-slot, .a-day, button.a-card) { transition: transform .12s ease-out, opacity .12s ease-out; }
+.a-app :is(.a-btn, .a-ic, .a-chip, .a-slot, .a-day, button.a-card):not(:disabled):active { transform: scale(.97); }
+
+.a-skel { display: flex; flex-direction: column; gap: 12px; animation: a-wait 1.2s ease-in-out infinite alternate; }
+.a-screen > .a-skel { padding: 4px 16px; }
+.a-skel .a-card { display: flex; align-items: center; gap: 12px; }
+.a-skel i { width: 46px; height: 46px; border-radius: 16px; background: var(--up); flex: none; }
+.a-skel .a-card > span { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+.a-skel b { height: 12px; width: 60%; border-radius: 6px; background: var(--up); }
+.a-skel b + b { width: 38%; }
+@keyframes a-wait { from { opacity: 1; } to { opacity: .5; } }
+
 .a-label { display: block; font-size: 14px; color: rgb(var(--color-muted)); padding: 0 4px 6px; }
 .a-input { display: block; width: 100%; min-height: 50px; border: 0; border-radius: 17px; background: var(--up); color: rgb(var(--color-ink)); padding: 13px 16px; font-size: 16px; }
 .a-input::placeholder { color: var(--off); }
@@ -99,6 +115,9 @@ button, input, textarea, select { font: inherit; }
 .a-seg .a-chip { flex: 1; padding: 0 8px; }
 .a-card .a-chip:not(.on) { background: var(--up); }
 
+/* One cut-off line of someone's own words: read in its own direction, kept on the screen's side. */
+.a-line { text-align: left; }
+[dir='rtl'] .a-line { text-align: right; }
 .a-days { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; background: rgb(var(--color-surface)); border-radius: 24px; padding: 10px; }
 .a-day { flex: 1 0 44px; min-height: 60px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; position: relative; color: inherit; }
 .a-day b { font-size: 18px; font-weight: 600; }
@@ -137,7 +156,10 @@ button, input, textarea, select { font: inherit; }
 .a-sheet-bg { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .6); display: flex; align-items: flex-end; justify-content: center; }
 .a-sheet { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; background: rgb(var(--color-surface)); border-radius: 30px 30px 0 0; padding: 20px 20px calc(24px + var(--sab)); display: flex; flex-direction: column; gap: 12px; animation: a-up .18s ease-out; }
 @keyframes a-up { from { transform: translateY(24px); opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .a-sheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .a-sheet, .a-skel, .a-app .fixed.inset-0 > div { animation: none; }
+  .a-app :is(button, a):active { transform: none !important; }
+}
 
 .a-toggle { width: 56px; height: 32px; border-radius: 16px; background: var(--off); position: relative; flex: none; transition: background .15s; }
 .a-toggle::after { content: ''; position: absolute; top: 4px; inset-inline-start: 4px; width: 24px; height: 24px; border-radius: 12px; background: #fff; transition: inset-inline-start .15s; }
@@ -153,6 +175,9 @@ button, input, textarea, select { font: inherit; }
 
 .a-bubble { max-width: 80%; padding: 11px 15px; border-radius: 20px; font-size: 15px; line-height: 1.4; background: var(--up); align-self: flex-start; overflow-wrap: anywhere; white-space: pre-wrap; }
 .a-bubble.me { background: var(--accent); color: var(--on-accent); align-self: flex-end; }
+.a-notice { width: 88%; padding: 14px 16px; border-radius: 22px; background: rgb(var(--color-surface)); align-self: flex-start; }
+.a-notice.me { align-self: flex-end; }
+.a-btn.a-red { color: var(--red); }
 .a-bubble small { display: block; font-size: 12px; opacity: .75; margin-top: 3px; }
 
 .a-toast { position: fixed; z-index: 70; bottom: calc(104px + var(--sab)); inset-inline: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 48px); background: #f6f1ea; color: #211b15; border-radius: 22px; padding: 12px 20px; font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
@@ -166,11 +191,17 @@ button, input, textarea, select { font: inherit; }
 .a-legacy .min-h-screen { min-height: 0 !important; background: none !important; }
 .a-legacy .rounded-2xl { border-radius: 24px; }
 .a-legacy .rounded-lg:not(img, label), .a-legacy .rounded-xl:not(img, label), .a-sheetish .rounded-lg:not(img) { border-radius: 17px; }
-.a-legacy :is(input:not([type='checkbox'], [type='radio'], [type='color']), select, textarea) { background-color: var(--up) !important; border-color: transparent !important; min-height: 48px; font-size: 16px !important; }
+:is(.a-legacy, .a-app .fixed.inset-0) :is(input:not([type='checkbox'], [type='radio'], [type='color']), select, textarea) { background-color: var(--up) !important; border-color: transparent !important; min-height: 48px; font-size: 16px !important; }
 .a-legacy .p-6 { padding: 18px; }
 /* Dark text on orange everywhere: white on this orange is too faint to read. */
 .bg-coral, .bg-coral:hover { background-color: var(--accent) !important; color: var(--on-accent) !important; }
 .a-app button.bg-coral:not([role='switch']), .a-app a.bg-coral { border-radius: 24px !important; min-height: 44px; font-weight: 600; }
+.bg-coral .text-coral-tint { color: inherit !important; }
+/* The website's small text buttons (edit, delete, remove), sized for a thumb. */
+.a-legacy button:is(.text-coral-dark, .text-red-600):not(.w-full) { min-height: 44px; padding-inline: 10px; }
+/* The website's red is too dark to read on the app's dark cards. */
+.a-app .text-red-600 { color: var(--red); }
 .accent-coral { accent-color: #2f8a66; }
-.a-app .fixed.inset-0 { padding-top: calc(16px + var(--sat)); padding-bottom: calc(16px + var(--sab)); }
-.a-app .fixed.inset-0 .rounded-2xl { border-radius: 28px; }
+/* The website's dialogs rise from the bottom, like the app's own sheets. */
+.a-app .fixed.inset-0 { padding: calc(16px + var(--sat)) 0 0; align-items: flex-end; }
+.a-app .fixed.inset-0 > div { width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; border: 0; border-radius: 30px 30px 0 0; padding-bottom: calc(24px + var(--sab)); animation: a-up .18s ease-out; }

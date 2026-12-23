@@ -84,9 +84,10 @@ export function BusinessCard({ b, lang }: { b: BusinessResult; lang: string }) {
           <Avatar name={b.name} url={b.logo} s={44} />
           <span className="flex-1 min-w-0">
             <span className="block text-lg font-semibold wrap-anywhere">{b.name}</span>
-            <span className="block a-mu">{[typeLabel(types, b.businessTypeKey, lang), b.city].filter(Boolean).join(' · ')}</span>
+            <span className="block a-mu">{[typeLabel(types, b.businessTypeKey, lang), b.city, b.followerCount ? `${b.followerCount} ${tr(lang, 'followerCountSuffix')}` : ''].filter(Boolean).join(' · ')}</span>
+            {b.description && <span className="block a-mu truncate a-line" dir="auto">{b.description}</span>}
           </span>
-          {b.ratingCount > 0 && <span className="flex items-center gap-1 font-medium"><span className="a-ac flex"><Icon n="star" s={16} /></span>{b.ratingAverage.toFixed(1)}</span>}
+          {b.ratingCount > 0 && <span className="flex items-center gap-1 font-medium"><span className="a-ac flex"><Icon n="star" s={16} /></span>{b.ratingAverage.toFixed(1)}<span className="a-mu font-normal">({b.ratingCount})</span></span>}
         </span>
       </button>
       <span className="absolute top-3 end-3"><HeartBtn on={b.isFollowed} busy={busy} lang={lang} onClick={() => void toggle(b.slug, b.isFollowed)} /></span>

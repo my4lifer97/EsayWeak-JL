@@ -44,7 +44,8 @@ export function Appointments() {
     getNextPageParam: (last, pages) => { const n = pages.reduce((s, p) => s + p.items.length, 0); return last.items.length && n < last.total ? n : undefined },
     placeholderData: keepPreviousData,
   })
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? []
+  // The backend's "upcoming" starts at midnight; what is already over today isn't upcoming.
+  const rows = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => filter !== 'upcoming' || status || statusOf(a) !== 'COMPLETED')
   const filtered = !!(status || type || item)
   return (
     <div className="a-screen">
@@ -52,13 +53,13 @@ export function Appointments() {
       <div className="a-body">
         <div className="flex gap-2">
           <label className="a-search"><Icon n="search" s={20} /><input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={tr(lang, 'searchPlaceholder')} aria-label={tr(lang, 'searchPlaceholder')} /></label>
-          <button type="button" className={`a-ic ${filtered ? 'accent' : ''}`} style={{ width: 48, height: 48 }} aria-label={tr(lang, 'filters')} onClick={() => setSheet('filters')}><Icon n="gear" /></button>
+          <button type="button" className={`a-ic ${filtered ? 'accent' : ''}`} style={{ width: 48, height: 48 }} aria-label={tr(lang, 'filters')} onClick={() => setSheet('filters')}><Icon n="filter" /></button>
         </div>
         <div className="a-chips">
           {(['upcoming', 'today', 'past', 'all'] as const).map((f) => <button key={f} type="button" className={`a-chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => put('show', f)}>{tr(lang, f)}</button>)}
         </div>
-        {list.isLoading ? <Loading lang={lang} /> : list.isError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
-          : rows.length === 0 ? <p className="a-mu text-center py-10">{tr(lang, 'noAppointments')}</p> : rows.map((a) => (
+        {list.isLoading || (list.isPlaceholderData && rows.length === 0) ? <Loading lang={lang} /> : list.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
+          : rows.length === 0 && !list.hasNextPage ? <p className="a-mu text-center py-10">{tr(lang, 'noAppointments')}</p> : rows.map((a) => (
             <button key={a.id} type="button" className="a-card flex items-center gap-3" onClick={() => navigate(`/admin/appointments/${a.id}`)}>
               <Avatar name={a.customer.name} s={46} />
               <span className="flex-1 min-w-0">
@@ -126,17 +127,17 @@ function Detail({ a, lang }: { a: OwnerAppt; lang: string }) {
           <StatusBadge lang={lang} status={status} />
         </div>
         <When date={a.date} time={a.startTime} lang={lang} className="text-[22px] font-bold mt-3.5" />
-        <div className="a-mu mt-1">{meta({ durationMinutes: a.item.durationMinutes, price: a.price }, lang)}</div>
+        <div className="a-mu mt-1"><bdi dir="ltr">{a.startTime} – {a.endTime}</bdi> · {meta({ durationMinutes: a.item.durationMinutes, price: a.price }, lang)}</div>
         {open && !asked && a.attendanceStatus && <div className="mt-2.5 flex items-center gap-2 text-sm"><Icon n={a.attendanceStatus === 'CONFIRMED' ? 'check' : 'wait'} s={17} className="a-ac" />{tr(lang, a.attendanceStatus === 'CONFIRMED' ? 'attendanceConfirmed' : 'attendanceAsked')}</div>}
         {a.recurringSeriesId && <div className="mt-2.5 flex items-center gap-2 text-sm"><Icon n="repeat" s={17} className="a-ac" />{tr(lang, 'partOfSeries')}</div>}
       </div>
       <div className="flex gap-2.5">
         {open && !asked && <Tile icon="cal" label={tr(lang, 'rescheduleAppointment')} onClick={() => setSheet('move')} />}
         <Tile icon="chat" label={tr(lang, 'message')} onClick={() => void message.open()} />
-        <a href={`tel:${a.customer.phone}`} className="a-card flex-1 flex flex-col items-center gap-2 text-center" style={{ padding: '14px 6px' }}><Icon n="phone" className="a-ac" /><span className="text-sm font-medium">{tr(lang, 'call')}</span></a>
+        <a href={`tel:${a.customer.phone}`} className="a-card flex-1 flex flex-col items-center gap-2 text-center" style={{ padding: '14px 6px' }}><Icon n="phone" className="a-ac" /><span className="text-sm font-medium">{tr(lang, 'call')}</span><bdi dir="ltr" className="a-mu text-[13px]">{a.customer.phone}</bdi></a>
       </div>
       {a.notes && <div className="a-card"><span className="a-mu block mb-1">{tr(lang, 'notesLabel')}</span><span className="wrap-anywhere">{a.notes}</span></div>}
-      {a.photoUrl && <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(a.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[420px] rounded-[20px] object-cover" /></div>}
+      {a.photoUrl && <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(a.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[70vh] rounded-[20px] object-contain" /></div>}
       {open && <button type="button" className={`a-btn lg ${asked ? '' : 'danger'}`} onClick={() => setSheet('cancel')}>{tr(lang, asked ? 'decide' : 'cancelAppointment')}</button>}
       {message.sheet}
       {sheet === 'move' && <RescheduleModal lang={lang} appointmentId={a.id} itemId={a.item.id} onClose={() => setSheet(null)} onDone={done} />}

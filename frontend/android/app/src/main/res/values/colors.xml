@@ -2,4 +2,5 @@
 <resources>
     <!-- The app's dark background (app.css). -->
     <color name="systemBars">#121110</color>
+    <color name="notification">#FF9A62</color>
 </resources>

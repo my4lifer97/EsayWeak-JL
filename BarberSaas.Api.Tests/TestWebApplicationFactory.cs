@@ -165,6 +165,9 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
 
             // Real Gmail API calls would need live OAuth credentials (see the Gmail__* dummy env
             // vars above) and would actually send mail -- always use the fake.
+            services.RemoveAll<IPushSender>();
+            services.AddSingleton<IPushSender, FakePushSender>();
+
             services.RemoveAll<IOwnerEmailSender>();
             services.AddSingleton<IOwnerEmailSender, FakeOwnerEmailSender>();
 
@@ -186,6 +189,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     public FakeWhatsAppSender WhatsAppSender => (FakeWhatsAppSender)Services.GetRequiredService<IWhatsAppSender>();
+    public FakePushSender Push => (FakePushSender)Services.GetRequiredService<IPushSender>();
     public FakeWhatsAppBridgeClient WhatsAppBridge => (FakeWhatsAppBridgeClient)Services.GetRequiredService<IWhatsAppBridgeClient>();
     public FakeOpenAiChatClient OpenAi => (FakeOpenAiChatClient)Services.GetRequiredService<IOpenAiChatClient>();
     public FakeCardcomService Cardcom => (FakeCardcomService)Services.GetRequiredService<ICardcomService>();

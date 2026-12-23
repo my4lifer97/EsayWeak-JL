@@ -211,8 +211,26 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   are the website's own components inside `.a-legacy`, which only restyles them. A change to them shows in both.
 - Texts: `strings.ts` `tr(lang, key)` -- app-only strings as `[EN, HE, AR]`, else the website's `t()`.
 - **Direct chat** (`AppChatMessage`, `AppChatService`, `AppChatController`): customer account and business
-  write to each other inside the app, no WhatsApp number needed; photos only; the screens poll every 4 s.
+  write to each other inside the app, no WhatsApp number needed; photos and documents (documents open in the
+  phone's browser through `AppChatFileLinks`, a 5-minute address); the screens poll every 4 s.
   Separate from `ChatMessage` (the WhatsApp chat of a phone number). Table: migration `AddAppChat`.
+- **Automatic chat messages** (`AppChatNotices`): every booking, move, cancellation, cancel request and answer,
+  reminder and freed waitlist time is one `AppChatMessage` with a `Kind`. Both sides read the same row, each in
+  its own words (`AppChatNotices.Texts`, `push.*` / `chat.*` in `I18nService`) and language (`X-Lang`); the
+  server says which buttons still apply (`notice.actions`) and only the newest message of a booking has them.
+  A new kind of customer/owner message goes there too, not only to WhatsApp.
+- **App or WhatsApp**: someone who loaded their chats in the last 30 days (`CustomerAccount.AppSeenAt`,
+  `Business.AppSeenAt`) is told in the app and gets no WhatsApp; everyone else still does when a number is
+  linked. Columns: migration `AddChatNotices`, `docs/add-chat-notices.sql`.
+- **Phone notifications**: `PushService` decides what to tell whom (bookings, moves, cancellations, reminders,
+  freed waitlist times, chat messages), `PushDelivery` sends after the request through `FcmPushSender`. Phones
+  are in `PushDevice` (migration `AddPushDevices`, `docs/add-push-devices.sql`), registered by
+  `src/app/push.ts` through `PushDevicesController`. Off until both exist: the backend setting
+  `Firebase:ServiceAccount` (the service account's whole JSON key, a secret) and, when the app is built,
+  `frontend/android/app/google-services.json` (gitignored). Without that file the app shows nothing about
+  notifications, because the plugin crashes Android on register.
+- **Sign-in codes by SMS**: `SendySmsSender` (`Sendy:ApiKey`, `Sendy:From`) or `TwilioOtpSender`; used when no
+  WhatsApp number could send. Without either, codes can't be delivered.
 
 ### Back navigation (customer pages)
 `frontend/src/components/BackButton.tsx` — browser-history back (`navigate(-1)`), not a fixed

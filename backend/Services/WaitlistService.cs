@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BarberSaas.Api.Services;
 
-public class WaitlistService(AppDbContext db, IWhatsAppSender whatsAppSender, NotificationOutbox notifications, IConfiguration config, ILogger<WaitlistService> logger,
-    BookingRules bookingRules, AvailabilityService availability)
+public class WaitlistService(AppDbContext db, NotificationOutbox notifications, IConfiguration config, ILogger<WaitlistService> logger,
+    BookingRules bookingRules, AvailabilityService availability, PushService push, IServiceProvider services)
 {
     // Waitlist entries are offered the freed slot one at a time, in the order they joined
     // (CreatedAt): the first gets a message right away, and if the slot is still free
@@ -39,7 +39,7 @@ public class WaitlistService(AppDbContext db, IWhatsAppSender whatsAppSender, No
     {
         var business = await db.Businesses.FindAsync(cancelledAppointment.BusinessId);
         if (business is null || !business.WaitlistEnabled) return (0, 0);
-        if (business.WhatsAppNumber is null) return (0, 0);
+        var viaWhatsApp = business.WhatsAppNumber is not null;
         // A business that no longer takes bookings (disabled, expired) would refuse the booking
         // the message links to (QA run 6). The entries stay WAITING in case it reopens.
         if (!bookingRules.AcceptsBookings(business)) return (0, 0);
@@ -47,6 +47,8 @@ public class WaitlistService(AppDbContext db, IWhatsAppSender whatsAppSender, No
         var entries = await db.WaitlistEntries
             .Include(w => w.CustomerAccount)
             .Where(w => w.AppointmentId == cancelledAppointment.Id && w.Status == WaitlistEntryStatus.WAITING)
+            // Without a linked number only those who use the mobile app can be told.
+            .Where(w => viaWhatsApp || w.CustomerAccount.AppSeenAt > AppChatNotices.AppUserSince || db.PushDevices.Any(d => d.CustomerAccountId == w.CustomerAccountId))
             .OrderBy(w => w.CreatedAt)
             .ToListAsync();
         if (entries.Count == 0) return (0, 0);
@@ -107,11 +109,14 @@ public class WaitlistService(AppDbContext db, IWhatsAppSender whatsAppSender, No
                     ["url"] = deepLink,
                 });
 
+                var note = PushService.About("push.slotOpen", cancelledAppointment, business.Name, entry.CustomerAccount.Name, item,
+                    deepLink[appUrl.Length..]);
+
                 if (inBackground)
                 {
                     entry.Status = WaitlistEntryStatus.NOTIFIED;
                     entry.NotifiedAt = DateTime.UtcNow;
-                    QueueSend(business, entry, message, cancelledAppointment.Id);
+                    QueueSend(business, entry, message, note, cancelledAppointment);
                     return (1, failed);
                 }
 
@@ -125,7 +130,7 @@ public class WaitlistService(AppDbContext db, IWhatsAppSender whatsAppSender, No
 
                 try
                 {
-                    await whatsAppSender.SendAsync(business, entry.CustomerAccount.Phone, message);
+                    await SendOfferAsync(services, business, entry.CustomerAccount, cancelledAppointment, message, note);
                 }
                 catch
                 {
@@ -166,16 +171,43 @@ public class WaitlistService(AppDbContext db, IWhatsAppSender whatsAppSender, No
         return claimed;
     }
 
-    private void QueueSend(Business business, WaitlistEntry entry, string message, string appointmentId)
+    // In the app's chat with a phone notification, or on WhatsApp for someone who doesn't use the
+    // app. It counts as sent when one of them reached the customer.
+    private async Task SendOfferAsync(IServiceProvider sp, Business business, CustomerAccount account, Appointment freed, string message, PushNote note)
     {
-        var entryId = entry.Id;
-        var notifiedAt = entry.NotifiedAt;
-        var phone = entry.CustomerAccount.Phone;
-        notifications.Add($"waitlist notification for appointment {appointmentId} to waitlist entry {entryId}", async sp =>
+        var accountId = account.Id;
+        var app = AppChatNotices.UsesApp(account.AppSeenAt);
+        var viaWhatsApp = business.WhatsAppNumber is not null && !app;
+        if (sp.GetRequiredService<IPushSender>().Enabled && await sp.GetRequiredService<AppDbContext>().PushDevices.AnyAsync(d => d.CustomerAccountId == accountId))
         {
             try
             {
-                await sp.GetRequiredService<IWhatsAppSender>().SendAsync(business, phone, message);
+                await sp.GetRequiredService<PushDelivery>().SendAsync(null, accountId, note);
+                app = true;
+            }
+            catch (Exception ex) when (viaWhatsApp || app) { logger.LogWarning(ex, "Waitlist push to account {AccountId} failed", accountId); }
+        }
+        if (viaWhatsApp)
+        {
+            try { await sp.GetRequiredService<IWhatsAppSender>().SendAsync(business, account.Phone, message); }
+            catch (Exception ex) when (app) { logger.LogWarning(ex, "Waitlist WhatsApp to account {AccountId} failed; the app was told", accountId); }
+        }
+        // Last, so a failed offer that goes back in line doesn't leave one in the chat each time. Its
+        // own scope: the worker's db still holds unsaved changes of this queue.
+        using var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateScope();
+        await AppChatNotices.SaveAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), AppChatNotices.Row("slotOpen", fromOwner: true, freed, accountId));
+    }
+
+    private void QueueSend(Business business, WaitlistEntry entry, string message, PushNote note, Appointment freed)
+    {
+        var entryId = entry.Id;
+        var notifiedAt = entry.NotifiedAt;
+        var account = entry.CustomerAccount;
+        notifications.Add($"waitlist notification for appointment {freed.Id} to waitlist entry {entryId}", async sp =>
+        {
+            try
+            {
+                await SendOfferAsync(sp, business, account, freed, message, note);
             }
             catch
             {

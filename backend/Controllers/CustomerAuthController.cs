@@ -92,13 +92,13 @@ public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, Wha
     }
 
     // Tries, in order: the business's own WhatsApp bot, the platform's WhatsApp number
-    // (PlatformWhatsApp), then SMS when Twilio:FromNumber is set (prod has none). Returns the
+    // (PlatformWhatsApp), then SMS when a provider is set (Sendy:ApiKey or Twilio:FromNumber). Returns the
     // channel and the sender name the customer will see, or null when every one failed.
     private async Task<(string Channel, string? From)?> SendCodeAsync(string phone, string code, Business? business)
     {
         var lang = Request.Headers["X-Lang"].ToString().ToUpperInvariant();
         if (lang is not ("EN" or "AR" or "HE")) lang = business?.Language.ToString() ?? "HE";
-        string Text(string from) => I18nService.T(lang, "whatsapp.loginCode", new()
+        string Text(string from, string key = "whatsapp.loginCode") => I18nService.T(lang, key, new()
         {
             ["businessName"] = from,
             ["code"] = code,
@@ -120,11 +120,11 @@ public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, Wha
             return ("whatsapp", Brand.Name);
         }
         catch (Exception ex) { log.LogWarning(ex, "Login code: the platform WhatsApp number could not send"); }
-        if (!string.IsNullOrEmpty(config["Twilio:FromNumber"]))
+        if (otpSender is not DevOtpSender)
         {
             try
             {
-                await otpSender.SendAsync(phone, code);
+                await otpSender.SendAsync(phone, Text(Brand.Name, "sms.loginCode"));
                 return ("sms", null);
             }
             catch (Exception ex) { log.LogWarning(ex, "Login code: SMS send failed"); }

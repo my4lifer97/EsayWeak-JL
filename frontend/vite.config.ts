@@ -1,10 +1,13 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 // Read, not imported: this config is type-checked with node16 module resolution.
 const BRAND_NAME = /BRAND_NAME = '([^']+)'/.exec(readFileSync('src/lib/brand.ts', 'utf8'))![1]
+
+// The phone app offers notifications only when its Firebase file (gitignored) is there: src/app/push.ts.
+if (existsSync('android/app/google-services.json')) process.env.VITE_PUSH = '1'
 
 export default defineConfig(({ mode }) => ({
   plugins: [
@@ -17,7 +20,11 @@ export default defineConfig(({ mode }) => ({
       name: 'app-entry',
       transformIndexHtml: {
         order: 'pre' as const,
-        handler: (html: string) => html.replace('/src/main.tsx', '/src/app/main.tsx').replace(/\s*<link[^>]*fonts\.g[^>]*>/g, ''),
+        handler: (html: string) => html.replace('/src/main.tsx', '/src/app/main.tsx').replace(/\s*<link[^>]*fonts\.g[^>]*>/g, '')
+          // The background is right from the first frame, before the app's own code has loaded.
+          .replace('</head>', `  <script>document.documentElement.classList.toggle('dark', (localStorage.getItem('theme') || 'dark') === 'dark')</script>
+    <style>html { background: #f5f0ea } html.dark { background: #121110 }</style>
+  </head>`),
       },
     }] : []),
   ],

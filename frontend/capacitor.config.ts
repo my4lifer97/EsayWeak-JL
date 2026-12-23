@@ -8,12 +8,16 @@ const config: CapacitorConfig = {
   appId: 'com.torlink.app',
   appName: 'Torlink',
   webDir: 'dist',
+  // Behind the page while it loads (the app's dark background).
+  backgroundColor: '#121110',
   server: {
     androidScheme: 'https',
   },
   plugins: {
     // Light clock and battery icons, on the dark bars set in android's styles.xml.
     SystemBars: { style: 'DARK' },
+    // Also shown while the app is open: an owner looking at the calendar still hears of a booking.
+    PushNotifications: { presentationOptions: ['badge', 'sound', 'banner'] },
   },
 };
 

@@ -43,7 +43,7 @@ export default function Start() {
             <Icon n="next" s={20} flip />
           </button>
         ))}
-        <p className="m-0 pt-1 px-1 text-[13px] leading-normal" style={{ color: '#c9dedc' }}><Consent lang={lang} /></p>
+        <p className="m-0 pt-1 px-1 text-[13px] leading-normal" style={{ color: '#c9dedc' }}><Consent lang={lang} /> <Link to={`/accessibility?lang=${lang}`} className="underline" style={{ color: 'inherit' }}>{t(lang, 'legalAccessibility')}</Link></p>
       </div>
     </div>
   )

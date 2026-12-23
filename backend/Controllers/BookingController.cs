@@ -14,7 +14,7 @@ namespace BarberSaas.Api.Controllers;
 public class BookingController(
     AppDbContext db, AvailabilityService availability, FollowService followService, IWebHostEnvironment env,
     WaitlistService waitlist, AppointmentCancellationService cancellationService,
-    NotificationOutbox notifications, BookingRules bookingRules) : ControllerBase
+    NotificationOutbox notifications, PushService push, AppChatNotices chat, BookingRules bookingRules) : ControllerBase
 {
     [HttpGet("info")]
     public async Task<IActionResult> GetBusinessInfo(string slug)
@@ -252,10 +252,16 @@ public class BookingController(
 
         this.SetActivityDetail($"Booked appointment: {item.NameEn} with {business.Name} on {req.Date} at {req.StartTime}");
 
+        chat.Add("booked", fromOwner: false, appointment, customerAccountId);
+        push.ToOwner(business.Id, PushService.About("push.booked", appointment, business.Name,
+            ActivityDetailExtensions.FullName(customer.Name, customer.FamilyName), item, PushService.OwnerUrl(appointment)));
+
         // Best-effort -- a business with a linked WhatsApp session gets every confirmed booking
         // echoed back to the customer on WhatsApp, not just ones that started there (same
         // permissive "if a number's configured" pattern as reminders/waitlist notifications).
-        if (business.WhatsAppNumber is not null)
+        // Someone who uses the mobile app reads it in the chat there instead.
+        if (business.WhatsAppNumber is not null && !AppChatNotices.UsesApp(
+                await db.CustomerAccounts.Where(a => a.Id == customerAccountId).Select(a => a.AppSeenAt).FirstOrDefaultAsync()))
         {
             var itemDisplayName = confirmationLang switch { "AR" => item.NameAr, "HE" => item.NameHe, _ => item.NameEn };
             if (string.IsNullOrWhiteSpace(itemDisplayName)) itemDisplayName = item.NameEn;
@@ -382,6 +388,7 @@ public class BookingController(
         var appointment = await db.Appointments
             .Include(a => a.Item)
             .Include(a => a.Business)
+            .Include(a => a.Customer)
             .FirstOrDefaultAsync(a => a.Id == id && a.Business.Slug == slug);
 
         if (appointment is null) return NotFound(new { error = "Not found" });
@@ -437,6 +444,8 @@ public class BookingController(
             await db.SaveChangesAsync();
         }
 
+        chat.Add("customerMoved", fromOwner: false, appointment, appointment.Customer.CustomerAccountId, AppChatNotices.About(appointment, oldDate, oldStartTime));
+        push.ToOwner(appointment.BusinessId, PushService.MovedByCustomer(appointment, oldDate, oldStartTime));
         this.SetActivityDetail(
             $"Rescheduled appointment: {appointment.Item.NameEn} with {appointment.Business.Name} from {oldDate} {oldStartTime} to {req.Date} at {req.StartTime}");
 

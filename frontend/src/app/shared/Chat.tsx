@@ -1,23 +1,34 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
+import { useNavigate } from 'react-router-dom'
 import { apiError } from '../../lib/apiError'
-import Icon from '../icons'
-import { tr, type AppKey } from '../strings'
+import { openExternal } from '../../lib/native'
+import Icon, { type IconName } from '../icons'
+import { tr, type AnyKey, type AppKey } from '../strings'
 import { Avatar, LoadFailed, Loading, toast } from '../ui'
-import { messageTime } from '../util'
+import { appPath, messageTime, splitLinks } from '../util'
+
+// An automatic message: something that happened to a booking, told in this side's words. `actions`
+// are what this side can still do about it; the server leaves out the ones that no longer apply.
+export type NoticeAction = 'coming' | 'move' | 'cancel' | 'again' | 'take' | 'decide'
+export type Notice = { kind: string; title: string; appointmentId: string | null; actions: NoticeAction[]; url: string | null; over: boolean }
 
 export type ChatMessage = {
   id: string; fromOwner: boolean; text: string; isRead: boolean; createdAt: string
   attachment: { id: string; fileName: string; contentType: string } | null
+  notice?: Notice | null
 }
 export type ChatPage = { messages: ChatMessage[]; hasOlder: boolean }
 
 // One conversation between a customer and a business, the same on both sides. `base` is this chat's
 // address on the server and `files` where its attachments live; both differ per side.
-export default function Chat({ http, base, files, side, lang, quick, top, draft, onDraft }: {
+export default function Chat({ http, base, files, side, lang, quick, top, tools, onNotice, draft, onDraft }: {
   http: AxiosInstance; base: string; files: string; side: 'customer' | 'owner'; lang: string
-  quick: AppKey[]; top?: ReactNode; draft: string; onDraft: (text: string) => void
+  quick: AppKey[]; top?: ReactNode; tools?: { icon: IconName; label: AppKey; onClick: () => void }[]
+  // action null: the message itself was tapped, to open its booking.
+  onNotice: (notice: Notice, action: NoticeAction | null) => void | Promise<unknown>
+  draft: string; onDraft: (text: string) => void
 }) {
   const queryClient = useQueryClient()
   const key = ['app-chat', side, base]
@@ -30,6 +41,7 @@ export default function Chat({ http, base, files, side, lang, quick, top, draft,
   const [busy, setBusy] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
 
   const latest = data?.messages ?? []
   const known = new Set(latest.map((m) => m.id))
@@ -37,7 +49,14 @@ export default function Chat({ http, base, files, side, lang, quick, top, draft,
   const hasOlder = older ? older.hasOlder : !!data?.hasOlder
   const lastId = latest.at(-1)?.id
 
-  useLayoutEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }) }, [lastId])
+  const buttons = latest.at(-1)?.notice?.actions.length
+
+  useLayoutEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }) }, [lastId, buttons])
+
+  // Something new here is often a change to a booking, shown above the chat and in its menu.
+  useEffect(() => {
+    if (lastId) void queryClient.invalidateQueries({ queryKey: [side === 'owner' ? 'appointments' : 'my-bookings'] })
+  }, [lastId, side, queryClient])
 
   // Seen: tell the server, and take the number off the Chats tab.
   const unseen = latest.some((m) => !m.isRead && m.fromOwner !== (side === 'owner'))
@@ -59,9 +78,9 @@ export default function Chat({ http, base, files, side, lang, quick, top, draft,
     } finally { setBusy(false) }
   }
 
-  async function sendText(text: string) {
-    if (!text.trim() || busy) return
-    if (await send(() => http.post(`${base}/messages`, { text: text.trim() })) && text === draft) onDraft('')
+  async function sendText() {
+    if (!draft.trim() || busy) return
+    if (await send(() => http.post(`${base}/messages`, { text: draft.trim() }))) onDraft('')
   }
 
   function sendFile(file: File) {
@@ -77,6 +96,12 @@ export default function Chat({ http, base, files, side, lang, quick, top, draft,
     } catch { toast(tr(lang, 'loadFail')) }
   }
 
+  async function act(notice: Notice, action: NoticeAction | null) {
+    if (busy) return
+    setBusy(true)
+    try { await onNotice(notice, action) } finally { setBusy(false) }
+  }
+
   if (isLoading) return <Loading lang={lang} />
   if (isError && !data) return <LoadFailed lang={lang} onRetry={() => void refetch()} />
 
@@ -88,32 +113,80 @@ export default function Chat({ http, base, files, side, lang, quick, top, draft,
         {messages.length === 0 && <p className="a-mu text-center py-10">{tr(lang, 'sayHi')}</p>}
         {messages.map((m) => {
           const mine = m.fromOwner === (side === 'owner')
+          if (m.notice) return <NoticeCard key={m.id} notice={m.notice} text={m.text} at={m.createdAt} mine={mine} lang={lang} busy={busy} onAct={(a) => void act(m.notice!, a)} />
           return (
             <div key={m.id} className={`a-bubble ${mine ? 'me' : ''}`} dir="auto">
               {m.attachment && <Attachment http={http} url={`${files}/${m.attachment.id}`} file={m.attachment} lang={lang} />}
-              {m.text}
+              <Linked text={m.text} side={side} />
               <small dir="ltr" className="text-start">{messageTime(m.createdAt, lang)}</small>
             </div>
           )
         })}
-        <div ref={end} />
+        {/* Stops above the bar with the message box. */}
+        <div ref={end} style={{ scrollMarginBottom: 'calc(150px + var(--sab))' }} />
       </div>
       <div className="fixed bottom-0 inset-x-0 mx-auto max-w-[520px] z-20 px-4 pt-2"
         style={{ background: 'rgb(var(--color-cream))', paddingBottom: 'calc(14px + var(--sab))' }}>
+        {/* Goes to the box, not out: a stray tap must not answer a customer. */}
         <div className="a-chips mb-2.5">
-          {quick.map((q) => <button key={q} type="button" className="a-chip a-ac" disabled={busy} onClick={() => void sendText(tr(lang, q))}>{tr(lang, q)}</button>)}
+          {tools?.map((x) => <button key={x.label} type="button" className="a-chip flex items-center gap-1.5" onClick={x.onClick}><Icon n={x.icon} s={17} className="a-ac" />{tr(lang, x.label)}</button>)}
+          {quick.map((q) => <button key={q} type="button" className="a-chip a-ac" onClick={() => { onDraft(`${draft.trim()} ${tr(lang, q)}`.trim()); box.current?.focus() }}>{tr(lang, q)}</button>)}
         </div>
-        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void sendText(draft) }}>
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void sendText() }}>
           <button type="button" className="a-ic" style={{ width: 50, height: 50, borderRadius: 25 }} disabled={busy} aria-label={tr(lang, 'sendFile')} onClick={() => picker.current?.click()}><Icon n="cam" /></button>
-          <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp"
+          <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) sendFile(f) }} />
-          <textarea rows={1} dir="auto" value={draft} onChange={(e) => onDraft(e.target.value)} placeholder={tr(lang, 'write')} aria-label={tr(lang, 'write')} maxLength={2000}
+          <textarea ref={box} rows={1} dir="auto" value={draft} onChange={(e) => onDraft(e.target.value)} placeholder={tr(lang, 'write')} aria-label={tr(lang, 'write')} maxLength={2000}
             className="a-input resize-none flex-1 min-w-0" style={{ borderRadius: 25, minHeight: 50, maxHeight: 130, fieldSizing: 'content' } as React.CSSProperties} />
           <button type="submit" className="a-ic accent" style={{ width: 50, height: 50, borderRadius: 25 }} disabled={busy || !draft.trim()} aria-label={tr(lang, 'chatsSend')}><Icon n="send" flip /></button>
         </form>
       </div>
     </>
   )
+}
+
+const ICONS: Record<string, IconName> = {
+  asksCancel: 'help', cancelDeclined: 'cal', coming: 'check', reminderTomorrow: 'bell', reminderSoon: 'bell', slotOpen: 'wait',
+  customerMoved: 'swap', ownerMoved: 'swap', customerCancelled: 'x', ownerCancelled: 'x', ownerCancelledSeries: 'x', cancelApproved: 'x', ownerBookedSeries: 'repeat',
+}
+const LABELS: Record<NoticeAction, AnyKey> = { coming: 'coming', move: 'moveB', cancel: 'cancelB', again: 'again', take: 'takeIt', decide: 'decide' }
+const MAIN: NoticeAction[] = ['coming', 'take', 'decide', 'again']
+
+function NoticeCard({ notice, text, at, mine, lang, busy, onAct }: {
+  notice: Notice; text: string; at: string; mine: boolean; lang: string; busy: boolean; onAct: (a: NoticeAction | null) => void
+}) {
+  const body = (
+    <>
+      <span className="flex items-center gap-2 font-semibold"><Icon n={ICONS[notice.kind] ?? 'cal'} s={19} className="a-ac" /><span className="flex-1 min-w-0">{notice.title}</span>
+        {notice.appointmentId && <Icon n="next" s={16} flip className="opacity-60" />}</span>
+      <span className="block mt-1.5 text-[15px] leading-snug whitespace-pre-wrap wrap-anywhere">{text}</span>
+      {notice.over && <span className="block a-mu mt-1.5">{tr(lang, 'gone')}</span>}
+      <small dir="ltr" className="block a-mu text-start mt-1.5">{messageTime(at, lang)}</small>
+    </>
+  )
+  return (
+    <div className={`a-notice ${mine ? 'me' : ''}`}>
+      {notice.appointmentId ? <button type="button" className="block w-full text-start" onClick={() => onAct(null)}>{body}</button> : body}
+      {notice.actions.length > 0 && (
+        <div className="flex flex-wrap gap-2 mt-3">
+          {notice.actions.map((a) => <button key={a} type="button" disabled={busy} className={`a-btn flex-auto ${MAIN.includes(a) ? '' : a === 'cancel' ? 'soft a-red' : 'soft'}`} onClick={() => onAct(a)}>{tr(lang, LABELS[a])}</button>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Links can be tapped. For a customer, one to our own site (a booking link) opens that screen of the app.
+function Linked({ text, side }: { text: string; side: 'customer' | 'owner' }) {
+  const navigate = useNavigate()
+  return splitLinks(text).map((p, i) => {
+    if (!p.url) return p.text
+    const path = side === 'customer' ? appPath(p.url) : null
+    // The app's own address as href: setUpNativeApp sends any other one to the phone's browser first.
+    return path
+      ? <a key={i} href={path} dir="ltr" className="underline" onClick={(e) => { e.preventDefault(); navigate(path) }}>{p.text}</a>
+      : <a key={i} href={p.url} target="_blank" rel="noopener noreferrer" dir="ltr" className="underline">{p.text}</a>
+  })
 }
 
 // Files need the sign-in header, which <img src> can't send, so they are fetched and shown from memory.
@@ -136,12 +209,9 @@ function Attachment({ http, url, file, lang }: { http: AxiosInstance; url: strin
 
   async function open() {
     try {
-      const { data } = await http.get(url, { responseType: 'blob' })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(data as Blob)
-      a.download = file.fileName
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+      // In the phone's browser, which can save and show it; the app itself can't.
+      const { data } = await http.get<{ path: string }>(`${url}/link`)
+      await openExternal(`${import.meta.env.VITE_API_URL ?? ''}${data.path}`)
     } catch { toast(tr(lang, 'loadFail')) }
   }
   return <button type="button" onClick={open} className="flex items-center gap-2 underline mb-1 min-h-[32px]"><Icon n="doc" s={18} />{file.fileName || tr(lang, 'file')}</button>
@@ -159,7 +229,7 @@ export function ChatList({ rows, lang, onOpen }: { rows: ChatRow[]; lang: string
           <bdi className="a-mu">{messageTime(c.lastAt, lang)}</bdi>
         </span>
         <span className="flex items-center gap-2 mt-1 min-h-[22px]">
-          <span className="flex-1 min-w-0 truncate a-mu" dir="auto">{c.lastText || (c.lastHasFile ? tr(lang, 'file') : '')}</span>
+          <span className="flex-1 min-w-0 truncate a-mu a-line" dir="auto">{c.lastText || (c.lastHasFile ? tr(lang, 'file') : '')}</span>
           {c.unread > 0 && <span className="a-count">{c.unread}</span>}
         </span>
       </span>

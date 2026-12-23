@@ -139,7 +139,7 @@ export default function RecurringAppointmentsPage() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold text-ink">{t(lang, 'recurringAppointments')}</h1>
         <button onClick={() => setShowForm(true)}
           className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">

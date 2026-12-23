@@ -17,14 +17,14 @@ export type Business = {
   acceptsBookings?: boolean; businessTypeKey?: string | null; followerCount?: number
 }
 export type BusinessResult = {
-  slug: string; name: string; logo: string | null; isFollowed: boolean
+  slug: string; description: string | null; followerCount: number; name: string; logo: string | null; isFollowed: boolean
   businessTypeKey: string | null; city: string | null; ratingAverage: number; ratingCount: number
 }
 export type BusinessType = { id: string; key: string; displayNameEn: string; displayNameAr: string; displayNameHe: string }
 
 const get = <T,>(url: string) => () => customerApi.get<T>(url).then((r) => r.data)
 
-export const useBusiness = (slug: string) => useQuery({ queryKey: ['business', slug], queryFn: get<Business>(`/${slug}/info`) })
+export const useBusiness = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['business', slug], queryFn: get<Business>(`/${slug}/info`) })
 export const useBookings = (filter: 'upcoming' | 'past' | 'all') =>
   useQuery({ queryKey: ['my-bookings', filter], queryFn: get<Appointment[]>(`/customer/appointments?filter=${filter}`) })
 export const useFollowed = () => useQuery({ queryKey: ['followed-businesses'], queryFn: get<BusinessResult[]>('/businesses/followed') })

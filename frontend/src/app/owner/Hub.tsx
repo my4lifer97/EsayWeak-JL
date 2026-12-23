@@ -6,12 +6,11 @@ import { api } from '../../lib/api'
 import Icon, { type IconName } from '../icons'
 import { tr } from '../strings'
 import { Avatar, Cover, Links, Row, toast } from '../ui'
-import { rememberSide } from '../util'
+import { rememberSide, SITE_URL } from '../util'
 import { useBusiness } from '../customer/data'
 import { useRange, useSchedule, useServices, useSettings } from './data'
 
 // The public page's address, for sharing. The app itself runs on https://localhost.
-export const SITE_URL = 'https://torlink.esayweek.co.il'
 export const websiteUrl = (slug: string | undefined) => `${SITE_URL}/${slug ?? ''}`
 
 export async function shareLink(url: string, title: string, lang: string) {
@@ -31,16 +30,16 @@ export default function Hub() {
   const { data: schedule } = useSchedule()
   const { data: reviews = [] } = useQuery<{ rating: number }[]>({ queryKey: ['admin-reviews'], queryFn: () => api.get('/admin/reviews').then((r) => r.data) })
   const now = new Date(), start = addDays(now, -now.getDay())
-  const { data: week = [] } = useRange(format(start, 'yyyy-MM-dd'), format(addDays(start, 6), 'yyyy-MM-dd'))
+  const { data: week } = useRange(format(start, 'yyyy-MM-dd'), format(addDays(start, 6), 'yyyy-MM-dd'))
   const name = s?.name ?? user?.name ?? ''
   const share = () => void shareLink(websiteUrl(user?.slug), name, lang)
 
   const hasServices = services.some((x) => x.isBookable), hasHours = !!schedule?.workingHours.some((h) => h.isActive)
   const setup = servicesIn && schedule && (!hasServices || !hasHours)
   const tiles: [IconName, string, string, string][] = [
-    ['list', tr(lang, 'appointments'), `${week.length} ${tr(lang, 'nWeek')}`, '/admin/appointments'],
+    ['list', tr(lang, 'appointments'), week ? `${week.length} ${tr(lang, 'nWeek')}` : '', '/admin/appointments'],
     ['clock', tr(lang, 'schedule'), '', '/admin/schedule'],
-    ['cut', tr(lang, 'services'), String(services.length), '/admin/services'],
+    ['cut', tr(lang, 'services'), servicesIn ? String(services.length) : '', '/admin/services'],
     ['repeat', tr(lang, 'calLegendRecurring'), '', '/admin/recurring'],
     ['star', tr(lang, 'reviews'), reviews.length ? (reviews.reduce((n, r) => n + r.rating, 0) / reviews.length).toFixed(1) : '', '/admin/reviews'],
     ['gear', tr(lang, 'settings'), '', '/admin/settings'],
