@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BarberSaas.Api.Controllers;
 
 public record SendAppChatRequest(string? Text);
+public record AnswerTalkRequest(bool Approve);
+public record FinishTalkRequest(bool SendServiceList);
 
 // The customer's side of the app's direct chat with a business owner (AppChatService).
 [ApiController]
@@ -18,7 +20,7 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
 {
     private string AccountId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    public record ConversationDto(string BusinessSlug, string BusinessName, string? Logo, string LastText, bool LastFromOwner, bool LastHasFile, DateTime LastAt, int Unread);
+    public record ConversationDto(string BusinessSlug, string BusinessName, string? Logo, string LastText, bool LastFromOwner, bool LastHasFile, DateTime LastAt, int Unread, string Talk);
 
     [HttpGet]
     public async Task<IActionResult> List()
@@ -33,9 +35,12 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
             .Select(b => new { b.Id, b.Slug, b.Name, b.Logo }).ToDictionaryAsync(b => b.Id);
         var lastBy = (await chat.LastAsync(db.AppChatMessages.Where(m => m.CustomerAccountId == AccountId), forOwner: false, AppChatNotices.Language(Request)))
             .ToDictionary(m => m.BusinessId);
-        return Ok(groups.OrderByDescending(g => g.LastAt).Select(g => new ConversationDto(
+        var talks = (await db.AppChatTalks.AsNoTracking().Where(t => t.CustomerAccountId == AccountId).ToListAsync())
+            .ToDictionary(t => t.BusinessId, AppChatService.TalkState);
+        string Talk(string id) => talks.GetValueOrDefault(id, "none");
+        return Ok(groups.OrderBy(g => AppChatService.TalkOrder(Talk(g.BusinessId))).ThenByDescending(g => g.LastAt).Select(g => new ConversationDto(
             businesses[g.BusinessId].Slug, businesses[g.BusinessId].Name, businesses[g.BusinessId].Logo,
-            lastBy[g.BusinessId].Text, lastBy[g.BusinessId].FromOwner, lastBy[g.BusinessId].HasFile, g.LastAt, g.Unread)));
+            lastBy[g.BusinessId].Text, lastBy[g.BusinessId].FromOwner, lastBy[g.BusinessId].HasFile, g.LastAt, g.Unread, Talk(g.BusinessId))));
     }
 
     [HttpGet("unread-count")]
@@ -71,6 +76,16 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
     public async Task<IActionResult> SendAttachment(string slug, [FromForm] string? caption, IFormFile? file) =>
         file is null ? BadRequest(new { error = ChatFiles.Error }) : await SendCore(slug, caption, file);
 
+    // Ask to talk; the chat opens when the owner approves.
+    [HttpPost("{slug}/talk")]
+    public async Task<IActionResult> Ask(string slug) =>
+        await BusinessIdAsync(slug) is not { } businessId ? NotFound(new { error = "Not found" }) : this.Done(await chat.AskAsync(businessId, AccountId));
+
+    // Takes the request back, or ends the open chat.
+    [HttpPost("{slug}/talk/end")]
+    public async Task<IActionResult> EndTalk(string slug) =>
+        await BusinessIdAsync(slug) is not { } businessId ? NotFound(new { error = "Not found" }) : this.Done(await chat.EndAsync(businessId, AccountId, byOwner: false));
+
     [HttpPost("{slug}/read")]
     [SkipActivityLog]
     public async Task<IActionResult> MarkRead(string slug)
@@ -92,9 +107,7 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
     private async Task<IActionResult> SendCore(string slug, string? text, IFormFile? file)
     {
         if (await BusinessIdAsync(slug) is not { } businessId) return NotFound(new { error = "Not found" });
-        return await chat.SendAsync(businessId, AccountId, fromOwner: false, text, file) is { } failed
-            ? StatusCode(failed.Status, new { error = failed.Error })
-            : Ok(new { ok = true });
+        return this.Done(await chat.SendAsync(businessId, AccountId, fromOwner: false, text, file));
     }
 
     // A disabled business has no owner who could answer.
@@ -111,7 +124,7 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     private string BusinessId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     // CustomerId: the business's own Customer row, if the customer has booked here.
-    public record ConversationDto(string AccountId, string Name, string Phone, string? CustomerId, string LastText, bool LastFromOwner, bool LastHasFile, DateTime LastAt, int Unread);
+    public record ConversationDto(string AccountId, string Name, string Phone, string? CustomerId, string LastText, bool LastFromOwner, bool LastHasFile, DateTime LastAt, int Unread, string Talk);
     public record CustomerInfoDto(string AccountId, string Name, string Phone, string? CustomerId);
 
     [HttpGet]
@@ -125,13 +138,16 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
         var people = await PeopleAsync(groups.Select(g => g.AccountId).ToList());
         var lastBy = (await chat.LastAsync(db.AppChatMessages.Where(m => m.BusinessId == BusinessId), forOwner: true, AppChatNotices.Language(Request)))
             .ToDictionary(m => m.CustomerAccountId);
+        var talks = (await db.AppChatTalks.AsNoTracking().Where(t => t.BusinessId == BusinessId).ToListAsync())
+            .ToDictionary(t => t.CustomerAccountId, AppChatService.TalkState);
+        string Talk(string id) => talks.GetValueOrDefault(id, "none");
         var search = q?.Trim() ?? "";
-        return Ok(groups.OrderByDescending(g => g.LastAt)
+        return Ok(groups.OrderBy(g => AppChatService.TalkOrder(Talk(g.AccountId))).ThenByDescending(g => g.LastAt)
             .Select(g => (g, p: people[g.AccountId], l: lastBy[g.AccountId]))
             .Where(x => search.Length == 0 || x.p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || x.p.Phone.Contains(search))
             .Take(200)
             .Select(x => new ConversationDto(x.g.AccountId, x.p.Name, x.p.Phone, x.p.CustomerId,
-                x.l.Text, x.l.FromOwner, x.l.HasFile, x.g.LastAt, x.g.Unread)));
+                x.l.Text, x.l.FromOwner, x.l.HasFile, x.g.LastAt, x.g.Unread, Talk(x.g.AccountId))));
     }
 
     [HttpGet("unread-count")]
@@ -165,7 +181,7 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
         await SeenAsync();
         if (!await MayChatAsync(accountId)) return NotFound(new { error = "Not found" });
         if (await chat.GetPageAsync(BusinessId, accountId, before, forOwner: true, AppChatNotices.Language(Request)) is not { } page) return NotFound(new { error = "Not found" });
-        return Ok(new { customer = (await PeopleAsync([accountId]))[accountId], page.Messages, page.HasOlder });
+        return Ok(new { customer = (await PeopleAsync([accountId]))[accountId], page.Messages, page.HasOlder, page.Talk });
     }
 
     [HttpPost("{accountId}/messages")]
@@ -175,6 +191,15 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     [RequestSizeLimit(ChatFiles.MaxRequestBodyBytes)]
     public async Task<IActionResult> SendAttachment(string accountId, [FromForm] string? caption, IFormFile? file) =>
         file is null ? BadRequest(new { error = ChatFiles.Error }) : await SendCore(accountId, caption, file);
+
+    // The answer to a customer who asked to talk.
+    [HttpPost("{accountId}/talk")]
+    public async Task<IActionResult> AnswerTalk(string accountId, [FromBody] AnswerTalkRequest req) =>
+        this.Done(await chat.AnswerAsync(BusinessId, accountId, req.Approve));
+
+    [HttpPost("{accountId}/finish")]
+    public async Task<IActionResult> Finish(string accountId, [FromBody] FinishTalkRequest req) =>
+        this.Done(await chat.EndAsync(BusinessId, accountId, byOwner: true, req.SendServiceList));
 
     [HttpPost("{accountId}/read")]
     [SkipActivityLog]
@@ -195,9 +220,7 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     private async Task<IActionResult> SendCore(string accountId, string? text, IFormFile? file)
     {
         if (!await MayChatAsync(accountId)) return NotFound(new { error = "Not found" });
-        return await chat.SendAsync(BusinessId, accountId, fromOwner: true, text, file) is { } failed
-            ? StatusCode(failed.Status, new { error = failed.Error })
-            : Ok(new { ok = true });
+        return this.Done(await chat.SendAsync(BusinessId, accountId, fromOwner: true, text, file));
     }
 
     // Only someone who wrote to this business or booked here, never any account by its id.
@@ -228,6 +251,12 @@ public class AppChatFilesController(AppDbContext db, AppChatFileLinks links) : C
     [HttpGet("{key}")]
     public async Task<IActionResult> Open(string key) =>
         AppChatFiles.Result(this, links.AttachmentId(key) is { } id ? await db.ChatAttachments.FindAsync(id) : null);
+}
+
+internal static class AppChatResults
+{
+    public static IActionResult Done(this ControllerBase c, (int Status, string Error)? failed) =>
+        failed is { } f ? c.StatusCode(f.Status, new { error = f.Error }) : c.Ok(new { ok = true });
 }
 
 internal static class AppChatFiles

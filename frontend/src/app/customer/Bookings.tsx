@@ -5,7 +5,7 @@ import { apiError } from '../../lib/apiError'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
 import { mediaUrl } from '../../lib/media'
-import Chat, { type Notice, type NoticeAction } from '../shared/Chat'
+import Chat, { EndTalk, useChatPage, type Notice, type NoticeAction } from '../shared/Chat'
 import Icon from '../icons'
 import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
@@ -192,7 +192,7 @@ export function Thread() {
   const queryClient = useQueryClient()
   const [about, setAbout] = useState<string>()
   const change = useBookingChange(all.find((a) => a.id === about), lang)
-  const [menu, setMenu] = useState<'mine' | 'prices' | 'place' | null>(null)
+  const [menu, setMenu] = useState<'mine' | 'prices' | 'place' | 'end' | null>(null)
   const services = b?.items ?? []
 
   async function onNotice(n: Notice, action: NoticeAction | null) {
@@ -206,22 +206,26 @@ export function Thread() {
     else if (n.appointmentId) navigate(`/account/bookings/${n.appointmentId}`)
   }
   const [draft, setDraft] = useState(() => drafts.get(draftKey) ?? '')
+  const base = `/customer/chats/${slug}`
+  const talk = useChatPage(customerApi, 'customer', base).data?.talk
   return (
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/account/chats" title={
         <button type="button" className="flex items-center gap-3 text-start" onClick={() => navigate(`/${slug}`)}>
           <Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{b?.name}</span><span className="block a-mu font-normal">{tr(lang, 'owner')}</span></span>
         </button>} />
-      <Chat http={customerApi} base={`/customer/chats/${slug}`} files="/customer/chats/attachments" side="customer" lang={lang} quick={['cq1', 'cq2', 'cq3']} onNotice={onNotice}
+      <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" name={b?.name ?? ''} lang={lang} quick={['cq1', 'cq2', 'cq3']} onNotice={onNotice}
         tools={[
           ...(b?.acceptsBookings !== false ? [{ icon: 'plus', label: 'mBook', onClick: () => navigate(`/${slug}/book`) } as const] : []),
           { icon: 'cal', label: 'mMine', onClick: () => setMenu('mine') },
           { icon: 'list', label: 'mPrices', onClick: () => setMenu('prices') },
           { icon: 'pin', label: 'mPlace', onClick: () => setMenu('place') },
+          ...(talk === 'open' ? [{ icon: 'x', label: 'endTalk', onClick: () => setMenu('end') } as const] : []),
         ]}
         draft={draft} onDraft={(v) => { setDraft(v); drafts.set(draftKey, v) }}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/account/bookings/${next.id}`)} />} />
       {change.sheets}
+      {menu === 'end' && <EndTalk http={customerApi} base={base} side="customer" lang={lang} onClose={() => setMenu(null)} />}
       {menu === 'mine' && (
         <Sheet title={tr(lang, 'mMine')} onClose={() => setMenu(null)}>
           {mine.length === 0 ? <p className="a-mu m-0">{tr(lang, 'noneHere')}</p> : mine.map((a) => <BookingCard key={a.id} appt={a} lang={lang} />)}

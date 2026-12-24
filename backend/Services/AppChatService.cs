@@ -7,11 +7,12 @@ namespace BarberSaas.Api.Services;
 
 public record AppChatAttachmentDto(string Id, string FileName, string ContentType);
 public record AppChatMessageDto(string Id, bool FromOwner, string Text, bool IsRead, DateTime CreatedAt, AppChatAttachmentDto? Attachment, AppChatNoticeDto? Notice = null);
-public record AppChatPageDto(List<AppChatMessageDto> Messages, bool HasOlder);
+// Talk: "none", "asked" (the owner hasn't answered the request) or "open" (both can write).
+public record AppChatPageDto(List<AppChatMessageDto> Messages, bool HasOlder, string Talk);
 
 // The mobile app's direct chat (AppChatMessage), shared by the customer's and the owner's
 // controllers so both sides read, send and mark read by the same rules.
-public class AppChatService(AppDbContext db, RequestQuota quota, PushService push, IConfiguration config)
+public class AppChatService(AppDbContext db, RequestQuota quota, PushService push, NotificationOutbox outbox, IConfiguration config)
 {
     public const int PageSize = 50;
 
@@ -47,7 +48,106 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         var notices = await AppChatNotices.RenderAsync(db,
             rows.Select(r => new AppChatNotices.Source(r.Message.Id, businessId, customerAccountId, r.Kind, r.AppointmentId, r.Details)).ToList(), forOwner, lang);
         return new AppChatPageDto(rows.Select(r => notices.TryGetValue(r.Message.Id, out var n)
-            ? r.Message with { Text = n.Text, Notice = n.Notice } : r.Message).ToList(), hasOlder);
+            ? r.Message with { Text = n.Text, Notice = n.Notice } : r.Message).ToList(), hasOlder,
+            await TalkAsync(businessId, customerAccountId));
+    }
+
+    // ─── Asking to talk ─────────────────────────────────────────────────────
+
+    private const int AsksPerHour = 5;
+
+    public static string TalkState(AppChatTalk? talk) =>
+        talk is null ? "none" : talk.OpenUntil is null ? "asked" : talk.OpenUntil > DateTime.UtcNow ? "open" : "none";
+
+    // Lists put who waits for an answer first, then open chats, then the rest.
+    public static int TalkOrder(string talk) => talk switch { "asked" => 0, "open" => 1, _ => 2 };
+
+    private IQueryable<AppChatTalk> Talk(string businessId, string customerAccountId) =>
+        db.AppChatTalks.Where(t => t.BusinessId == businessId && t.CustomerAccountId == customerAccountId);
+
+    private async Task<string> TalkAsync(string businessId, string customerAccountId) =>
+        TalkState(await Talk(businessId, customerAccountId).AsNoTracking().FirstOrDefaultAsync());
+
+    // The customer asks to talk. Asking twice, or while the chat is open, changes nothing.
+    public async Task<(int Status, string Error)?> AskAsync(string businessId, string customerAccountId)
+    {
+        if (await TalkAsync(businessId, customerAccountId) != "none") return null;
+        if (!quota.TryTake($"app-talk|{businessId}|{customerAccountId}", AsksPerHour, TimeSpan.FromHours(1)).Allowed)
+            return (429, "You've asked a few times already. Please try again later.");
+
+        var now = DateTime.UtcNow;
+        var again = await Talk(businessId, customerAccountId).Where(t => t.OpenUntil != null && t.OpenUntil <= now)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.AskedAt, now).SetProperty(t => t.OpenUntil, (DateTime?)null));
+        if (again == 0) db.AppChatTalks.Add(new AppChatTalk { BusinessId = businessId, CustomerAccountId = customerAccountId, AskedAt = now });
+        AddNotice("talkAsked", fromOwner: false, businessId, customerAccountId);
+        try { await db.SaveChangesAsync(); }
+        // Asked twice at the same moment: the other one is in.
+        catch (DbUpdateException) when (again == 0) { return null; }
+        await TellOwnerAsync(businessId, customerAccountId);
+        return null;
+    }
+
+    // The owner approves or declines the request.
+    public async Task<(int Status, string Error)?> AnswerAsync(string businessId, string customerAccountId, bool approve)
+    {
+        var waiting = Talk(businessId, customerAccountId).Where(t => t.OpenUntil == null);
+        var until = DateTime.UtcNow.Add(ServiceListPrompt.InquiryStateLifetime);
+        var changed = approve
+            ? await waiting.ExecuteUpdateAsync(u => u.SetProperty(t => t.OpenUntil, until))
+            : await waiting.ExecuteDeleteAsync();
+        if (changed == 0) return (409, "This request is no longer waiting");
+        await NoticeAsync(approve ? "talkOpened" : "talkDeclined", fromOwner: true, businessId, customerAccountId);
+        await MarkReadAsync(businessId, customerAccountId, byOwner: true);
+        return null;
+    }
+
+    // Either side ends an open chat, or the customer takes the request back. sendServices: the
+    // owner's "finish and send the services list".
+    public async Task<(int Status, string Error)?> EndAsync(string businessId, string customerAccountId, bool byOwner, bool sendServices = false)
+    {
+        var state = await TalkAsync(businessId, customerAccountId);
+        if (state == "none" || (state == "asked" && byOwner)) return (409, "This chat has ended");
+        if (await Talk(businessId, customerAccountId).Where(t => (t.OpenUntil == null) == (state == "asked")).ExecuteDeleteAsync() == 0)
+            return (409, "This chat has ended");
+        await NoticeAsync(state == "asked" ? "talkWithdrawn" : sendServices ? "talkEndedServices" : "talkEnded", byOwner, businessId, customerAccountId);
+        await MarkReadAsync(businessId, customerAccountId, byOwner);
+        // A request taken back is nothing the owner still has to look at.
+        if (state == "asked") await MarkReadAsync(businessId, customerAccountId, byOwner: true);
+        return null;
+    }
+
+    private void AddNotice(string kind, bool fromOwner, string businessId, string customerAccountId) =>
+        db.AppChatMessages.Add(new AppChatMessage { BusinessId = businessId, CustomerAccountId = customerAccountId, FromOwner = fromOwner, Kind = kind });
+
+    private async Task NoticeAsync(string kind, bool fromOwner, string businessId, string customerAccountId)
+    {
+        AddNotice(kind, fromOwner, businessId, customerAccountId);
+        await db.SaveChangesAsync();
+        if (!fromOwner || !push.Enabled) return;
+        var from = await db.Businesses.Where(b => b.Id == businessId).Select(b => new { b.Name, b.Slug }).FirstAsync();
+        var key = AppChatNotices.TalkKey(kind);
+        push.ToCustomer(customerAccountId, new(lang => I18nService.T(lang, $"{key}.title"),
+            lang => I18nService.T(lang, key, new() { ["businessName"] = from.Name }), $"/account/chats/{from.Slug}"));
+    }
+
+    // On the phone, and where the owner chose to hear about questions (the Inquiry settings).
+    private async Task TellOwnerAsync(string businessId, string customerAccountId)
+    {
+        var business = await db.Businesses.AsNoTracking().FirstAsync(b => b.Id == businessId);
+        var from = await db.CustomerAccounts.Where(a => a.Id == customerAccountId).Select(a => new { a.Name, a.FamilyName, a.Phone }).FirstAsync();
+        var name = ActivityDetailExtensions.FullName(from.Name, from.FamilyName);
+        string Title(string lang) => I18nService.T(lang, "chat.talkAskedOwner.title");
+        string Text(string lang) => I18nService.T(lang, "chat.talkAskedOwner", new() { ["customerName"] = name });
+        push.ToOwner(businessId, new(Title, Text, $"/admin/app-chats/{customerAccountId}"));
+
+        var ownLang = business.Language.ToString();
+        var emailTo = string.IsNullOrWhiteSpace(business.InquiryEmail) ? business.Email : business.InquiryEmail;
+        if (business.InquiryNotifyViaEmail && !string.IsNullOrWhiteSpace(emailTo))
+            outbox.AddOwnerEmail(emailTo, $"{Title(ownLang)} — {business.Name}", $"{Text(ownLang)}\n{from.Phone}", $"email about a request to talk for business {businessId}");
+        var whatsAppTo = string.IsNullOrWhiteSpace(business.InquiryWhatsAppNumber) ? business.Phone : business.InquiryWhatsAppNumber;
+        if (business.InquiryNotifyViaWhatsApp && !AppChatNotices.UsesApp(business.AppSeenAt)
+            && !string.IsNullOrWhiteSpace(business.WhatsAppNumber) && !string.IsNullOrWhiteSpace(whatsAppTo))
+            outbox.AddWhatsApp(business, whatsAppTo, $"{Text(ownLang)}\n{from.Phone}", $"WhatsApp about a request to talk for business {businessId}");
     }
 
     // The latest message of each conversation, automatic ones as this side reads them.
@@ -73,6 +173,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     // Saves a message and returns the error to answer, if any.
     public async Task<(int Status, string Error)?> SendAsync(string businessId, string customerAccountId, bool fromOwner, string? rawText, IFormFile? file = null)
     {
+        if (await TalkAsync(businessId, customerAccountId) != "open") return (409, "This chat isn't open");
         var text = (rawText ?? "").Replace("\0", "").Trim();
         if (!ChatFiles.HasVisibleText(text)) text = "";
         if (text.Length == 0 && file is null) return (400, "Write a message first");
@@ -105,6 +206,10 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
             BusinessId = businessId, CustomerAccountId = customerAccountId, FromOwner = fromOwner, Text = text, AttachmentId = attachment?.Id,
         });
         await db.SaveChangesAsync();
+        // The chat stays open for a day after its last message.
+        var until = DateTime.UtcNow.Add(ServiceListPrompt.InquiryStateLifetime);
+        await Talk(businessId, customerAccountId).Where(t => t.OpenUntil != null)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.OpenUntil, until));
         // Answering means having read what came before.
         await MarkReadAsync(businessId, customerAccountId, byOwner: fromOwner);
         if (push.Enabled) await NotifyOtherSideAsync(businessId, customerAccountId, fromOwner, text);

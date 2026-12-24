@@ -39,11 +39,21 @@ public class AppChatTests : IntegrationTestBase
     private Task<(HttpStatusCode Status, JsonElement Body)> Get(string url, string token) => Call(HttpMethod.Get, url, token);
     private Task<(HttpStatusCode Status, JsonElement Body)> Post(string url, string token, object? body = null) => Call(HttpMethod.Post, url, token, body ?? new { });
 
+    // The request and the approval, straight in the database.
+    private async Task OpenTalk(string slug, string accountId)
+    {
+        using var db = Db();
+        var businessId = await db.Businesses.Where(b => b.Slug == slug).Select(b => b.Id).FirstAsync();
+        db.AppChatTalks.Add(new AppChatTalk { BusinessId = businessId, CustomerAccountId = accountId, OpenUntil = DateTime.UtcNow.AddHours(1) });
+        await db.SaveChangesAsync();
+    }
+
     [Fact]
     public async Task CustomerWrites_OwnerAnswers_BothSeeItAndUnreadCountsFollow()
     {
         var (_, owner) = await SeedOwner("chat-one");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230001", "Dana", "Levi");
+        await OpenTalk("chat-one", customer.CustomerId);
 
         Assert.Equal(0, (await Get("/api/customer/chats/chat-one/messages", customer.Token)).Body.GetProperty("messages").GetArrayLength());
         Assert.Equal(HttpStatusCode.OK, (await Post("/api/customer/chats/chat-one/messages", customer.Token, new { text = " Can I come later? " })).Status);
@@ -71,6 +81,7 @@ public class AppChatTests : IntegrationTestBase
         var (_, owner) = await SeedOwner("chat-mine");
         var (_, otherOwner) = await SeedOwner("chat-other");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230002");
+        await OpenTalk("chat-mine", customer.CustomerId);
         var stranger = await LoginCustomerViaWhatsAppAsync("+972501230003");
         await Post("/api/customer/chats/chat-mine/messages", customer.Token, new { text = "secret" });
 
@@ -85,10 +96,11 @@ public class AppChatTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task OwnerCanStartAChat_WithACustomerWhoBooked()
+    public async Task OwnerWritesInAnOpenChat_WithACustomerWhoBooked()
     {
         var (businessId, owner) = await SeedOwner("chat-booked");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230004");
+        await OpenTalk("chat-booked", customer.CustomerId);
         string rowId;
         using (var db = Db())
         {
@@ -98,12 +110,12 @@ public class AppChatTests : IntegrationTestBase
             rowId = row.Id;
         }
 
+        Assert.Equal(customer.CustomerId, (await Get($"/api/admin/app-chats/for-customer/{rowId}", owner)).Body.GetProperty("accountId").GetString());
         // Ready messages work before anyone has written; not for a phone this business doesn't know.
         var ready = "/api/admin/chats/system-message?kind=page&phone=";
         Assert.Equal(HttpStatusCode.OK, (await Get(ready + Uri.EscapeDataString(customer.Phone), owner)).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await Get(ready + Uri.EscapeDataString("+972501239999"), owner)).Status);
 
-        Assert.Equal(customer.CustomerId, (await Get($"/api/admin/app-chats/for-customer/{rowId}", owner)).Body.GetProperty("accountId").GetString());
         Assert.Equal(HttpStatusCode.OK, (await Post($"/api/admin/app-chats/{customer.CustomerId}/messages", owner, new { text = "See you at 5" })).Status);
         var list = (await Get("/api/customer/chats", customer.Token)).Body;
         Assert.Equal("chat-booked", list[0].GetProperty("businessSlug").GetString());
@@ -118,6 +130,7 @@ public class AppChatTests : IntegrationTestBase
     {
         await SeedOwner("chat-empty");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230005");
+        await OpenTalk("chat-empty", customer.CustomerId);
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("/api/customer/chats/chat-empty/messages", customer.Token, new { text })).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await Post("/api/customer/chats/no-such-shop/messages", customer.Token, new { text = "hi" })).Status);
     }
@@ -127,6 +140,7 @@ public class AppChatTests : IntegrationTestBase
     {
         await SeedOwner("chat-flood");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230006");
+        await OpenTalk("chat-flood", customer.CustomerId);
         for (var i = 0; i < 20; i++)
             Assert.Equal(HttpStatusCode.OK, (await Post("/api/customer/chats/chat-flood/messages", customer.Token, new { text = $"m{i}" })).Status);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Post("/api/customer/chats/chat-flood/messages", customer.Token, new { text = "one more" })).Status);
@@ -160,6 +174,7 @@ public class AppChatTests : IntegrationTestBase
     {
         var (_, owner) = await SeedOwner("chat-photo");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230008");
+        await OpenTalk("chat-photo", customer.CustomerId);
         var stranger = await LoginCustomerViaWhatsAppAsync("+972501230009");
 
         async Task<HttpStatusCode> Upload(byte[] bytes, string name)
@@ -191,6 +206,8 @@ public class AppChatTests : IntegrationTestBase
         await SeedOwner("chat-ready");
         var (_, owner) = await SeedOwner("chat-ready-two");
         var customer = await LoginCustomerViaWhatsAppAsync("+972501230010");
+        await OpenTalk("chat-ready", customer.CustomerId);
+        await OpenTalk("chat-ready-two", customer.CustomerId);
         const string url = "/api/admin/chats/system-message?kind=page&phone=%2B972501230010";
 
         await Post("/api/customer/chats/chat-ready/messages", customer.Token, new { text = "Hi" });
@@ -200,5 +217,132 @@ public class AppChatTests : IntegrationTestBase
         var (status, body) = await Get(url, owner);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("chat-ready-two", body.GetProperty("text").GetString());
+    }
+
+    private async Task<(string Customer, string Owner)> Talk(string slug, string accountId, string customer, string owner) => (
+        (await Get($"/api/customer/chats/{slug}/messages", customer)).Body.GetProperty("talk").GetString()!,
+        (await Get($"/api/admin/app-chats/{accountId}/messages", owner)).Body.GetProperty("talk").GetString()!);
+
+    private async Task<string> LastKind(string url, string token) =>
+        (await Get(url, token)).Body.GetProperty("messages").EnumerateArray().Last().GetProperty("notice").GetProperty("kind").GetString()!;
+
+    [Fact]
+    public async Task NobodyWrites_UntilTheCustomerAsksAndTheOwnerApproves()
+    {
+        var (_, owner) = await SeedOwner("talk-ask");
+        var c = await LoginCustomerViaWhatsAppAsync("+972501230020", "Dana", "Levi");
+        const string mine = "/api/customer/chats/talk-ask";
+        var theirs = $"/api/admin/app-chats/{c.CustomerId}";
+
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"{mine}/messages", c.Token, new { text = "hi" })).Status);
+        // Nothing to approve yet, and an owner can't open a chat with a stranger.
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"{theirs}/talk", owner, new { approve = true })).Status);
+
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{mine}/talk", c.Token)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{mine}/talk", c.Token)).Status);
+        Assert.Equal(("asked", "asked"), await Talk("talk-ask", c.CustomerId, c.Token, owner));
+        var asked = Assert.Single((await Get($"{theirs}/messages", owner)).Body.GetProperty("messages").EnumerateArray());
+        Assert.Contains("Dana Levi", asked.GetProperty("text").GetString());
+        Assert.Equal(1, (await Get("/api/admin/app-chats/unread-count", owner)).Body.GetProperty("count").GetInt32());
+        Assert.Equal("asked", (await Get("/api/admin/app-chats", owner)).Body[0].GetProperty("talk").GetString());
+
+        // Waiting isn't talking, for either side.
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"{mine}/messages", c.Token, new { text = "hi" })).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"{theirs}/messages", owner, new { text = "hi" })).Status);
+
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{theirs}/talk", owner, new { approve = true })).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"{theirs}/talk", owner, new { approve = false })).Status);
+        Assert.Equal(("open", "open"), await Talk("talk-ask", c.CustomerId, c.Token, owner));
+        Assert.Equal(1, (await Get("/api/customer/chats/unread-count", c.Token)).Body.GetProperty("count").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{mine}/messages", c.Token, new { text = "hi" })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{theirs}/messages", owner, new { text = "hello" })).Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FinishingClosesTheChat_AndTheCustomerCanAskAgain(bool withServices)
+    {
+        var (businessId, owner) = await SeedOwner("talk-end");
+        var c = await LoginCustomerViaWhatsAppAsync("+972501230021");
+        using (var db = Db())
+        {
+            db.Items.Add(new Item { BusinessId = businessId, NameEn = "Haircut", NameAr = "قص", NameHe = "תספורת", DurationMinutes = 30, IsBookable = true, IsActive = true });
+            await db.SaveChangesAsync();
+        }
+        await OpenTalk("talk-end", c.CustomerId);
+        await Post("/api/customer/chats/talk-end/messages", c.Token, new { text = "hi" });
+
+        Assert.Equal(HttpStatusCode.OK, (await Post($"/api/admin/app-chats/{c.CustomerId}/finish", owner, new { sendServiceList = withServices })).Status);
+        Assert.Equal(("none", "none"), await Talk("talk-end", c.CustomerId, c.Token, owner));
+        Assert.Equal(0, (await Get("/api/admin/app-chats/unread-count", owner)).Body.GetProperty("count").GetInt32());
+        var last = (await Get("/api/customer/chats/talk-end/messages", c.Token)).Body.GetProperty("messages").EnumerateArray().Last();
+        Assert.Equal(withServices, last.GetProperty("text").GetString()!.Contains("תספורת"));
+        Assert.Equal("/talk-end/book", last.GetProperty("notice").GetProperty("url").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"/api/admin/app-chats/{c.CustomerId}/messages", owner, new { text = "one more" })).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"/api/admin/app-chats/{c.CustomerId}/finish", owner, new { sendServiceList = false })).Status);
+
+        Assert.Equal(HttpStatusCode.OK, (await Post("/api/customer/chats/talk-end/talk", c.Token)).Status);
+        Assert.Equal(("asked", "asked"), await Talk("talk-end", c.CustomerId, c.Token, owner));
+    }
+
+    [Fact]
+    public async Task ARequest_CanBeDeclinedOrTakenBack_ButNotSentAllDay()
+    {
+        var (_, owner) = await SeedOwner("talk-no");
+        var c = await LoginCustomerViaWhatsAppAsync("+972501230022");
+        const string mine = "/api/customer/chats/talk-no";
+        await Post($"{mine}/talk", c.Token);
+        // The owner can only answer a request, not finish it.
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"/api/admin/app-chats/{c.CustomerId}/finish", owner, new { sendServiceList = false })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"/api/admin/app-chats/{c.CustomerId}/talk", owner, new { approve = false })).Status);
+        Assert.Equal("talkDeclined", await LastKind($"{mine}/messages", c.Token));
+
+        await Post($"{mine}/talk", c.Token);
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{mine}/talk/end", c.Token)).Status);
+        Assert.Equal("talkWithdrawn", await LastKind($"{mine}/messages", c.Token));
+        Assert.Equal(0, (await Get("/api/admin/app-chats/unread-count", owner)).Body.GetProperty("count").GetInt32());
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Post($"{mine}/talk", c.Token)).Status);
+            await Post($"{mine}/talk/end", c.Token);
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Post($"{mine}/talk", c.Token)).Status);
+    }
+
+    [Fact]
+    public async Task AnOpenChat_ClosesADayAfterItsLastMessage()
+    {
+        var (_, owner) = await SeedOwner("talk-day");
+        var c = await LoginCustomerViaWhatsAppAsync("+972501230023");
+        await OpenTalk("talk-day", c.CustomerId);
+        await Post("/api/customer/chats/talk-day/messages", c.Token, new { text = "hi" });
+        using (var db = Db())
+        {
+            var talk = await db.AppChatTalks.SingleAsync();
+            Assert.True(talk.OpenUntil > DateTime.UtcNow.AddHours(23));
+            talk.OpenUntil = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await Post("/api/customer/chats/talk-day/messages", c.Token, new { text = "still there?" })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Post("/api/customer/chats/talk-day/talk", c.Token)).Status);
+        Assert.Equal(("asked", "asked"), await Talk("talk-day", c.CustomerId, c.Token, owner));
+    }
+
+    [Fact]
+    public async Task ARequest_IsEmailedToAnOwnerWhoWantsQuestionsByEmail()
+    {
+        await SeedOwner("talk-mail");
+        var c = await LoginCustomerViaWhatsAppAsync("+972501230024", "Dana", "Levi");
+        using (var db = Db())
+        {
+            var b = await db.Businesses.SingleAsync(b => b.Slug == "talk-mail");
+            b.InquiryNotifyViaEmail = true;
+            b.InquiryEmail = "desk@example.com";
+            await db.SaveChangesAsync();
+        }
+        await Post("/api/customer/chats/talk-mail/talk", c.Token);
+        Assert.Contains("Dana Levi", Assert.Single(Factory.OwnerEmail.Sent, m => m.Email == "desk@example.com").Body);
     }
 }

@@ -49,6 +49,9 @@ public class AppChatNotices(NotificationOutbox outbox)
         ["reminderSoon"] = (Push("reminderSoon"), Line("chat.reminded.title")),
         ["slotOpen"] = (Push("slotOpen"), Line("chat.offered.title")),
     };
+    // About talking, not about a booking (AppChatService): no appointment and no Details.
+    private static readonly HashSet<string> Talks = ["talkAsked", "talkWithdrawn", "talkOpened", "talkDeclined", "talkEnded", "talkEndedServices"];
+    public static string TalkKey(string kind) => kind == "talkEndedServices" ? "chat.talkEnded" : $"chat.{kind}";
     private static readonly HashSet<string> Ended = ["customerCancelled", "ownerCancelled", "ownerCancelledSeries", "cancelApproved"];
 
     public static AppChatDetails About(Appointment a, string? oldDate = null, string? oldTime = null, List<string>? dates = null) =>
@@ -86,7 +89,7 @@ public class AppChatNotices(NotificationOutbox outbox)
     // belong to one customer or to one business.
     public static async Task<Dictionary<string, (string Text, AppChatNoticeDto Notice)>> RenderAsync(AppDbContext db, IReadOnlyCollection<Source> messages, bool forOwner, string lang)
     {
-        var result = new Dictionary<string, (string, AppChatNoticeDto)>();
+        var result = await RenderTalksAsync(db, messages.Where(m => m.Kind is not null && Talks.Contains(m.Kind)).ToList(), forOwner, lang);
         var notices = messages.Where(m => m.Kind is not null && Texts.ContainsKey(m.Kind)).ToList();
         if (notices.Count == 0) return result;
 
@@ -172,6 +175,37 @@ public class AppChatNotices(NotificationOutbox outbox)
                 }
             }
             result[m.Id] = (text, new(m.Kind!, I18nService.T(lang, side.Title), mine ? m.AppointmentId : null, actions, url, over));
+        }
+        return result;
+    }
+
+    private static async Task<Dictionary<string, (string Text, AppChatNoticeDto Notice)>> RenderTalksAsync(AppDbContext db, List<Source> notices, bool forOwner, string lang)
+    {
+        var result = new Dictionary<string, (string, AppChatNoticeDto)>();
+        if (notices.Count == 0) return result;
+        var businessIds = notices.Select(m => m.BusinessId).Distinct().ToList();
+        var accountIds = notices.Select(m => m.AccountId).Distinct().ToList();
+        var businesses = await db.Businesses.Where(b => businessIds.Contains(b.Id)).Select(b => new { b.Id, b.Name, b.Slug }).ToDictionaryAsync(b => b.Id);
+        var names = (await db.CustomerAccounts.Where(a => accountIds.Contains(a.Id)).Select(a => new { a.Id, a.Name, a.FamilyName }).ToListAsync())
+            .ToDictionary(a => a.Id, a => ActivityDetailExtensions.FullName(a.Name, a.FamilyName));
+        var listed = notices.Where(m => m.Kind == "talkEndedServices").Select(m => m.BusinessId).Distinct().ToList();
+        var services = forOwner || listed.Count == 0 ? [] : await db.Items.Where(i => listed.Contains(i.BusinessId) && i.IsActive && i.IsBookable)
+            .Select(i => new { i.BusinessId, i.NameEn, i.NameAr, i.NameHe }).ToListAsync();
+
+        foreach (var m in notices)
+        {
+            var business = businesses[m.BusinessId];
+            var key = TalkKey(m.Kind!) + (forOwner ? "Owner" : "");
+            var args = new Dictionary<string, string> { ["businessName"] = business.Name, ["customerName"] = names[m.AccountId] };
+            var text = I18nService.T(lang, key, args);
+            if (m.Kind == "talkEndedServices")
+                foreach (var name in services.Where(s => s.BusinessId == m.BusinessId)
+                    .Select(s => lang switch { "AR" => s.NameAr, "HE" => s.NameHe, _ => s.NameEn } is { Length: > 0 } n ? n : s.NameEn)
+                    .Order(StringComparer.CurrentCultureIgnoreCase))
+                    text += $"\n• {name}";
+            // Instead of talking, the customer can book.
+            var book = !forOwner && (m.Kind is "talkDeclined" or "talkEnded" or "talkEndedServices");
+            result[m.Id] = (text, new(m.Kind!, I18nService.T(lang, $"{key}.title"), null, book ? ["book"] : [], book ? $"/{business.Slug}/book" : null, false));
         }
         return result;
     }

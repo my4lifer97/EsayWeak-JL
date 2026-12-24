@@ -97,9 +97,9 @@ describe('customer sign-in', () => {
 
 describe('chat', () => {
   const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: '1', fromOwner: true, text: 'Hello', isRead: true, createdAt: new Date().toISOString(), attachment: null, ...over })
-  function openChat(http: { get: unknown; post: unknown }, onDraft = vi.fn(), draft = '', onNotice = vi.fn()) {
+  function openChat(http: { get: unknown; post: unknown }, onDraft = vi.fn(), draft = '', onNotice = vi.fn(), side: 'customer' | 'owner' = 'customer') {
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Chat http={http as AxiosInstance} base="/customer/chats/joe" files="/customer/chats/attachments" side="customer" lang="EN" quick={['cq1']} draft={draft} onDraft={onDraft} onNotice={onNotice} />
+      <Chat http={http as AxiosInstance} base="/customer/chats/joe" files="/customer/chats/attachments" side={side} name="Dana" lang="EN" quick={['cq1']} draft={draft} onDraft={onDraft} onNotice={onNotice} />
       <Routes><Route path="/joe/book" element={<p>Booking screen</p>} /><Route path="*" element={null} /></Routes>
     </QueryClientProvider></MemoryRouter>)
     return onDraft
@@ -107,14 +107,14 @@ describe('chat', () => {
 
   it('marks what the other side wrote as read', async () => {
     const post = vi.fn().mockResolvedValue({})
-    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ isRead: false })], hasOlder: false } }), post })
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ isRead: false })], hasOlder: false, talk: 'open' } }), post })
     expect(await screen.findByText('Hello')).toBeInTheDocument()
     await waitFor(() => expect(post).toHaveBeenCalledWith('/customer/chats/joe/read'))
   })
 
   it('sends the draft and empties the box', async () => {
     const post = vi.fn().mockResolvedValue({})
-    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false } }), post }, vi.fn(), 'I am late')
+    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false, talk: 'open' } }), post }, vi.fn(), 'I am late')
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }))
     expect(post).toHaveBeenCalledWith('/customer/chats/joe/messages', { text: 'I am late' })
     await waitFor(() => expect(onDraft).toHaveBeenCalledWith(''))
@@ -123,7 +123,7 @@ describe('chat', () => {
   it('shows an automatic message with its buttons', async () => {
     const onNotice = vi.fn()
     const notice = { kind: 'reminderTomorrow', title: 'You are booked tomorrow', appointmentId: 'a1', actions: ['coming' as const, 'cancel' as const], url: null, over: false }
-    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text: 'Cut at 17:00', notice })], hasOlder: false } }), post: vi.fn() }, vi.fn(), '', onNotice)
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text: 'Cut at 17:00', notice })], hasOlder: false, talk: 'open' } }), post: vi.fn() }, vi.fn(), '', onNotice)
     await userEvent.click(await screen.findByRole('button', { name: "I'm coming" }))
     expect(onNotice).toHaveBeenCalledWith(notice, 'coming')
     await userEvent.click(screen.getByRole('button', { name: /Cut at 17:00/ }))
@@ -133,7 +133,7 @@ describe('chat', () => {
 
   it('opens a booking link inside the app and leaves other sites to the browser', async () => {
     const text = 'Haircut: https://torlink.esayweek.co.il/joe/book?itemId=1. Map: https://evil.example/torlink.esayweek.co.il'
-    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text })], hasOlder: false } }), post: vi.fn() })
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text })], hasOlder: false, talk: 'open' } }), post: vi.fn() })
     expect(await screen.findByRole('link', { name: /evil/ })).toHaveAttribute('target', '_blank')
     const link = screen.getByRole('link', { name: 'https://torlink.esayweek.co.il/joe/book?itemId=1' })
     expect(link).toHaveAttribute('href', '/joe/book?itemId=1')
@@ -143,14 +143,42 @@ describe('chat', () => {
 
   it('puts a quick reply in the box without sending it', async () => {
     const post = vi.fn()
-    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false } }), post })
+    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false, talk: 'open' } }), post })
     await userEvent.click(await screen.findByRole('button', { name: 'On my way' }))
     expect(onDraft).toHaveBeenCalledWith('On my way')
     expect(post).not.toHaveBeenCalled()
   })
 
+  const closed = (talk: string) => vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false, talk } })
+
+  it('lets a customer only ask to talk while the chat is closed', async () => {
+    const post = vi.fn().mockResolvedValue({})
+    openChat({ get: closed('none'), post })
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask to talk to the business' }))
+    expect(post).toHaveBeenCalledWith('/customer/chats/joe/talk')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'On my way' })).not.toBeInTheDocument()
+  })
+
+  it('lets the customer take the request back', async () => {
+    const post = vi.fn().mockResolvedValue({})
+    openChat({ get: closed('asked'), post })
+    expect(await screen.findByText(/opens once Dana approves/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel the request' }))
+    expect(post).toHaveBeenCalledWith('/customer/chats/joe/talk/end')
+  })
+
+  it.each([['Approve', true], ['Not now', false]])('lets the owner answer a request: %s', async (button, approve) => {
+    const post = vi.fn().mockResolvedValue({})
+    openChat({ get: closed('asked'), post }, vi.fn(), '', vi.fn(), 'owner')
+    expect(await screen.findByText('Dana wants to talk to you')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: button }))
+    expect(post).toHaveBeenCalledWith('/customer/chats/joe/talk', { approve })
+  })
+
   it('keeps the draft when sending fails', async () => {
-    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false } }), post: vi.fn().mockRejectedValue(new Error('offline')) }, vi.fn(), 'I am late')
+    const onDraft = openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false, talk: 'open' } }), post: vi.fn().mockRejectedValue(new Error('offline')) }, vi.fn(), 'I am late')
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled())
     expect(onDraft).not.toHaveBeenCalled()

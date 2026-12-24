@@ -47,6 +47,7 @@ public class CustomerAccountController(AppDbContext db, ReviewService reviews, I
         var chatFileIds = await db.AppChatMessages.Where(m => m.CustomerAccountId == accountId && m.AttachmentId != null)
             .Select(m => m.AttachmentId!).ToListAsync();
         await db.AppChatMessages.Where(m => m.CustomerAccountId == accountId).ExecuteDeleteAsync();
+        await db.AppChatTalks.Where(t => t.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.ChatAttachments.Where(a => chatFileIds.Contains(a.Id)).ExecuteDeleteAsync();
         await db.CustomerAccounts.Where(a => a.Id == accountId).ExecuteDeleteAsync();
 

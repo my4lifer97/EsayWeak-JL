@@ -334,7 +334,7 @@ public class ChatsController(
     {
         var customerPhone = PhoneNormalizer.Normalize(phone ?? "");
         // A conversation on WhatsApp or in the mobile app, or a customer with an account who booked
-        // here: the owner may start an app chat with them (OwnerAppChatController.MayChatAsync).
+        // here: they may ask to talk before there is any message (AppChatService).
         if (!await db.ChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerPhone == customerPhone)
             && !await db.AppChatMessages.AnyAsync(m => m.BusinessId == BusinessId && m.CustomerAccount.Phone == customerPhone)
             && !await db.Customers.AnyAsync(c => c.BusinessId == BusinessId && c.CustomerAccountId != null && c.Phone == customerPhone))

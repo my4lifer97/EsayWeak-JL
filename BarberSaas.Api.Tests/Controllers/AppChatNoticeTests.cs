@@ -246,6 +246,11 @@ public class AppChatNoticeTests : IntegrationTestBase
         var shop = await SeedShop("notice-file");
         var dana = await LoginCustomerViaWhatsAppAsync(Phone, "Dana", "Levi");
         var other = await LoginCustomerViaWhatsAppAsync("+972501250002");
+        using (var talk = Db())
+        {
+            talk.AppChatTalks.Add(new AppChatTalk { BusinessId = shop.Id, CustomerAccountId = dana.CustomerId, OpenUntil = DateTime.UtcNow.AddHours(1) });
+            await talk.SaveChangesAsync();
+        }
         using var form = new MultipartFormDataContent { { new ByteArrayContent("%PDF-1.4 price list"u8.ToArray()), "file", "prices.pdf" } };
         var send = new HttpRequestMessage(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/attachment") { Content = form };
         send.Headers.Authorization = new AuthenticationHeaderValue("Bearer", dana.Token);

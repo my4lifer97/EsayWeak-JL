@@ -214,6 +214,12 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   write to each other inside the app, no WhatsApp number needed; photos and documents (documents open in the
   phone's browser through `AppChatFileLinks`, a 5-minute address); the screens poll every 4 s.
   Separate from `ChatMessage` (the WhatsApp chat of a phone number). Table: migration `AddAppChat`.
+- **Asking to talk** (`AppChatTalk`): nobody writes freely in the app chat (owner, 2026-12-23), like Inquiry mode.
+  The customer asks (`POST .../{slug}/talk`), the owner approves or declines (`POST .../{accountId}/talk`), and
+  only then both can write (`AppChatService.SendAsync` answers 409 otherwise). It ends with the owner's finish
+  (optionally with the services list), the customer's own end, or a day without a message. The page and the lists carry
+  `talk`: `none`, `asked`, `open`. Automatic booking messages and their buttons don't need an open chat. The
+  request also goes to the Inquiry email / WhatsApp the owner chose. Migration `AddChatTalks`, `docs/add-chat-talks.sql`.
 - **Automatic chat messages** (`AppChatNotices`): every booking, move, cancellation, cancel request and answer,
   reminder and freed waitlist time is one `AppChatMessage` with a `Kind`. Both sides read the same row, each in
   its own words (`AppChatNotices.Texts`, `push.*` / `chat.*` in `I18nService`) and language (`X-Lang`); the

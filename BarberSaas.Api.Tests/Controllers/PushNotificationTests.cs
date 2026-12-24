@@ -114,6 +114,11 @@ public class PushNotificationTests : IntegrationTestBase
         await AddPhone("admin", shop.Token, "owner");
         await AddPhone("customer", customer.Token, "customer");
 
+        await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/talk", customer.Token);
+        Assert.Equal(new("owner", "Wants to talk to you", "Dana Levi asked to talk to you.", $"/admin/app-chats/{customer.CustomerId}"), Assert.Single(Sent()));
+        await Send(HttpMethod.Post, $"/api/admin/app-chats/{customer.CustomerId}/talk", shop.Token, new { approve = true });
+        Assert.Equal(new("customer", "The chat is open", "Push Shop approved. You can write now.", $"/account/chats/{shop.Slug}"), Assert.Single(Sent()));
+
         await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/messages", customer.Token, new { text = "Running late" });
         Assert.Equal(new("owner", "Dana Levi", "Running late", $"/admin/app-chats/{customer.CustomerId}"), Assert.Single(Sent()));
 
@@ -179,7 +184,7 @@ public class PushNotificationTests : IntegrationTestBase
         using (var db = Db()) Assert.Equal(1, db.PushDevices.Count());
 
         Factory.Push.GoneTokens.Add("phone");
-        await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/messages", first.Token, new { text = "hi" });
+        await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/talk", first.Token);
         using (var db = Db()) Assert.Empty(db.PushDevices);
     }
 

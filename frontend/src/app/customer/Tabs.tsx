@@ -145,7 +145,7 @@ export function Chats() {
         <p className="a-mu px-1">{tr(lang, 'introC')}</p>
         {isLoading ? <Loading lang={lang} /> : isError && data.length === 0 ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : data.length === 0 ? <Empty title={tr(lang, 'noChats')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}>{tr(lang, 'findPlace')}</button>} />
-          : <ChatList rows={rows} lang={lang} onOpen={(c) => navigate(`/account/chats/${c.id}`)} />}
+          : <ChatList side="customer" rows={rows} lang={lang} onOpen={(c) => navigate(`/account/chats/${c.id}`)} />}
       </div>
     </div>
   )

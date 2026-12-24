@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import type { CustomerSelection } from '../../components/admin/CustomerPicker'
 import CancelOptionsModal from '../../components/admin/CancelOptionsModal'
 import NewAppointmentModal from '../../components/admin/NewAppointmentModal'
@@ -11,7 +11,7 @@ import { itemName } from '../../lib/i18n'
 import { Attached } from '../customer/Bookings'
 import { Empty } from '../customer/parts'
 import Icon from '../icons'
-import Chat, { ChatList, type Notice, type NoticeAction } from '../shared/Chat'
+import Chat, { ChatList, EndTalk, useChatPage, type ChatPage, type Notice, type NoticeAction } from '../shared/Chat'
 import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
 import { websiteUrl } from './Hub'
@@ -30,7 +30,7 @@ export function OwnerChats() {
         <p className="a-mu px-1">{tr(lang, 'introO')}</p>
         {isLoading ? <Loading lang={lang} /> : isError && data.length === 0 ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : data.length === 0 ? <Empty title={tr(lang, q ? 'noCustomersFound' : 'noChatsO')} />
-          : <ChatList rows={data} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
+          : <ChatList side="owner" rows={data} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
       </div>
     </div>
   )
@@ -48,11 +48,13 @@ export function OwnerThread() {
   const draftKey = `${user?.id} ${accountId}`
   const navigate = useNavigate()
   const base = `/admin/app-chats/${accountId}`
-  const { data: who } = useQuery<Person>({ queryKey: ['app-chat-person', accountId], queryFn: () => api.get(`${base}/messages`).then((r) => r.data.customer) })
+  const { data: page } = useChatPage<ChatPage & { customer: Person }>(api, 'owner', base)
+  const who = page?.customer
+  const talking = page?.talk === 'open'
   const { data: coming = [] } = useComing()
   const next = who?.customerId ? coming.find((a) => a.customer.id === who.customerId && a.status === 'CONFIRMED') : undefined
   const [draft, setText] = useState(() => drafts.get(draftKey) ?? '')
-  const [open, setOpen] = useState<'tools' | 'ready' | 'book' | 'link' | null>(null)
+  const [open, setOpen] = useState<'tools' | 'ready' | 'book' | 'link' | 'end' | null>(null)
   const [deciding, setDeciding] = useState<string>()
   const queryClient = useQueryClient()
   const { data: services = [] } = useServices()
@@ -79,20 +81,22 @@ export function OwnerThread() {
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/admin/chats" right={<button type="button" className="a-ic" aria-label={tr(lang, 'actions')} disabled={!who} onClick={() => setOpen('tools')}><Icon n="plus" /></button>} title={
         <span className="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{who?.name}</span><span className="block a-mu font-normal">{tr(lang, 'customer')}</span></span></span>} />
-      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" lang={lang} quick={['oq1', 'oq2', 'oq3']} draft={draft} onDraft={setDraft} onNotice={onNotice}
+      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" name={who?.name ?? ''} lang={lang} quick={['oq1', 'oq2', 'oq3']} draft={draft} onDraft={setDraft} onNotice={onNotice}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/admin/appointments/${next.id}`)} />} />
       {open === 'tools' && who && (
         <Sheet title={tr(lang, 'actions')} onClose={() => setOpen(null)}>
           <div className="-mx-4">
             <Row icon="cal" title={tr(lang, 'chatsBookAppointment')} onClick={() => setOpen('book')} />
             <Row icon="repeat" title={tr(lang, 'chatsAddRecurring')} onClick={() => navigate('/admin/recurring', { state: { customer: customerOf(who) } })} />
-            <Row icon="share" title={tr(lang, 'chatsSendLink')} onClick={() => setOpen('link')} />
+            {talking && <Row icon="share" title={tr(lang, 'chatsSendLink')} onClick={() => setOpen('link')} />}
             <Row icon="list" title={tr(lang, 'chatsCustomerAppointments')} onClick={() => navigate(`/admin/appointments?show=all&q=${encodeURIComponent(who.phone)}`)} />
-            <Row icon="chat" title={tr(lang, 'chatsReady')} onClick={() => setOpen('ready')} />
+            {talking && <Row icon="chat" title={tr(lang, 'chatsReady')} onClick={() => setOpen('ready')} />}
             <a className="a-row" href={`tel:${who.phone}`}><Icon n="phone" className="a-ac" />{tr(lang, 'call')} <bdi dir="ltr" className="a-mu">{who.phone}</bdi></a>
+            {talking && <Row icon="check" title={tr(lang, 'endTalk')} onClick={() => setOpen('end')} />}
           </div>
         </Sheet>
       )}
+      {open === 'end' && <EndTalk http={api} base={base} side="owner" lang={lang} onClose={() => setOpen(null)} />}
       {open === 'link' && (
         <Sheet title={tr(lang, 'chatsSendLink')} onClose={() => setOpen(null)}>
           <div className="-mx-4">
