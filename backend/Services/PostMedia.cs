@@ -7,6 +7,7 @@ public static class PostMedia
     // Above the file limit, so a too-big video still gets Error and not a bare "Invalid request".
     public const long MaxRequestBytes = 2 * MaxVideoBytes;
     public const int MaxPosts = 60;
+    public const int MaxPinned = 3;
     public const long MaxBytesPerBusiness = 600L * 1024 * 1024;
     public const int MaxCaptionLength = 1000;
     public const string Error = "Please choose a photo up to 5MB or a video (MP4, MOV, WEBM) up to 60MB.";

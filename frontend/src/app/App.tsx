@@ -24,7 +24,6 @@ import Calendar from './owner/Calendar'
 import { OwnerChats, OwnerThread } from './owner/Chats'
 import Hub from './owner/Hub'
 import { AlertSettings, BookingSettings, InfoSettings, PlanSettings, SettingsMenu } from './owner/Settings'
-import Posts from './owner/Posts'
 import Today from './owner/Today'
 import { openTappedPush } from './push'
 import { CustomerOnly, Frame, OwnerOnly, ScrollTop, Shared, Tabs } from './shell'
@@ -113,7 +112,7 @@ export const routes = createRoutesFromElements(
         <Route path="/admin/appointments" element={<Appointments />} />
         <Route path="/admin/appointments/:id" element={<Appointment />} />
         <Route path="/admin/app-chats/:accountId" element={<OwnerThread />} />
-        <Route path="/admin/posts" element={<Posts />} />
+        <Route path="/admin/posts" element={<Navigate to="/admin/business?tab=posts" replace />} />
         <Route path="/admin/settings" element={<SettingsMenu />} />
         <Route path="/admin/settings/info" element={<InfoSettings />} />
         <Route path="/admin/settings/booking" element={<BookingSettings />} />

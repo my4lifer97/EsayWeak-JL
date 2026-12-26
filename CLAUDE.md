@@ -216,6 +216,10 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   `Instagram` for customers; never use their private phone or alert numbers there. Quick book: `customer/Quick.tsx`.
 - **Posts** (`BusinessPost`, `PostsController`, limits in `PostMedia`): files in `wwwroot/uploads/posts/{businessId}`.
   The app redraws photos before sending (size, and the photo's location is dropped) and makes the video's still.
+- **Owner's page** (owner, 2026-12-26, "control his page like Instagram"): the Business tab (`owner/Hub.tsx`) is the public
+  page with everything changed by a tap: logo, text, WhatsApp, Instagram, place, posts (`owner/Posts.tsx`: add, edit text, pin up
+  to 3, delete), a guide to the next missing step, and the daily tools on its third tab. Migration `AddPostPins`,
+  `docs/add-post-pins.sql`.
 - **Near you**: `POST /api/businesses/near` (body, so the position is not in logged addresses; never stored). A business
   without its own point (`Latitude`/`Longitude`, or a map link with coordinates) counts from its city's centre
   (`PlaceFinder`) and is marked approximate. Migration `AddBusinessPage`, `docs/add-business-page.sql`.

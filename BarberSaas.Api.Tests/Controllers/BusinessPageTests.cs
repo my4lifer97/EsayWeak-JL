@@ -73,6 +73,31 @@ public class BusinessPageTests : IntegrationTestBase
         await Send(HttpMethod.Delete, $"/api/admin/posts/{posts[1].Id}", token);
     }
 
+    [Fact]
+    public async Task Owner_changes_the_text_and_pins_up_to_three()
+    {
+        var token = await SeedShop("posts-pin");
+        var ids = new List<string>();
+        for (var i = 0; i < 4; i++)
+            ids.Add((await (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", caption: $"no {i}"))).Content.ReadFromJsonAsync<PostDto>())!.Id);
+        Task<HttpResponseMessage> Change(string id, object body, string? by = null) => Send(HttpMethod.Patch, $"/api/admin/posts/{id}", by ?? token, JsonContent.Create(body));
+
+        Assert.Equal(HttpStatusCode.OK, (await Change(ids[0], new { pinned = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Change(ids[1], new { pinned = true, caption = "" })).StatusCode);
+        var posts = (await Client.GetFromJsonAsync<List<PostDto>>("/api/businesses/posts-pin/posts"))!;
+        Assert.Equal([ids[1], ids[0], ids[3], ids[2]], posts.Select(p => p.Id));
+        Assert.Equal([true, true, false, false], posts.Select(p => p.Pinned));
+        Assert.Null(posts[0].Caption);
+        Assert.Equal("no 0", posts[1].Caption);
+
+        await Change(ids[2], new { pinned = true });
+        Assert.Equal(HttpStatusCode.BadRequest, (await Change(ids[3], new { pinned = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Change(ids[0], new { pinned = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Change(ids[3], new { pinned = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Change(ids[0], new { caption = "mine" }, await SeedShop("posts-pin2"))).StatusCode);
+        foreach (var id in ids) await Send(HttpMethod.Delete, $"/api/admin/posts/{id}", token);
+    }
+
     [Theory]
     [InlineData("page.mp4", "video/mp4")]
     [InlineData("page.jpg", "image/jpeg")]

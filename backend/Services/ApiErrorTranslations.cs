@@ -191,6 +191,7 @@ public static class ApiErrorTranslations
         ["The inquiry WhatsApp number isn't a valid phone number"] = ("رقم واتساب للاستفسارات غير صالح", "מספר הוואטסאפ לפניות לא תקין"),
         [PostMedia.Error] = ("اختر صورة حتى 5MB أو فيديو (MP4, MOV, WEBM) حتى 60MB.", "בחרו תמונה עד 5MB או סרטון (MP4, MOV, WEBM) עד 60MB."),
         [$"The text can be at most {PostMedia.MaxCaptionLength} characters"] = ($"يمكن أن يكون النص {PostMedia.MaxCaptionLength} حرف كحد أقصى", $"הטקסט יכול להכיל עד {PostMedia.MaxCaptionLength} תווים"),
+        [$"You can pin up to {PostMedia.MaxPinned} posts. Unpin one first."] = ($"يمكن تثبيت حتى {PostMedia.MaxPinned} منشورات. ألغِ تثبيت واحد أولًا.", $"אפשר להצמיד עד {PostMedia.MaxPinned} פוסטים. בטלו קודם הצמדה של אחד."),
         ["Your page is full. Delete an old post first."] = ("صفحتك ممتلئة. احذف منشورًا قديمًا أولًا.", "העמוד שלכם מלא. מחקו קודם פוסט ישן."),
         ["Write your Instagram name or paste the link to your profile"] = ("اكتب اسمك في إنستغرام أو الصق رابط صفحتك", "כתבו את השם שלכם באינסטגרם או הדביקו את הקישור לפרופיל"),
         ["Please enter a valid WhatsApp number"] = ("أدخل رقم واتساب صالحًا", "הזינו מספר וואטסאפ תקין"),

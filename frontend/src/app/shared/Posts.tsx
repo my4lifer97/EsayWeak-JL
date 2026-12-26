@@ -8,14 +8,16 @@ import { tr } from '../strings'
 import { Avatar, BackBtn, useBackCloses } from '../ui'
 
 // The photos and videos of a business: three in a row, and one under the other once one is opened.
-export function PostGrid({ posts, lang, onOpen }: { posts: Post[]; lang: string; onOpen: (id: string) => void }) {
+export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: string; onOpen: (id: string) => void; first?: ReactNode }) {
   return (
     <div className="a-posts">
+      {first}
       {posts.map((p) => (
-        <button key={p.id} type="button" aria-label={[tr(lang, p.isVideo ? 'postV' : 'postP'), p.caption].filter(Boolean).join(': ')} onClick={() => onOpen(p.id)}>
+        <button key={p.id} type="button" aria-label={[tr(lang, p.isVideo ? 'postV' : 'postP'), p.caption].filter(Boolean).join(': ') + (p.pinned ? `, ${tr(lang, 'pinned')}` : '')} onClick={() => onOpen(p.id)}>
           {/* A video sent without a still shows its own first picture. */}
           {p.isVideo && !p.coverUrl ? <video src={`${mediaUrl(p.url)}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} />
             : <img src={mediaUrl(p.coverUrl ?? p.url)} alt="" loading="lazy" />}
+          {p.pinned && <span className="sign start"><Icon n="tack" s={16} /></span>}
           {p.isVideo && <span className="sign"><Icon n="play" s={16} /></span>}
         </button>
       ))}

@@ -16,6 +16,7 @@ import { tr, type AnyKey } from '../strings'
 import { Area, Avatar, DarkRow, Field, Head, LangSeg, LoadFailed, Loading, Row, Toggle, toast, useAppLang } from '../ui'
 import { rememberSide } from '../util'
 import { whereAmI, type Point } from '../where'
+import { smallerPhoto } from './postFile'
 import { useSettings, type Settings } from './data'
 
 const EDITABLE = ['name', 'phone', 'description', 'language', 'maxBookingsPerDay', 'maxBookingsPerWeek', 'waitlistEnabled', 'requireApprovalOnCustomerCancel',
@@ -34,6 +35,7 @@ export function useSaveSettings() {
       await api.patch('/admin/settings', Object.fromEntries(EDITABLE.filter((k) => next[k] !== undefined).map((k) => [k, next[k] === '' && k !== 'phone' && k !== 'description' && k !== 'name' ? null : next[k] ?? (k === 'phone' || k === 'description' ? '' : null)])))
       queryClient.setQueryData(['settings'], next)
       void queryClient.invalidateQueries({ queryKey: ['settings'] })
+      void queryClient.invalidateQueries({ queryKey: ['business'] })
       if (changes.name) updateUserName(changes.name)
       return true
     } catch (err) {
@@ -151,26 +153,39 @@ function Form({ title, children }: { title: AnyKey; children: (v: Settings, set:
   )
 }
 
-export function InfoSettings() {
+// A new logo is saved at once, not with the rest of the form.
+export function useLogo(lang: string) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
-  async function logo(file: File, lang: string) {
-    if (imageTooLarge(file)) { toast(tr(lang, 'photoUploadError')); return }
+  async function save(file: File) {
     setBusy(true)
     try {
       const form = new FormData()
-      form.append('file', file)
+      // A photo from the phone's camera is over the server's limit as it is.
+      if (imageTooLarge(file)) form.append('file', await smallerPhoto(file), 'logo.jpg')
+      else form.append('file', file)
       await api.post('/admin/settings/logo', form)
+      void queryClient.invalidateQueries({ queryKey: ['business'] })
       await queryClient.invalidateQueries({ queryKey: ['settings'] })
       toast(tr(lang, 'photoAdded'))
     } catch (err) { toast(apiError(err) ?? tr(lang, 'photoUploadError')) } finally { setBusy(false) }
   }
+  return { save, busy }
+}
+
+export function LogoInput({ busy, onPick }: { busy: boolean; onPick: (f: File) => void }) {
+  return <input type="file" className="sr-only" disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f) }} />
+}
+
+export function InfoSettings() {
+  const { language } = useAuth()
+  const { save: logo, busy } = useLogo(language)
   return (
     <Form title="businessInfo">{(v, set, lang) => (
       <>
         <div className="a-card flex items-center gap-4">
           <Avatar name={v.name} url={v.logo} s={64} />
-          <label className="a-btn soft flex-1 cursor-pointer"><Icon n="cam" s={18} />{busy ? tr(lang, 'uploading') : tr(lang, 'uploadPhoto')}<input type="file" className="sr-only" disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void logo(f, lang) }} /></label>
+          <label className="a-btn soft flex-1 cursor-pointer"><Icon n="cam" s={18} />{busy ? tr(lang, 'uploading') : tr(lang, 'uploadPhoto')}<LogoInput busy={busy} onPick={(f) => void logo(f)} /></label>
         </div>
         <div className="a-card flex flex-col gap-3.5">
           <Field label={tr(lang, 'businessName')} required value={v.name} onChange={(e) => set({ name: e.target.value })} />
@@ -200,7 +215,7 @@ export function InfoSettings() {
 }
 
 // The business's exact place, so customers close by find it. Saved with the rest of the form.
-function Spot({ set, lang, onSet }: { set: boolean; lang: string; onSet: (at: Point | null) => void }) {
+export function Spot({ set, lang, onSet }: { set: boolean; lang: string; onSet: (at: Point | null) => void }) {
   const [busy, setBusy] = useState(false)
   async function here() {
     setBusy(true)

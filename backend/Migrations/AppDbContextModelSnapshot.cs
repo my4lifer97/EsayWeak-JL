@@ -703,6 +703,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<bool>("IsVideo")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("PinnedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 

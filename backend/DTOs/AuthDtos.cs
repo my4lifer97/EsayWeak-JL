@@ -147,7 +147,9 @@ public record PublicBusinessDto(
     string? BusinessTypeKey = null, int FollowerCount = 0,
     string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0);
 
-public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt);
+public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false);
+// Null leaves a value as it is; an empty caption removes it.
+public record UpdatePostRequest(string? Caption, bool? Pinned);
 
 // Where the customer is, for BusinessesController.Near. In the body, not the address, so it stays out of logs.
 public record NearRequest(double Lat, double Lng);

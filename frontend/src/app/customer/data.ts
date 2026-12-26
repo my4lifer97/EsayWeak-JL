@@ -24,7 +24,7 @@ export type BusinessResult = {
 }
 export type BusinessType = { id: string; key: string; displayNameEn: string; displayNameAr: string; displayNameHe: string }
 
-export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string | null; caption: string | null; createdAt: string }
+export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string | null; caption: string | null; createdAt: string; pinned?: boolean }
 
 const get = <T,>(url: string) => () => customerApi.get<T>(url).then((r) => r.data)
 

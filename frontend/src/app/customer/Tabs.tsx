@@ -24,11 +24,14 @@ export function Home() {
   return (
     <div className="a-screen tabbed">
       <Hello lang={lang} onLang={setLang} name={`${user?.name ?? ''} ${user?.familyName ?? ''}`.trim()} first={user?.name ?? ''} mark={<Logo s={30} />} />
-      <div className="flex flex-col items-center text-center px-5">
-        <span className="a-ring logo"><Logo s={58} /></span>
-        <h1 className="m-0 mt-3 text-[25px] leading-tight font-bold">{tr(lang, 'startT')}</h1>
-        <p className="a-mu m-0 mt-1">{tr(lang, 'homeSub')}</p>
-      </div>
+      {/* Only for someone new: whoever has booked before wants their booking at the top. */}
+      {!isLoading && !failed && places.length === 0 && (
+        <div className="flex flex-col items-center text-center px-5">
+          <span className="a-ring logo"><Logo s={58} /></span>
+          <h1 className="m-0 mt-3 text-[25px] leading-tight font-bold">{tr(lang, 'startT')}</h1>
+          <p className="a-mu m-0 mt-1">{tr(lang, 'homeSub')}</p>
+        </div>
+      )}
       <div className="a-body" style={{ paddingTop: 16 }}>
         <button type="button" className="a-search w-full text-start" onClick={() => navigate('/browse')}><Icon n="search" s={20} /><span className="a-mu text-base">{tr(lang, 'findPlace')}</span></button>
         <div className="a-two">

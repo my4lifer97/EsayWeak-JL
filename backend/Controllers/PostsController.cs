@@ -31,8 +31,8 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
     // At most PostMedia.MaxPosts, so there are no pages.
     private Task<List<PostDto>> List(string businessId) => db.BusinessPosts
         .Where(p => p.BusinessId == businessId)
-        .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
-        .Select(p => new PostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt))
+        .OrderByDescending(p => p.PinnedAt != null).ThenByDescending(p => p.PinnedAt).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
+        .Select(p => new PostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.PinnedAt != null))
         .ToListAsync();
 
     [HttpPost("api/admin/posts")]
@@ -67,6 +67,26 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         await db.SaveChangesAsync();
         this.SetActivityDetail(post.IsVideo ? "Shared a video on the business page" : "Shared a photo on the business page");
         return StatusCode(201, new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt));
+    }
+
+    [HttpPatch("api/admin/posts/{id}")]
+    [Authorize(Policy = "BusinessOnly")]
+    public async Task<IActionResult> Update(string id, [FromBody] UpdatePostRequest req)
+    {
+        if (req.Caption is { Length: > PostMedia.MaxCaptionLength })
+            return BadRequest(new { error = $"The text can be at most {PostMedia.MaxCaptionLength} characters" });
+        var post = await db.BusinessPosts.FirstOrDefaultAsync(p => p.Id == id && p.BusinessId == BusinessId);
+        if (post is null) return NotFound(new { error = "Not found" });
+        if (req.Caption is not null) post.Caption = TextClean.Note(req.Caption);
+        if (req.Pinned is { } pin && pin != post.PinnedAt.HasValue)
+        {
+            if (pin && await db.BusinessPosts.CountAsync(p => p.BusinessId == BusinessId && p.PinnedAt != null) >= PostMedia.MaxPinned)
+                return BadRequest(new { error = $"You can pin up to {PostMedia.MaxPinned} posts. Unpin one first." });
+            post.PinnedAt = pin ? DateTime.UtcNow : null;
+        }
+        await db.SaveChangesAsync();
+        this.SetActivityDetail("Changed a post on the business page");
+        return Ok(new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, post.PinnedAt.HasValue));
     }
 
     [HttpDelete("api/admin/posts/{id}")]

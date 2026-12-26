@@ -15,6 +15,8 @@ public class BusinessPost
     public string? Caption { get; set; }
     // File and cover together, for the business's total (PostMedia.MaxBytesPerBusiness).
     public long SizeBytes { get; set; }
+    // Pinned posts stand first, the last one pinned on top.
+    public DateTime? PinnedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Business Business { get; set; } = null!;
