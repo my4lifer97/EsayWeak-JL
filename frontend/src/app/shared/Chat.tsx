@@ -114,7 +114,8 @@ export default function Chat({ http, base, files, side, name, lang, quick, top, 
 
   return (
     <>
-      <div className="flex flex-col gap-2.5 px-4 pt-3" style={{ paddingBottom: 'calc(150px + var(--sab))' }}>
+      {tools && <div className="a-tools"><div className="a-chips">{tools.map((x) => <button key={x.label} type="button" className="a-chip" onClick={x.onClick}><Icon n={x.icon} s={17} className="a-ac" />{tr(lang, x.label)}</button>)}</div></div>}
+      <div className="flex flex-col gap-2.5 px-5 pt-3" style={{ paddingBottom: 'calc(150px + var(--sab))' }}>
         {top}
         {hasOlder && <button type="button" className="a-btn link self-center" onClick={loadOlder}>{tr(lang, 'older')}</button>}
         {messages.length === 0 && <p className="a-mu text-center py-10">{tr(lang, talk === 'open' ? 'sayHi' : side === 'owner' ? 'introO' : 'introC')}</p>}
@@ -132,15 +133,14 @@ export default function Chat({ http, base, files, side, name, lang, quick, top, 
         {/* Stops above the bar with the message box. */}
         <div ref={end} style={{ scrollMarginBottom: 'calc(150px + var(--sab))' }} />
       </div>
-      <div className="fixed bottom-0 inset-x-0 mx-auto max-w-[520px] z-20 px-4 pt-2"
-        style={{ background: 'rgb(var(--color-cream))', paddingBottom: 'calc(14px + var(--sab))' }}>
+      <div className="fixed bottom-0 inset-x-0 mx-auto max-w-[520px] z-20 px-5 pt-2.5"
+        style={{ background: 'rgb(var(--color-cream))', borderTop: '1px solid var(--rule)', paddingBottom: 'calc(14px + var(--sab))' }}>
         {/* Goes to the box, not out: a stray tap must not answer a customer. */}
-        <div className="a-chips mb-2.5">
-          {tools?.map((x) => <button key={x.label} type="button" className="a-chip flex items-center gap-1.5" onClick={x.onClick}><Icon n={x.icon} s={17} className="a-ac" />{tr(lang, x.label)}</button>)}
-          {talk === 'open' && quick.map((q) => <button key={q} type="button" className="a-chip a-ac" onClick={() => { onDraft(`${draft.trim()} ${tr(lang, q)}`.trim()); box.current?.focus() }}>{tr(lang, q)}</button>)}
-        </div>
+        {talk === 'open' && <div className="a-chips tags mb-2.5">
+          {quick.map((q) => <button key={q} type="button" className="a-chip" onClick={() => { onDraft(`${draft.trim()} ${tr(lang, q)}`.trim()); box.current?.focus() }}>{tr(lang, q)}</button>)}
+        </div>}
         {talk === 'asked' ? (
-          <div className="a-card" role="status">
+          <div role="status" className="pt-1">
             <p className="m-0 mb-3 font-medium wrap-anywhere">{tr(lang, side === 'owner' ? 'wantsTalk' : 'askWait').replace('{name}', name)}</p>
             {side === 'owner' ? <TalkAnswer http={http} base={base} lang={lang} busy={busy} run={send} />
               : <button type="button" className="a-btn soft w-full" disabled={busy} onClick={() => void send(() => http.post(`${base}/talk/end`))}>{tr(lang, 'askUndo')}</button>}
@@ -148,12 +148,12 @@ export default function Chat({ http, base, files, side, name, lang, quick, top, 
         ) : talk === 'none' ? (side === 'owner' ? <p className="a-mu text-center m-0 py-2">{tr(lang, 'closedO')}</p>
           : <button type="button" className="a-btn lg" disabled={busy} onClick={() => void send(() => http.post(`${base}/talk`))}><Icon n="chat" s={20} />{tr(lang, 'askTalk')}</button>
         ) : <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); void sendText() }}>
-          <button type="button" className="a-ic" style={{ width: 50, height: 50, borderRadius: 25 }} disabled={busy} aria-label={tr(lang, 'sendFile')} onClick={() => picker.current?.click()}><Icon n="cam" /></button>
+          <button type="button" className="a-ic" style={{ width: 52, height: 52 }} disabled={busy} aria-label={tr(lang, 'sendFile')} onClick={() => picker.current?.click()}><Icon n="cam" /></button>
           <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) sendFile(f) }} />
           <textarea ref={box} rows={1} dir="auto" value={draft} onChange={(e) => onDraft(e.target.value)} placeholder={tr(lang, 'write')} aria-label={tr(lang, 'write')} maxLength={2000}
-            className="a-input resize-none flex-1 min-w-0" style={{ borderRadius: 25, minHeight: 50, maxHeight: 130, fieldSizing: 'content' } as React.CSSProperties} />
-          <button type="submit" className="a-ic accent" style={{ width: 50, height: 50, borderRadius: 25 }} disabled={busy || !draft.trim()} aria-label={tr(lang, 'chatsSend')}><Icon n="send" flip /></button>
+            className="a-input resize-none flex-1 min-w-0" style={{ minHeight: 52, maxHeight: 130, fieldSizing: 'content' } as React.CSSProperties} />
+          <button type="submit" className="a-ic accent" style={{ width: 52, height: 52 }} disabled={busy || !draft.trim()} aria-label={tr(lang, 'chatsSend')}><Icon n="send" flip /></button>
         </form>}
       </div>
     </>
@@ -252,7 +252,7 @@ function Attachment({ http, url, file, lang }: { http: AxiosInstance; url: strin
     return () => { gone = true; if (made) URL.revokeObjectURL(made) }
   }, [http, url, image])
 
-  if (image) return src ? <img src={src} alt={file.fileName} className="rounded-2xl max-h-64 mb-1.5" /> : <span className="block w-40 h-28 rounded-2xl mb-1.5" style={{ background: 'rgb(0 0 0 / .12)' }} />
+  if (image) return src ? <img src={src} alt={file.fileName} className="rounded-[var(--r)] max-h-64 mb-1.5" /> : <span className="block w-40 h-28 rounded-[var(--r)] mb-1.5" style={{ background: 'rgb(0 0 0 / .12)' }} />
 
   async function open() {
     try {

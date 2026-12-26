@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import CancelOptionsModal from '../../components/admin/CancelOptionsModal'
@@ -8,11 +8,12 @@ import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { itemName } from '../../lib/i18n'
 import { mediaUrl } from '../../lib/media'
-import { When } from '../customer/parts'
+import { Ticket } from '../customer/parts'
 import { meta } from '../customer/Business'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Avatar, Head, LoadFailed, Loading, Sheet, StatusBadge } from '../ui'
+import { Head, LoadFailed, Loading, Row, Sheet, StatusBadge } from '../ui'
+import { dayName } from '../util'
 import { fullName, statusOf, useServices, useSettings, type OwnerAppt } from './data'
 import { useMessage } from './parts'
 
@@ -51,24 +52,27 @@ export function Appointments() {
     <div className="a-screen">
       <Head lang={lang} back="/admin/business" title={tr(lang, 'appointments')} right={<button type="button" className="a-ic accent" aria-label={tr(lang, 'newAppointment')} onClick={() => setSheet('new')}><Icon n="plus" /></button>} />
       <div className="a-body">
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <label className="a-search"><Icon n="search" s={20} /><input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={tr(lang, 'searchPlaceholder')} aria-label={tr(lang, 'searchPlaceholder')} /></label>
-          <button type="button" className={`a-ic ${filtered ? 'accent' : ''}`} style={{ width: 48, height: 48 }} aria-label={tr(lang, 'filters')} onClick={() => setSheet('filters')}><Icon n="filter" /></button>
+          <button type="button" className={`a-ic ${filtered ? 'accent' : '-me-3'}`} aria-label={tr(lang, 'filters')} onClick={() => setSheet('filters')}><Icon n="filter" /></button>
         </div>
         <div className="a-chips">
           {(['upcoming', 'today', 'past', 'all'] as const).map((f) => <button key={f} type="button" className={`a-chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => put('show', f)}>{tr(lang, f)}</button>)}
         </div>
         {list.isLoading || (list.isPlaceholderData && rows.length === 0) ? <Loading lang={lang} /> : list.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
-          : rows.length === 0 && !list.hasNextPage ? <p className="a-mu text-center py-10">{tr(lang, 'noAppointments')}</p> : rows.map((a) => (
-            <button key={a.id} type="button" className="a-card flex items-center gap-3" onClick={() => navigate(`/admin/appointments/${a.id}`)}>
-              <Avatar name={a.customer.name} s={46} />
-              <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-1.5 font-medium wrap-anywhere">{fullName(a.customer)}{a.recurringSeriesId && <Icon n="repeat" s={15} className="a-ac" />}</span>
-                <span className="block a-mu wrap-anywhere">{itemName(a.item, lang)}</span>
-                <When date={a.date} time={a.startTime} lang={lang} className="text-[15px]" />
-              </span>
-              <StatusBadge lang={lang} status={statusOf(a)} />
-            </button>
+          : rows.length === 0 && !list.hasNextPage ? <p className="a-mu text-center py-10">{tr(lang, 'noAppointments')}</p> : rows.map((a, i) => (
+            <Fragment key={a.id}>
+              {/* One heading for each day, then its hours. */}
+              {rows[i - 1]?.date.slice(0, 10) !== a.date.slice(0, 10) && <h2 className="a-h2">{dayName(a.date, lang)}</h2>}
+              <button type="button" className="a-card flex items-center gap-3" onClick={() => navigate(`/admin/appointments/${a.id}`)}>
+                <bdi dir="ltr" className="flex-none min-w-[64px] px-2 py-3 rounded-[14px] text-center text-[17px] leading-tight font-semibold" style={{ background: 'var(--up)', color: 'var(--ac)' }}>{a.startTime}</bdi>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center gap-1.5 text-[17px] font-medium wrap-anywhere">{fullName(a.customer)}{a.recurringSeriesId && <Icon n="repeat" s={15} className="a-ac" />}</span>
+                  <span className="block a-mu wrap-anywhere">{itemName(a.item, lang)}</span>
+                </span>
+                <StatusBadge lang={lang} status={statusOf(a)} />
+              </button>
+            </Fragment>
           ))}
         {list.hasNextPage && <button type="button" className="a-btn soft" disabled={list.isFetching} onClick={() => void list.fetchNextPage()}>{tr(lang, 'loadMore')}</button>}
       </div>
@@ -88,9 +92,9 @@ export function Appointments() {
 
 function Pick({ label, value, options, onPick }: { label: string; value: string; options: [string, string][]; onPick: (v: string) => void }) {
   return (
-    <div className="a-card" style={{ padding: 0 }}>
+    <div>
       <div className="a-label">{label}</div>
-      <div className="flex flex-wrap gap-2">{options.map(([v, l]) => <button key={v} type="button" className={`a-chip ${value === v ? 'on' : ''}`} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>
+      <div className="a-tags">{options.map(([v, l]) => <button key={v} type="button" className={`a-chip ${value === v ? 'on' : ''}`} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>
     </div>
   )
 }
@@ -120,32 +124,21 @@ function Detail({ a, lang }: { a: OwnerAppt; lang: string }) {
   const open = a.status === 'CONFIRMED'
   return (
     <div className="a-body">
-      <div className="a-card">
-        <div className="flex items-center gap-3">
-          <Avatar name={a.customer.name} s={50} />
-          <span className="flex-1 min-w-0"><span className="block text-[18px] font-medium wrap-anywhere">{fullName(a.customer)}</span><span className="a-mu wrap-anywhere">{itemName(a.item, lang)}</span></span>
-          <StatusBadge lang={lang} status={status} />
-        </div>
-        <When date={a.date} time={a.startTime} lang={lang} className="text-[22px] font-bold mt-3.5" />
-        <div className="a-mu mt-1"><bdi dir="ltr">{a.startTime} – {a.endTime}</bdi> · {meta({ durationMinutes: a.item.durationMinutes, price: a.price }, lang)}</div>
-        {open && !asked && a.attendanceStatus && <div className="mt-2.5 flex items-center gap-2 text-sm"><Icon n={a.attendanceStatus === 'CONFIRMED' ? 'check' : 'wait'} s={17} className="a-ac" />{tr(lang, a.attendanceStatus === 'CONFIRMED' ? 'attendanceConfirmed' : 'attendanceAsked')}</div>}
-        {a.recurringSeriesId && <div className="mt-2.5 flex items-center gap-2 text-sm"><Icon n="repeat" s={17} className="a-ac" />{tr(lang, 'partOfSeries')}</div>}
-      </div>
-      <div className="flex gap-2.5">
-        {open && !asked && <Tile icon="cal" label={tr(lang, 'rescheduleAppointment')} onClick={() => setSheet('move')} />}
-        <Tile icon="chat" label={tr(lang, 'message')} onClick={() => void message.open()} />
-        <a href={`tel:${a.customer.phone}`} className="a-card flex-1 flex flex-col items-center gap-2 text-center" style={{ padding: '14px 6px' }}><Icon n="phone" className="a-ac" /><span className="text-sm font-medium">{tr(lang, 'call')}</span><bdi dir="ltr" className="a-mu text-[13px]">{a.customer.phone}</bdi></a>
+      <Ticket date={a.date} time={a.startTime} title={fullName(a.customer)} status={status} off={a.status !== 'CONFIRMED'} lang={lang}
+        sub={<>{itemName(a.item, lang)}<span className="block"><bdi dir="ltr">{a.startTime} – {a.endTime}</bdi> · {meta({ durationMinutes: a.item.durationMinutes, price: a.price }, lang)}</span></>} />
+      {open && !asked && a.attendanceStatus && <div className="flex items-center gap-2 text-sm"><Icon n={a.attendanceStatus === 'CONFIRMED' ? 'check' : 'wait'} s={17} className="a-ac" />{tr(lang, a.attendanceStatus === 'CONFIRMED' ? 'attendanceConfirmed' : 'attendanceAsked')}</div>}
+      {a.recurringSeriesId && <div className="flex items-center gap-2 text-sm"><Icon n="repeat" s={17} className="a-ac" />{tr(lang, 'partOfSeries')}</div>}
+      <div className="a-rows">
+        {open && !asked && <Row icon="cal" title={tr(lang, 'rescheduleAppointment')} onClick={() => setSheet('move')} />}
+        <Row icon="chat" title={tr(lang, 'message')} onClick={() => void message.open()} />
+        <a href={`tel:${a.customer.phone}`} className="a-row"><Icon n="phone" className="a-ac" /><span className="flex-1">{tr(lang, 'call')}</span><bdi dir="ltr" className="a-mu">{a.customer.phone}</bdi></a>
       </div>
       {a.notes && <div className="a-card"><span className="a-mu block mb-1">{tr(lang, 'notesLabel')}</span><span className="wrap-anywhere">{a.notes}</span></div>}
-      {a.photoUrl && <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(a.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[70vh] rounded-[20px] object-contain" /></div>}
+      {a.photoUrl && <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(a.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[70vh] rounded-[var(--r)] object-contain" /></div>}
       {open && <button type="button" className={`a-btn lg ${asked ? '' : 'danger'}`} onClick={() => setSheet('cancel')}>{tr(lang, asked ? 'decide' : 'cancelAppointment')}</button>}
       {message.sheet}
       {sheet === 'move' && <RescheduleModal lang={lang} appointmentId={a.id} itemId={a.item.id} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === 'cancel' && <CancelOptionsModal lang={lang} appointmentId={a.id} waitlistEnabled={settings?.waitlistEnabled ?? false} pendingCancellation={asked} onClose={() => setSheet(null)} onDone={done} />}
     </div>
   )
-}
-
-function Tile({ icon, label, onClick }: { icon: 'cal' | 'chat'; label: string; onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="a-card flex-1 flex flex-col items-center gap-2 text-center" style={{ padding: '14px 6px' }}><Icon n={icon} className="a-ac" /><span className="text-sm font-medium">{label}</span></button>
 }

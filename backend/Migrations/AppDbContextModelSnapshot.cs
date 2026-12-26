@@ -393,6 +393,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<string>("InquiryWhatsAppNumber")
                         .HasColumnType("text");
 
+                    b.Property<string>("Instagram")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsDisabled")
                         .HasColumnType("boolean");
 
@@ -405,8 +408,14 @@ namespace BarberSaas.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Logo")
                         .HasColumnType("text");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("MapUrl")
                         .HasColumnType("text");
@@ -437,6 +446,9 @@ namespace BarberSaas.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Phone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PublicWhatsApp")
                         .HasColumnType("text");
 
                     b.Property<double>("RatingAverage")
@@ -668,6 +680,41 @@ namespace BarberSaas.Api.Migrations
                     b.HasIndex("Email", "CreatedAt");
 
                     b.ToTable("BusinessPasswordResetOtps");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.BusinessPost", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CoverUrl")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsVideo")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "CreatedAt");
+
+                    b.ToTable("BusinessPosts");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.BusinessTypeDefinition", b =>
@@ -1764,6 +1811,17 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("CreatedBusiness");
 
                     b.Navigation("ReviewedByPlatformAdmin");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.BusinessPost", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.ChatAttachment", b =>

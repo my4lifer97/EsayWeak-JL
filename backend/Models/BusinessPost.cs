@@ -1,0 +1,21 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace BarberSaas.Api.Models;
+
+// A photo or video the owner shares on their page in the app. The file itself is under
+// wwwroot/uploads/posts/{BusinessId}, like the logo and the gallery.
+public class BusinessPost
+{
+    [Key] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string BusinessId { get; set; } = "";
+    public bool IsVideo { get; set; }
+    public string Url { get; set; } = "";
+    // A still picture of a video, made on the phone before it is sent. Null when that failed.
+    public string? CoverUrl { get; set; }
+    public string? Caption { get; set; }
+    // File and cover together, for the business's total (PostMedia.MaxBytesPerBusiness).
+    public long SizeBytes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public Business Business { get; set; } = null!;
+}

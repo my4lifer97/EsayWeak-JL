@@ -170,6 +170,14 @@ public class Business
     public string? City { get; set; }
     public string? AddressLine { get; set; }
     public string? MapUrl { get; set; }
+    // The business's own spot, for "places near you" in the app: set by the owner standing there, or
+    // read from a pasted map link. Without it the middle of City is used (PlaceFinder).
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    // Buttons on the business's page in the app. Instagram is the account name alone; PublicWhatsApp
+    // is a number the owner chose to show, apart from Phone and the chatbot's WhatsAppNumber.
+    public string? Instagram { get; set; }
+    public string? PublicWhatsApp { get; set; }
     // Whether this business appears in the public directory (/browse, BusinessesController.Search).
     // Defaults true so every existing tenant stays discoverable; a direct /{slug} link keeps
     // working regardless (BookingController resolves by slug without checking this).

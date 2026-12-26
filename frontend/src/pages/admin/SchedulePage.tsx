@@ -20,7 +20,7 @@ export default function SchedulePage() {
 
   const dayName = (i: number) =>
     new Date(2024, 0, 7 + i).toLocaleDateString(
-      lang === 'AR' ? 'ar-SA' : lang === 'HE' ? 'he-IL' : 'en-US',
+      lang === 'AR' ? 'ar-u-ca-gregory-nu-latn' : lang === 'HE' ? 'he-IL' : 'en-US',
       { weekday: 'long' }
     )
   // Anchored to the upcoming Sunday (always the *next* one, even if today is a Sunday) so the
@@ -41,7 +41,7 @@ export default function SchedulePage() {
   }
   const formatRowDate = (d: Date) =>
     d.toLocaleDateString(
-      lang === 'AR' ? 'ar-SA' : lang === 'HE' ? 'he-IL' : 'en-US',
+      lang === 'AR' ? 'ar-u-ca-gregory-nu-latn' : lang === 'HE' ? 'he-IL' : 'en-US',
       { day: 'numeric', month: 'short' }
     )
   const isoDate = (d: Date) =>

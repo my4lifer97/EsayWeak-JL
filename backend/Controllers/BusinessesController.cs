@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using BarberSaas.Api.Data;
 using BarberSaas.Api.DTOs;
+using BarberSaas.Api.Filters;
 using BarberSaas.Api.Models;
 using BarberSaas.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -87,6 +88,44 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
             b.BusinessTypeKey, b.City, b.RatingAverage, b.RatingCount, b.FollowerCount)).ToList();
 
         return Ok(new PagedResult<BusinessSearchResultDto>(items, page, pageSize, total, page * pageSize < total));
+    }
+
+    private const double NearKm = 60;
+    private const int NearCount = 20;
+
+    // The listed businesses closest to the customer, nearest first. The position is only used for
+    // this answer and never stored.
+    // ponytail: measures every listed business in memory; put a lat/lng box in the query past a few thousand.
+    [HttpPost("near")]
+    [SkipActivityLog]
+    public async Task<IActionResult> Near([FromBody] NearRequest req)
+    {
+        if (!PlaceFinder.IsPoint(req.Lat, req.Lng)) return BadRequest(new { error = "Invalid request" });
+        var places = await db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery())
+            .Where(b => b.Latitude != null || b.City != null)
+            .Select(b => new { b.Id, b.City, b.Latitude, b.Longitude }).ToListAsync();
+
+        var near = places
+            .Select(b => (b.Id, Exact: b.Latitude is not null && b.Longitude is not null,
+                At: b.Latitude is { } lat && b.Longitude is { } lng ? (lat, lng) : PlaceFinder.OfCity(b.City)))
+            .Where(b => b.At is not null)
+            .Select(b => (b.Id, b.Exact, Km: PlaceFinder.Km(req.Lat, req.Lng, b.At!.Value.Item1, b.At.Value.Item2)))
+            .Where(b => b.Km <= NearKm)
+            .OrderBy(b => b.Km).ThenBy(b => b.Id).Take(NearCount).ToList();
+
+        var ids = near.Select(b => b.Id).ToList();
+        var accountId = CustomerAccountId;
+        var rows = await db.Businesses.Where(b => ids.Contains(b.Id))
+            .Select(b => new
+            {
+                b.Id,
+                Dto = new BusinessSearchResultDto(b.Slug, b.Name, b.Description, b.Logo, b.Language.ToString(),
+                    accountId != null && b.Follows.Any(f => f.CustomerAccountId == accountId),
+                    b.BusinessType != null ? b.BusinessType.Key : null,
+                    b.City, b.RatingAverage, b.RatingCount, b.Follows.Count),
+            })
+            .ToDictionaryAsync(b => b.Id, b => b.Dto);
+        return Ok(near.Where(b => rows.ContainsKey(b.Id)).Select(b => new NearBusinessDto(rows[b.Id], Math.Round(b.Km, 1), !b.Exact)));
     }
 
     // Distinct cities among listed businesses that take bookings -- backs the /browse city filter.

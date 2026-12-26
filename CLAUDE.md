@@ -206,9 +206,27 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   empty it uses the local API through the dev proxy).
 - `Start.tsx` asks customer or business owner; `customer/`, `owner/` and `shared/Chat.tsx` are the screens;
   `shell.tsx` has the bottom tabs and the sign-in guards. Addresses match the website's where both exist.
+- Layout, both sides (owner, 2026-12-25): warm rounded cards on soft light, round logo, floating tab pill, coloured
+  icon tiles (`Row` with `tile`). First tabs open with `Hello`. The customer's Home is Torlink's own page (Quick
+  book, Businesses, next booking, my places, near you); one business shows only on its page (`customer/Storefront.tsx`). The owner's first tab shows
+  their own business, quick actions, what waits for an answer, then the day. It must fit every trade: art is drawn
+  from the business type (`markFor`), never one trade's pictures.
+- **Business page** (owner, 2026-12-26, like a profile): `customer/Business.tsx` tabs Posts, Services, My visits, Info
+  (`?tab=`; `#reviews` opens Info). WhatsApp and Instagram show only when the owner fills `Business.PublicWhatsApp` /
+  `Instagram` for customers; never use their private phone or alert numbers there. Quick book: `customer/Quick.tsx`.
+- **Posts** (`BusinessPost`, `PostsController`, limits in `PostMedia`): files in `wwwroot/uploads/posts/{businessId}`.
+  The app redraws photos before sending (size, and the photo's location is dropped) and makes the video's still.
+- **Near you**: `POST /api/businesses/near` (body, so the position is not in logged addresses; never stored). A business
+  without its own point (`Latitude`/`Longitude`, or a map link with coordinates) counts from its city's centre
+  (`PlaceFinder`) and is marked approximate. Migration `AddBusinessPage`, `docs/add-business-page.sql`.
+- An app `Sheet` is drawn at the end of `.a-app` (portal): inside a sticky bar it lies under the tabs.
 - Look: `app.css` (`.a-*` classes, colour tokens for dark and light), imported before `index.css` so
   Tailwind utilities win. Schedule, services, recurring, reviews, support, legal and the platform-admin pages
   are the website's own components inside `.a-legacy`, which only restyles them. A change to them shows in both.
+- No phone-system windows (owner, 2026-12-26): `Pickers.tsx` catches taps on every `<input type="date|time">` and
+  `<select>` in the app and opens the app's own sheet, shows its own message for an empty required field, and has
+  the share window. Pages keep the plain HTML fields; the website is unchanged. Never add `navigator.share` or
+  `alert`. Sheets close with Android's back button through the `app-back` event (`lib/native.ts`).
 - Texts: `strings.ts` `tr(lang, key)` -- app-only strings as `[EN, HE, AR]`, else the website's `t()`.
 - **Direct chat** (`AppChatMessage`, `AppChatService`, `AppChatController`): customer account and business
   write to each other inside the app, no WhatsApp number needed; photos and documents (documents open in the

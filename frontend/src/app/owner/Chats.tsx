@@ -9,7 +9,7 @@ import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { itemName } from '../../lib/i18n'
 import { Attached } from '../customer/Bookings'
-import { Empty } from '../customer/parts'
+import { Nothing } from '../customer/parts'
 import Icon from '../icons'
 import Chat, { ChatList, EndTalk, useChatPage, type ChatPage, type Notice, type NoticeAction } from '../shared/Chat'
 import { tr } from '../strings'
@@ -21,16 +21,24 @@ export function OwnerChats() {
   const { language: lang } = useAuth()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
+  const [fresh, setFresh] = useState(false)
   const { data = [], isLoading, isError, refetch } = useOwnerChats(q.trim())
+  // Someone waiting for an answer to talk counts as unread too.
+  const waiting = data.filter((c) => c.unread > 0 || c.talk === 'asked')
+  const rows = fresh ? waiting : data
   return (
     <div className="a-screen tabbed">
-      <Head lang={lang} big title={tr(lang, 'navChats')} />
+      <Head lang={lang} mid title={tr(lang, 'navChats')} />
       <div className="a-body">
         <label className="a-search"><Icon n="search" s={20} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr(lang, 'searchPlaceholder')} aria-label={tr(lang, 'searchPlaceholder')} /></label>
-        <p className="a-mu px-1">{tr(lang, 'introO')}</p>
+        <div className="a-seg">
+          <button type="button" className={`a-chip ${fresh ? '' : 'on'}`} aria-pressed={!fresh} onClick={() => setFresh(false)}>{tr(lang, 'all')}</button>
+          <button type="button" className={`a-chip ${fresh ? 'on' : ''}`} aria-pressed={fresh} onClick={() => setFresh(true)}>{tr(lang, 'unreadF')}{waiting.length > 0 && <span className="a-count ms-2">{waiting.length}</span>}</button>
+        </div>
+        <p className="a-mu m-0">{tr(lang, 'introO')}</p>
         {isLoading ? <Loading lang={lang} /> : isError && data.length === 0 ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : data.length === 0 ? <Empty title={tr(lang, q ? 'noCustomersFound' : 'noChatsO')} />
-          : <ChatList side="owner" rows={data} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
+          : rows.length === 0 ? <Nothing icon="chat" title={tr(lang, q ? 'noCustomersFound' : fresh ? 'noneThere' : 'noChatsO')} />
+          : <ChatList side="owner" rows={rows} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
       </div>
     </div>
   )
@@ -80,12 +88,12 @@ export function OwnerThread() {
   return (
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/admin/chats" right={<button type="button" className="a-ic" aria-label={tr(lang, 'actions')} disabled={!who} onClick={() => setOpen('tools')}><Icon n="plus" /></button>} title={
-        <span className="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{who?.name}</span><span className="block a-mu font-normal">{tr(lang, 'customer')}</span></span></span>} />
+        <span className="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold truncate">{who?.name}</span><span className="block a-mu font-normal">{tr(lang, 'customer')}</span></span></span>} />
       <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" name={who?.name ?? ''} lang={lang} quick={['oq1', 'oq2', 'oq3']} draft={draft} onDraft={setDraft} onNotice={onNotice}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/admin/appointments/${next.id}`)} />} />
       {open === 'tools' && who && (
         <Sheet title={tr(lang, 'actions')} onClose={() => setOpen(null)}>
-          <div className="-mx-4">
+          <div>
             <Row icon="cal" title={tr(lang, 'chatsBookAppointment')} onClick={() => setOpen('book')} />
             <Row icon="repeat" title={tr(lang, 'chatsAddRecurring')} onClick={() => navigate('/admin/recurring', { state: { customer: customerOf(who) } })} />
             {talking && <Row icon="share" title={tr(lang, 'chatsSendLink')} onClick={() => setOpen('link')} />}
@@ -99,9 +107,9 @@ export function OwnerThread() {
       {open === 'end' && <EndTalk http={api} base={base} side="owner" lang={lang} onClose={() => setOpen(null)} />}
       {open === 'link' && (
         <Sheet title={tr(lang, 'chatsSendLink')} onClose={() => setOpen(null)}>
-          <div className="-mx-4">
+          <div>
             <Row icon="share" title={tr(lang, 'anySvc')} onClick={() => void sendLink()} />
-            {services.filter((s) => s.isBookable).map((s) => <Row key={s.id} icon="cut" title={itemName(s, lang)} onClick={() => void sendLink({ id: s.id, name: itemName(s, lang) })} />)}
+            {services.filter((s) => s.isBookable).map((s) => <Row key={s.id} icon="tag" title={itemName(s, lang)} onClick={() => void sendLink({ id: s.id, name: itemName(s, lang) })} />)}
           </div>
         </Sheet>
       )}

@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import Icon, { type IconName } from './icons'
+import Pickers from './Pickers'
 import { useKeepPush } from './push'
 import { tr, type AnyKey } from './strings'
 import { Head } from './ui'
@@ -23,6 +24,7 @@ export function Frame({ side, children }: { side: Side | 'admin'; children?: Rea
       {!online && <p role="status" className="a-offline">{tr(lang, 'offline')}</p>}
       {/* The line above already keeps clear of the status bar, so what follows need not. */}
       <div style={online ? undefined : { '--sat': '0px' } as CSSProperties}>{children ?? <Outlet />}</div>
+      <Pickers lang={lang} />
     </div>
   )
 }
@@ -35,7 +37,7 @@ function watchOnline(changed: () => void) {
 const useOnline = () => useSyncExternalStore(watchOnline, () => navigator.onLine)
 
 const TABS: Record<Side, [string, IconName, AnyKey][]> = {
-  customer: [['/account/home', 'home', 'tHome'], ['/browse', 'search', 'tFind'], ['/account/chats', 'chat', 'navChats'], ['/account/me', 'user', 'me']],
+  customer: [['/account/home', 'home', 'tHome'], ['/account/bookings', 'cal', 'tBook'], ['/browse', 'shop', 'bizs'], ['/account/chats', 'chat', 'navChats'], ['/account/me', 'user', 'me']],
   owner: [['/admin/dashboard', 'list', 'today'], ['/admin/calendar', 'cal', 'tCal'], ['/admin/chats', 'chat', 'navChats'], ['/admin/business', 'shop', 'tBiz']],
 }
 

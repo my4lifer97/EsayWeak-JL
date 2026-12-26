@@ -15,6 +15,8 @@ export type Business = {
   city: string | null; addressLine: string | null; mapUrl: string | null; ratingCount: number; ratingAverage: number
   openingHours?: { date: string; startTime: string | null; endTime: string | null }[]
   acceptsBookings?: boolean; businessTypeKey?: string | null; followerCount?: number
+  // Missing until the server has them.
+  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null; postCount?: number
 }
 export type BusinessResult = {
   slug: string; description: string | null; followerCount: number; name: string; logo: string | null; isFollowed: boolean
@@ -22,11 +24,14 @@ export type BusinessResult = {
 }
 export type BusinessType = { id: string; key: string; displayNameEn: string; displayNameAr: string; displayNameHe: string }
 
+export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string | null; caption: string | null; createdAt: string }
+
 const get = <T,>(url: string) => () => customerApi.get<T>(url).then((r) => r.data)
 
 export const useBusiness = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['business', slug], queryFn: get<Business>(`/${slug}/info`) })
 export const useBookings = (filter: 'upcoming' | 'past' | 'all') =>
   useQuery({ queryKey: ['my-bookings', filter], queryFn: get<Appointment[]>(`/customer/appointments?filter=${filter}`) })
+export const usePosts = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['posts', slug], queryFn: get<Post[]>(`/businesses/${slug}/posts`) })
 export const useFollowed = () => useQuery({ queryKey: ['followed-businesses'], queryFn: get<BusinessResult[]>('/businesses/followed') })
 export const useTypes = () => useQuery({ queryKey: ['business-types'], queryFn: get<BusinessType[]>('/business-types'), staleTime: 3_600_000 })
 
@@ -41,6 +46,25 @@ export const useChats = () => useQuery({
 export function typeLabel(types: BusinessType[] | undefined, key: string | null | undefined, lang: string) {
   const type = types?.find((x) => x.key === key)
   return type && (lang === 'AR' ? type.displayNameAr : lang === 'HE' ? type.displayNameHe : type.displayNameEn)
+}
+
+export type MyPlace = { slug: string; name: string; logo?: string | null; last?: Appointment }
+
+// The customer's own businesses: where they are booked first, then where they were last, then the ones they follow.
+export function useMyPlaces() {
+  const all = useBookings('all')
+  const followed = useFollowed()
+  const at = (a: Appointment) => a.date + a.startTime
+  const open = (all.data ?? []).filter(isOpen).sort((a, b) => at(a).localeCompare(at(b)))
+  const past = (all.data ?? []).filter((a) => a.status === 'COMPLETED').sort((a, b) => at(b).localeCompare(at(a)))
+  const places = new Map<string, MyPlace>()
+  for (const a of [...open, ...past]) if (!places.has(a.businessSlug)) places.set(a.businessSlug, { slug: a.businessSlug, name: a.businessName })
+  for (const p of places.values()) p.last = past.find((a) => a.businessSlug === p.slug)
+  for (const b of followed.data ?? []) places.set(b.slug, { ...places.get(b.slug), slug: b.slug, name: b.name, logo: b.logo })
+  return {
+    next: open[0], places: [...places.values()], isLoading: all.isLoading || followed.isLoading, failed: all.isLoadingError || followed.isLoadingError,
+    retry: () => { void all.refetch(); void followed.refetch() },
+  }
 }
 
 // Asked to cancel counts as still coming up: the owner hasn't answered yet.

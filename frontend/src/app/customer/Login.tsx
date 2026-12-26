@@ -57,16 +57,16 @@ export default function Login() {
   return (
     <div className="a-screen">
       <Head lang={lang} back={sent ? changePhone : '/'} right={<LangPill value={lang} onChange={setLang} />} />
-      <form onSubmit={sent ? verify : sendCode} className="flex flex-col gap-3.5 px-5 pt-2">
-        <span className="w-[60px] h-[60px] rounded-[21px] flex items-center justify-center" style={{ background: 'var(--hero)', color: '#f6f1ea' }}><Icon n={sent ? 'lock' : 'phone'} s={30} /></span>
-        <h1 className="mt-1 mb-0 text-[28px] font-bold leading-tight">{tr(lang, sent ? 'enterOtp' : 'loginTitle')}</h1>
-        <p className="m-0 mb-1 text-base leading-snug text-muted">{sent ? sent.text : tr(lang, 'enterPhone')}</p>
+      <form onSubmit={sent ? verify : sendCode} className="flex flex-col gap-3.5 px-5 pt-6">
+        <span className="a-ring logo self-center mb-2"><Icon n={sent ? 'lock' : 'phone'} s={40} /></span>
+        <h1 className="text-center mt-1 mb-0 text-[34px] font-bold leading-tight">{tr(lang, sent ? 'enterOtp' : 'loginTitle')}</h1>
+        <p className="text-center m-0 mb-4 text-[17px] leading-snug text-muted">{sent ? sent.text : tr(lang, 'enterPhone')}</p>
         {sent ? (
           <>
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required autoFocus aria-label={tr(lang, 'enterOtp')} className="a-input code"
               value={code} onChange={(e) => setCode(toAsciiDigits(e.target.value).replace(/\D/g, '').slice(0, 6))} />
             {sent.isNew && (
-              <div className="a-card flex flex-col gap-3">
+              <div className="flex flex-col gap-3 pt-2">
                 <span className="a-mu">{tr(lang, 'newHere')}</span>
                 <Field label={tr(lang, 'fullName')} value={first} required autoComplete="given-name" onChange={(e) => setFirst(e.target.value)} />
                 <Field label={tr(lang, 'familyName')} value={family} required autoComplete="family-name" onChange={(e) => setFamily(e.target.value)} />

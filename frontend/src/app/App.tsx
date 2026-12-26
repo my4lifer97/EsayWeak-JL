@@ -16,6 +16,7 @@ import Book from './customer/Book'
 import { Booking, Bookings, DeleteAccount, Following, Thread } from './customer/Bookings'
 import Business from './customer/Business'
 import Login from './customer/Login'
+import Quick from './customer/Quick'
 import { Chats, Find, Home, Me } from './customer/Tabs'
 import { Appointment, Appointments } from './owner/Appointments'
 import { OwnerLogin, RequestAccount } from './owner/Auth'
@@ -23,6 +24,7 @@ import Calendar from './owner/Calendar'
 import { OwnerChats, OwnerThread } from './owner/Chats'
 import Hub from './owner/Hub'
 import { AlertSettings, BookingSettings, InfoSettings, PlanSettings, SettingsMenu } from './owner/Settings'
+import Posts from './owner/Posts'
 import Today from './owner/Today'
 import { openTappedPush } from './push'
 import { CustomerOnly, Frame, OwnerOnly, ScrollTop, Shared, Tabs } from './shell'
@@ -73,12 +75,13 @@ export const routes = createRoutesFromElements(
       <Route element={<CustomerOnly />}>
         <Route element={<Tabs side="customer" />}>
           <Route path="/account/home" element={<Home />} />
+          <Route path="/account/bookings" element={<Bookings />} />
           <Route path="/browse" element={<Find />} />
           <Route path="/account/chats" element={<Chats />} />
           <Route path="/account/me" element={<Me />} />
         </Route>
-        <Route path="/account/bookings" element={<Bookings />} />
         <Route path="/account/bookings/:id" element={<Booking />} />
+        <Route path="/account/quick" element={<Quick />} />
         <Route path="/account/following" element={<Following />} />
         <Route path="/account/chats/:slug" element={<Thread />} />
         <Route path="/:slug/book" element={<Book />} />
@@ -110,6 +113,7 @@ export const routes = createRoutesFromElements(
         <Route path="/admin/appointments" element={<Appointments />} />
         <Route path="/admin/appointments/:id" element={<Appointment />} />
         <Route path="/admin/app-chats/:accountId" element={<OwnerThread />} />
+        <Route path="/admin/posts" element={<Posts />} />
         <Route path="/admin/settings" element={<SettingsMenu />} />
         <Route path="/admin/settings/info" element={<InfoSettings />} />
         <Route path="/admin/settings/booking" element={<BookingSettings />} />

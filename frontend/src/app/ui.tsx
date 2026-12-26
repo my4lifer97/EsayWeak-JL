@@ -1,4 +1,5 @@
-import { useId, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useCustomerAuth } from '../lib/customerAuth'
@@ -7,6 +8,7 @@ import { useTheme } from '../lib/theme'
 import { useEscapeKey } from '../components/useEscapeKey'
 import Icon, { type IconName } from './icons'
 import { tr, type AnyKey } from './strings'
+import { greeting } from './util'
 
 // ── Moving around ───────────────────────────────────────────────────────────────────────────────
 
@@ -22,19 +24,38 @@ export function useBack(fallback: string) {
 }
 
 export function BackBtn({ lang, onClick }: { lang: string; onClick: () => void }) {
-  return <button type="button" className="a-ic" aria-label={tr(lang, 'back')} onClick={onClick}><Icon n="back" s={20} flip /></button>
+  return <button type="button" className="a-ic back" aria-label={tr(lang, 'back')} onClick={onClick}><Icon n="back" s={20} flip /></button>
 }
 
-// Screen header: round back button, title, optional button at the end. `big` is a tab's own title.
-export function Head({ lang, title, back, big, right }: {
-  lang: string; title?: ReactNode; back?: string | (() => void); big?: boolean; right?: ReactNode
+// Screen header: back, title, optional button at the end. `big` is a tab's own title.
+export function Head({ lang, title, back, big, mid, right }: {
+  lang: string; title?: ReactNode; back?: string | (() => void); big?: boolean; mid?: boolean; right?: ReactNode
 }) {
   const goBack = useBack(typeof back === 'string' ? back : '/')
   return (
     <header className="a-head">
       {back && <BackBtn lang={lang} onClick={typeof back === 'function' ? back : goBack} />}
-      <h1 className={big ? 'big' : ''}>{title}</h1>
+      <h1 className={big ? 'big' : mid ? 'text-center' : ''}>{title}</h1>
       {right}
+    </header>
+  )
+}
+
+// The top of each side's first tab: a greeting, the language and the theme. It shrinks once scrolled.
+export function Hello({ lang, onLang, name, first, mark }: { lang: string; onLang: (l: string) => void; name: string; first: string; mark: ReactNode }) {
+  const [low, setLow] = useState(false)
+  useEffect(() => {
+    const seen = () => setLow(window.scrollY > 90)
+    window.addEventListener('scroll', seen, { passive: true })
+    return () => window.removeEventListener('scroll', seen)
+  }, [])
+  return (
+    <header className={`a-hello ${low ? 'low' : ''}`}>
+      {low && mark}
+      <span className="flex-1 min-w-0">{low ? <span className="block truncate font-semibold">{greeting(lang)}, {first}</span>
+        : <><span className="block a-mu">{greeting(lang)}</span><span className="block text-[21px] leading-tight font-bold truncate">{name}</span></>}</span>
+      <LangPill value={lang} onChange={onLang} />
+      <ThemeBtn lang={lang} />
     </header>
   )
 }
@@ -55,22 +76,14 @@ export function Logo({ s = 26 }: { s?: number }) {
       <mask id={`${id}w`} maskUnits="userSpaceOnUse" x="56" y="56" width="400" height="400">
         <path d="M56 56h400v400H56z" fill="#fff" /><rect {...left} stroke="#000" strokeWidth="72" /><path d="M56 56h400v206H56z" fill="#fff" />
       </mask>
-      <rect {...left} stroke="#FF9A62" mask={`url(#${id}o)`} /><rect {...right} stroke="#F6F1EA" mask={`url(#${id}w)`} />
-    </svg>
-  )
-}
-
-export function Links() {
-  return (
-    <svg aria-hidden="true" className="links" width="200" height="100" viewBox="200 0 190 100" fill="none" stroke="#17494E" strokeWidth="16">
-      <rect x="214" y="-22" width="130" height="68" rx="34" /><rect x="296" y="12" width="130" height="68" rx="34" />
+      <rect {...left} stroke="var(--mark-a)" mask={`url(#${id}o)`} /><rect {...right} stroke="var(--mark-b)" mask={`url(#${id}w)`} />
     </svg>
   )
 }
 
 // ── People and places ───────────────────────────────────────────────────────────────────────────
 
-const TINTS = ['#A34A28', '#8A4B6B', '#46703F', '#2F6A70', '#6B5A2A', '#54508A']
+const TINTS = [1, 2, 3, 4, 5, 6].map((n) => `var(--tint-${n})`)
 function tintOf(name: string) {
   let h = 0
   for (const c of name) h = (h * 31 + c.codePointAt(0)!) >>> 0
@@ -79,52 +92,15 @@ function tintOf(name: string) {
 
 export function Avatar({ name, url, s = 48 }: { name: string; url?: string | null; s?: number }) {
   const [broken, setBroken] = useState(false)
-  const size = { width: s, height: s, borderRadius: s * 0.35, fontSize: s * 0.38 }
+  const size = { width: s, height: s, borderRadius: `calc(${s}px * var(--r-av))`, fontSize: s * 0.38 }
   if (url && !broken) return <img src={mediaUrl(url)} alt="" className="a-avatar" style={size} onError={() => setBroken(true)} />
   return <span aria-hidden="true" className="a-avatar" style={{ ...size, background: tintOf(name) }}>{[...name.trim()][0]?.toUpperCase() ?? '?'}</span>
 }
 
-// Drawn scene per kind of business; any other kind gets the Torlink links on its own colour.
-const SCENES: Record<string, { bg: string; paths: [string, string][] }> = {
-  barber: { bg: '#7A3520', paths: [['#4E2114', 'M0 110H350V150H0Z'], ['#F3E3CF', 'M62 24h34v86H62ZM56 14h46v12H56ZM56 104h46v12H56Z'], ['#0F3B3F', 'M62 44l34-20v16L62 60ZM62 74l34-20v16L62 90ZM62 104l34-20v16l-20 10H62Z'], ['#D98B4A', 'M186 26h108a14 14 0 0 1 14 14v56H172V40a14 14 0 0 1 14-14Z']] },
-  beauty: { bg: '#6B3552', paths: [['#45203A', 'M0 118H350V150H0Z'], ['#F0C9B8', 'M175 12a52 52 0 1 0 .1 0Z'], ['#9A5B7B', 'M175 22a42 42 0 1 0 .1 0Z'], ['#FFB547', 'M66 74h22v44H66ZM70 52h14v22H70ZM262 88h40v30h-40ZM272 76h20v12h-20Z']] },
-  clinic: { bg: '#35563A', paths: [['#213A27', 'M0 116H350V150H0Z'], ['#EFE6D2', 'M118 78h114a12 12 0 0 1 12 12v12H106V90a12 12 0 0 1 12-12ZM116 102h12v18h-12ZM222 102h12v18h-12Z'], ['#8DB56B', 'M286 116c-6-30 2-60 18-82c12 24 10 56-6 82ZM282 116c-20-10-30-28-30-50c20 8 32 26 34 50Z'], ['#FFB547', 'M52 26h16v16h16v16H68v16H52V58H36V42h16Z']] },
-}
-function sceneFor(type: string | null | undefined) {
-  if (!type) return null
-  if (/barber|hair/.test(type)) return SCENES.barber
-  if (/beauty|nail|spa|makeup|cosmet|brow|lash|tattoo/.test(type)) return SCENES.beauty
-  if (/clinic|medical|dent|physio|therap|doctor|health|massage/.test(type)) return SCENES.clinic
-  return null
-}
-
-export function Cover({ type, name, h }: { type?: string | null; name: string; h: number }) {
-  const scene = sceneFor(type)
-  return (
-    <svg aria-hidden="true" width="100%" height={h} viewBox="0 0 350 150" preserveAspectRatio="xMidYMid slice" className="block"
-      style={{ background: scene?.bg ?? tintOf(name) }}>
-      {scene ? scene.paths.map(([fill, d]) => <path key={d} fill={fill} d={d} />)
-        : <g fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="17"><rect x="60" y="34" width="140" height="74" rx="37" /><rect x="152" y="62" width="140" height="74" rx="37" /></g>}
-    </svg>
-  )
-}
-
-export function Stars({ value, s = 16 }: { value: number; s?: number }) {
-  return (
-    <span className="a-ac inline-flex" aria-hidden="true">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <svg key={n} width={s} height={s} viewBox="0 0 24 24" fill={n <= Math.round(value) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-          <path d="M12 4l2.500 5.100 5.500.8-4 3.900 1 5.600-5-2.700-5 2.700 1-5.600-4-3.900 5.500-.8z" />
-        </svg>
-      ))}
-    </span>
-  )
-}
-
 // ── Controls ────────────────────────────────────────────────────────────────────────────────────
 
-export function Row({ icon, title, sub, end, onClick, danger }: {
-  icon?: IconName; title: ReactNode; sub?: ReactNode; end?: ReactNode; onClick?: () => void; danger?: boolean
+export function Row({ icon, tile, title, sub, end, onClick, danger }: {
+  icon?: IconName; tile?: string; title: ReactNode; sub?: ReactNode; end?: ReactNode; onClick?: () => void; danger?: boolean
 }) {
   const body = (
     <>
@@ -137,7 +113,7 @@ export function Row({ icon, title, sub, end, onClick, danger }: {
       {onClick && <Icon n="next" s={18} flip className="opacity-60" />}
     </>
   )
-  const style = danger ? { color: 'var(--red)' } : undefined
+  const style = { ...(danger && { color: 'var(--red)', '--tile': 'var(--red)' }), ...(tile && { '--tile': tile }) } as CSSProperties
   return onClick ? <button type="button" className="a-row" style={style} onClick={onClick}>{body}</button> : <div className="a-row" style={style}>{body}</div>
 }
 
@@ -159,18 +135,38 @@ export function Area({ label, ...area }: { label: string } & React.TextareaHTMLA
   return <label className="block"><span className="a-label">{label}</span><textarea rows={3} {...area} className="a-input resize-none" /></label>
 }
 
-export function Sheet({ title, children, onClose, label }: { title?: string; label?: string; children: ReactNode; onClose: () => void }) {
+// Android's back button closes the newest open sheet before it leaves the screen (lib/native.ts).
+const sheets: object[] = []
+export function useBackCloses(onClose: () => void) {
+  const latest = useRef(onClose)
+  latest.current = onClose
+  useEffect(() => {
+    const me = {}
+    sheets.push(me)
+    const onBack = (e: Event) => { if (!e.defaultPrevented && sheets.at(-1) === me) { e.preventDefault(); latest.current() } }
+    window.addEventListener('app-back', onBack)
+    return () => { sheets.splice(sheets.indexOf(me), 1); window.removeEventListener('app-back', onBack) }
+  }, [])
+}
+
+// Drawn at the end of the app, not where it is written: inside the top bar it lay under the tabs.
+// `over` puts it above another sheet or dialog.
+export function Sheet({ title, children, onClose, label, over }: { title?: string; label?: string; children: ReactNode; onClose: () => void; over?: boolean }) {
   useEscapeKey(onClose)
+  useBackCloses(onClose)
+  const closeLabel = tr(document.documentElement.lang.toUpperCase(), 'close')
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.focus() }, [])
-  return (
-    <div className="a-sheet-bg" onClick={onClose}>
+  return createPortal(
+    <div className={`a-sheet-bg ${over ? 'over' : ''}`} onClick={(e) => { e.stopPropagation(); onClose() }}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title ?? label} className="a-sheet outline-none" onClick={(e) => e.stopPropagation()}>
-        {title && <h2 className="m-0 text-[21px] font-bold wrap-anywhere">{title}</h2>}
+        <div className="flex items-center min-h-[44px]">
+          <h2 className="m-0 flex-1 min-w-0 text-[22px] font-bold wrap-anywhere">{title}</h2>
+          <button type="button" className="a-ic -me-3" aria-label={closeLabel} onClick={onClose}><Icon n="x" /></button>
+        </div>
         {children}
       </div>
-    </div>
-  )
+    </div>, document.querySelector('.a-app') ?? document.body)
 }
 
 const LANGS = [['EN', 'English'], ['HE', 'עברית'], ['AR', 'العربية']] as const
@@ -203,16 +199,21 @@ export function LangPill({ value, onChange }: { value: string; onChange: (l: str
   return (
     <>
       <button type="button" aria-label={tr(value, 'language')} onClick={() => setOpen(true)}
-        className="h-11 px-3.5 rounded-full flex items-center gap-[7px] text-sm font-semibold" style={{ background: 'var(--hero-dark)', color: '#f6f1ea' }}>
+        className="min-h-[44px] flex items-center gap-1.5 text-[15px] font-medium">
         <Icon n="globe" s={18} />{LANGS.find(([k]) => k === value)?.[1] ?? 'English'}
       </button>
       {open && (
         <Sheet title={tr(value, 'language')} onClose={() => setOpen(false)}>
-          <div className="a-card" style={{ padding: 0 }}><LangSeg value={value} onChange={(l) => { onChange(l); setOpen(false) }} /></div>
+          <LangSeg value={value} onChange={(l) => { onChange(l); setOpen(false) }} />
         </Sheet>
       )}
     </>
   )
+}
+
+export function ThemeBtn({ lang }: { lang: string }) {
+  const { theme, toggleTheme } = useTheme()
+  return <button type="button" className="a-ic round" aria-label={tr(lang, 'darkMode')} aria-pressed={theme === 'dark'} onClick={toggleTheme}><Icon n={theme === 'dark' ? 'sun' : 'moon'} /></button>
 }
 
 export function DarkRow({ lang }: { lang: string }) {

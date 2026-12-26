@@ -10,10 +10,12 @@ import { mediaUrl } from '../../lib/media'
 import { formatPrice } from '../../lib/price'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Area, Avatar, Head, Links, LoadFailed, Loading, Sheet } from '../ui'
+import { dots } from '../util'
+import { Area, Head, LoadFailed, Loading, Sheet } from '../ui'
 import { useBookings, useBusiness, type Business, type Item } from './data'
 import { meta } from './Business'
-import { DayStrip, When } from './parts'
+import { ItemArt } from './Storefront'
+import { DayPick, Ticket, Times, When } from './parts'
 
 type Slot = { start: string; end: string; available: boolean; appointmentId?: string }
 type Day = { slots: Slot[]; isBlocked?: boolean; blockedReason?: string | null }
@@ -70,10 +72,11 @@ function Steps({ b }: { b: Business }) {
       <div className="a-screen">
         <Head lang={lang} back={`/${b.slug}`} title={tr(lang, 'pickSvc')} />
         <div className="a-body">
-          {items.map((i) => (
-            <button key={i.id} type="button" className="a-card flex items-center gap-3" onClick={() => setItem(i)}>
-              <span className="flex-1 min-w-0"><span className="block text-[17px] font-medium wrap-anywhere">{itemName(i, lang)}</span><span className="a-mu">{meta(i, lang)}</span></span>
-              <Icon n="next" s={18} flip className="opacity-60" />
+          {items.map((i, n) => (
+            <button key={i.id} type="button" className="a-card flex items-center gap-3.5" onClick={() => setItem(i)}>
+              <span className="a-thumb"><ItemArt item={i} type={b.businessTypeKey} n={n} mark={30} /></span>
+              <span className="flex-1 min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{itemName(i, lang)}</span><span className="block a-mu mt-0.5">{i.durationMinutes ? `${i.durationMinutes} ${tr(lang, 'min')}` : ''}</span></span>
+              {i.price !== null && <bdi className="a-money">{formatPrice(i.price)}</bdi>}
             </button>
           ))}
         </div>
@@ -81,6 +84,8 @@ function Steps({ b }: { b: Business }) {
     )
   }
 
+  // The ticket fills in as they choose.
+  const ticket = (onClick?: () => void) => <Ticket date={date} time={slot?.start} title={itemName(item, lang)} sub={dots(b.name, meta(item, lang))} lang={lang} onClick={onClick} />
   const photoOk = item.photoMode === 'None' || !!photo.gallery || !!photo.upload
 
   async function confirm() {
@@ -106,17 +111,14 @@ function Steps({ b }: { b: Business }) {
 
   if (step === 'done' && slot) {
     return (
-      <div className="a-hero flex flex-col min-h-[100dvh]" style={{ padding: 'calc(18px + var(--sat)) 20px calc(26px + var(--sab))' }}>
-        <Links />
-        <div className="mt-auto pt-24 flex flex-col gap-3.5">
-          <span className="w-[68px] h-[68px] rounded-full flex items-center justify-center" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}><Icon n="check" s={34} /></span>
-          <h1 className="m-0 text-[32px] font-bold leading-tight" role="status">{tr(lang, 'bookingSuccessTitle')}</h1>
-          <p className="m-0 text-base leading-snug" style={{ color: '#c9dedc' }}>{tr(lang, 'doneNote')}</p>
-          <button type="button" className="a-card text-ink my-1" onClick={() => navigate(bookedId ? `/account/bookings/${bookedId}` : '/account/bookings', { replace: true })}>
-            <Summary b={b} item={item} lang={lang} /><When date={date} time={slot.start} lang={lang} className="text-xl font-semibold mt-3" />
-          </button>
+      <div className="flex flex-col min-h-[100dvh]" style={{ padding: 'calc(18px + var(--sat)) 20px calc(26px + var(--sab))' }}>
+        <div className="my-auto flex flex-col gap-4">
+          <Icon n="check" s={64} className="a-ac -ms-2" />
+          <h1 className="m-0 text-[34px] font-bold leading-tight" role="status">{tr(lang, 'bookingSuccessTitle')}</h1>
+          <p className="m-0 text-base leading-snug text-muted">{tr(lang, 'doneNote')}</p>
+          <div className="my-2">{ticket(() => navigate(bookedId ? `/account/bookings/${bookedId}` : '/account/bookings', { replace: true }))}</div>
           <button type="button" className="a-btn lg" onClick={() => navigate(`/account/chats/${b.slug}`, { replace: true })}>{tr(lang, 'message')}</button>
-          <button type="button" className="a-btn lg dark" onClick={() => navigate('/account/home', { replace: true })}>{tr(lang, 'toHome')}</button>
+          <button type="button" className="a-btn lg soft" onClick={() => navigate('/account/home', { replace: true })}>{tr(lang, 'toHome')}</button>
         </div>
       </div>
     )
@@ -127,7 +129,7 @@ function Steps({ b }: { b: Business }) {
       <div className="a-screen barred">
         <Head lang={lang} back={() => setStep('time')} title={tr(lang, 'lastStep')} />
         <div className="a-body">
-          <div className="a-card"><Summary b={b} item={item} lang={lang} price /><When date={date} time={slot.start} lang={lang} className="text-xl font-semibold mt-3" /></div>
+          {ticket()}
           {item.photoMode !== 'None' && <PhotoPick slug={b.slug} item={item} lang={lang} value={photo} onChange={setPhoto} />}
           <div className="a-card"><Area label={tr(lang, 'notes')} value={notes} maxLength={500} placeholder={tr(lang, 'notesPlaceholder')} onChange={(e) => setNotes(e.target.value)} /></div>
           {error && <p role="alert" className="a-err">{error}</p>}
@@ -142,24 +144,24 @@ function Steps({ b }: { b: Business }) {
     <div className="a-screen barred">
       <Head lang={lang} back={items.length > 1 && !params.get('itemId') ? () => { setItem(undefined); setSlot(undefined) } : `/${b.slug}`} title={tr(lang, 'selectTime')} />
       <div className="a-body">
-        <div className="a-card"><Summary b={b} item={item} lang={lang} price own /></div>
-        <DayStrip days={60} lang={lang} value={date} open={isDay} onPick={(d) => { setDate(d); setSlot(undefined); setNotice('') }} />
+        {date && ticket()}
+        <DayPick lang={lang} value={date} open={isDay} onPick={(d) => { setDate(d); setSlot(undefined); setNotice('') }} />
         {notice && <p role="alert" className="a-err">{notice}</p>}
         {!date ? <p className="a-mu text-center py-8">{tr(lang, 'noTimes')}</p>
           : day.isLoading ? <Loading lang={lang} />
           : day.isError ? <LoadFailed lang={lang} onRetry={() => void day.refetch()} />
           : slots.length === 0 ? <p className="a-mu text-center py-8">{tr(lang, day.data?.isBlocked ? 'closedByOwner' : 'noTimes')}{day.data?.blockedReason && <span className="block mt-1">{day.data.blockedReason}</span>}</p>
           : (
-            <div className="a-slots">
-              {slots.map((s) => {
+            <Times slots={slots} lang={lang}>
+              {(s) => {
                 const own = !s.available && isMine(s)
                 return (
                   <button key={s.start} type="button" dir="ltr" aria-pressed={slot?.start === s.start} aria-label={s.available ? s.start : `${s.start} ${tr(lang, own ? 'mySlot' : 'booked')}`}
                     className={`a-slot ${slot?.start === s.start ? 'on' : own ? 'mine' : s.available ? '' : 'taken'}`}
                     onClick={() => (s.available ? setSlot(s) : own ? navigate(`/account/bookings/${s.appointmentId}`) : setTaken(s))}>{s.start}</button>
                 )
-              })}
-            </div>
+              }}
+            </Times>
           )}
         {b.waitlistEnabled && slots.some((s) => !s.available) && <p className="a-mu px-1">{tr(lang, 'takenHint')}</p>}
       </div>
@@ -173,19 +175,6 @@ function Steps({ b }: { b: Business }) {
 }
 
 export function Bar({ children }: { children: ReactNode }) { return <div className="a-bar">{children}</div> }
-
-function Summary({ b, item, lang, price, own }: { b: Business; item: Item; lang: string; price?: boolean; own?: boolean }) {
-  return (
-    <span className="flex items-center gap-3">
-      <Avatar name={b.name} url={b.logo} s={46} />
-      <span className="flex-1 min-w-0">
-        <span className="block text-[17px] font-medium wrap-anywhere">{itemName(item, lang)}</span>
-        <span className="a-mu">{own ? `${item.durationMinutes ?? ''} ${tr(lang, 'min')}` : b.name}</span>
-      </span>
-      {price && item.price !== null && <b className="font-semibold">{formatPrice(item.price)}</b>}
-    </span>
-  )
-}
 
 function Taken({ b, item, date, slot, lang, onClose, onMoved }: { b: Business; item: Item; date: string; slot: Slot; lang: string; onClose: () => void; onMoved: () => void }) {
   const [state, setState] = useState<'ask' | 'busy' | 'joined'>('ask')
@@ -237,16 +226,16 @@ export function PhotoPick({ slug, item, lang, value, onChange, title }: {
     <div className="a-card flex flex-col gap-3">
       <div><div className="font-semibold">{title ?? tr(lang, gallery ? 'choosePhoto' : 'uploadYourPhoto')}</div>{!title && <div className="a-mu mt-0.5">{tr(lang, gallery ? 'choosePhotoHint' : 'uploadYourPhotoHint')}</div>}</div>
       {gallery && !!item.galleryPhotos?.length && (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           {item.galleryPhotos.map((p, i) => (
             <button key={p.id} type="button" aria-pressed={value.gallery === p.id} aria-label={`${tr(lang, 'choosePhoto')} ${i + 1}`} onClick={() => onChange({ gallery: p.id })}
-              className="aspect-square rounded-[20px] overflow-hidden" style={{ border: `3px solid ${value.gallery === p.id ? 'var(--accent)' : 'transparent'}` }}>
+              className="aspect-square rounded-[var(--r)] overflow-hidden" style={{ border: `3px solid ${value.gallery === p.id ? 'var(--accent)' : 'transparent'}` }}>
               <img src={mediaUrl(p.url)} alt="" className="w-full h-full object-cover" />
             </button>
           ))}
         </div>
       )}
-      {value.upload && <img src={mediaUrl(value.upload)} alt={tr(lang, 'referencePhoto')} className="w-24 h-24 rounded-[20px] object-cover" />}
+      {value.upload && <img src={mediaUrl(value.upload)} alt={tr(lang, 'referencePhoto')} className="w-24 h-24 rounded-[var(--r)] object-cover" />}
       {upload && (
         <label className="a-btn soft cursor-pointer"><Icon n="cam" s={18} />{busy ? tr(lang, 'uploading') : tr(lang, 'uploadYourPhoto')}
           <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void send(f) }} />

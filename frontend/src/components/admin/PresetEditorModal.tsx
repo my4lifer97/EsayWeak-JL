@@ -15,7 +15,7 @@ type Action = 'save' | 'apply' | 'range'
 
 const dayName = (dayOfWeek: number, lang: string) =>
   new Date(2024, 0, 7 + dayOfWeek).toLocaleDateString(
-    lang === 'AR' ? 'ar-SA' : lang === 'HE' ? 'he-IL' : 'en-US',
+    lang === 'AR' ? 'ar-u-ca-gregory-nu-latn' : lang === 'HE' ? 'he-IL' : 'en-US',
     { weekday: 'long' }
   )
 
@@ -314,7 +314,7 @@ export default function PresetEditorModal({
                   if (source) setBreaks(source.breaks.map((b) => ({ ...b })))
                 }}
                   className="bg-cream border border-line rounded-lg px-2.5 py-1.5 text-ink text-xs focus:outline-none focus:ring-2 focus:ring-coral">
-                  <option value="">{t(lang, 'copyBreaksFrom')}</option>
+                  <option value="" data-prompt>{t(lang, 'copyBreaksFrom')}</option>
                   {copyCandidates.map((p) => <option key={p.id} value={p.id}>{p.isDefault ? t(lang, 'defaultPresetBadge') : p.name}</option>)}
                 </select>
               )}

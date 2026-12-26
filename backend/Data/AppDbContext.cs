@@ -30,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppChatMessage> AppChatMessages => Set<AppChatMessage>();
     public DbSet<AppChatTalk> AppChatTalks => Set<AppChatTalk>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<BusinessPost> BusinessPosts => Set<BusinessPost>();
     public DbSet<QuickReply> QuickReplies => Set<QuickReply>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportTicketMessage> SupportTicketMessages => Set<SupportTicketMessage>();
@@ -111,6 +112,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AppChatMessage>().HasIndex(x => x.AppointmentId);
         b.Entity<AppChatTalk>().HasKey(x => new { x.BusinessId, x.CustomerAccountId });
 
+        b.Entity<BusinessPost>().HasIndex(x => new { x.BusinessId, x.CreatedAt });
         b.Entity<PushDevice>().HasIndex(x => x.Token);
         b.Entity<PushDevice>().HasIndex(x => x.BusinessId);
         b.Entity<PushDevice>().HasIndex(x => x.CustomerAccountId);
@@ -372,6 +374,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AppChatTalk>()
             .HasOne(x => x.CustomerAccount).WithMany()
             .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<BusinessPost>()
+            .HasOne(x => x.Business).WithMany()
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PushDevice>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);

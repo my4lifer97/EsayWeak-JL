@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiError } from '../../lib/apiError'
 import { customerApi } from '../../lib/customerApi'
@@ -8,35 +8,76 @@ import { mediaUrl } from '../../lib/media'
 import Chat, { EndTalk, useChatPage, type Notice, type NoticeAction } from '../shared/Chat'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Avatar, Head, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
-import { dayName, rememberSide } from '../util'
+import { Avatar, Head, LoadFailed, Loading, Row, Sheet, StatusBadge, toast } from '../ui'
+import { dayName, dots, rememberSide } from '../util'
+import { formatDay } from '../../lib/dateLocale'
 import { itemName } from '../../lib/i18n'
-import { hasPlace, Hours, meta, openMap, Place } from './Business'
+import { formatPrice } from '../../lib/price'
+import { Hours, meta, Place } from './Business'
+import { hasPlace, openMap } from './place'
+import { ItemArt } from './Storefront'
 import { PhotoPick } from './Book'
 import { isOpen, useBookings, useBusiness, useFollowed, type Appointment } from './data'
-import { BookingCard, BookingHead, BusinessCard, DayStrip, Empty, When } from './parts'
+import { BookingTicket, BusinessTile, DayPick, Nothing, Ticket, Times } from './parts'
+
+const FILTERS = [['all', 'all'], ['upcoming', 'fUpcoming'], ['waiting', 'fWaiting'], ['cancelled', 'fCancelled'], ['done', 'fDone']] as const
+type Filter = (typeof FILTERS)[number][0]
 
 export function Bookings() {
   const { language: lang } = useCustomerAuth()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
+  // In the address, so Back from a booking returns to the same list.
+  const [params, setParams] = useSearchParams()
+  const filter = (FILTERS.find(([k]) => k === params.get('show'))?.[0] ?? 'all') as Filter
+  const [past, setPast] = useState(false)
   const { data = [], isLoading, isLoadingError, refetch } = useBookings('all')
-  // A booking earlier today is over: it belongs under Past.
-  const rows = tab === 'upcoming'
-    ? data.filter(isOpen).sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))
-    : data.filter((a) => !isOpen(a)).sort((a, b) => (b.date + b.startTime).localeCompare(a.date + a.startTime))
+  const at = (a: Appointment) => a.date + a.startTime
+  // A booking earlier today is over: it belongs with the past visits.
+  const coming = data.filter(isOpen).sort((a, b) => at(a).localeCompare(at(b)))
+  const over = data.filter((a) => !isOpen(a)).sort((a, b) => at(b).localeCompare(at(a)))
+  const rows = filter === 'cancelled' ? over.filter((a) => a.status === 'CANCELLED') : filter === 'done' ? over.filter((a) => a.status === 'COMPLETED')
+    : filter === 'waiting' ? coming.filter((a) => a.status === 'CANCELLATION_PENDING') : coming
+  const list = (some: Appointment[]) => <ul className="a-visits">{some.map((a) => <Visit key={a.id} a={a} lang={lang} />)}</ul>
   return (
-    <div className="a-screen">
-      <Head lang={lang} back="/account/home" title={tr(lang, 'myBookingsTitle')} />
+    <div className="a-screen tabbed">
+      <Head lang={lang} mid title={tr(lang, 'myBookingsTitle')} />
       <div className="a-body">
-        <div className="a-seg">
-          {(['upcoming', 'past'] as const).map((k) => <button key={k} type="button" className={`a-chip ${tab === k ? 'on' : ''}`} aria-pressed={tab === k} onClick={() => setTab(k)}>{tr(lang, k)}</button>)}
+        <div className="a-chips">
+          {FILTERS.map(([k, label]) => <button key={k} type="button" className={`a-chip ${filter === k ? 'on' : ''}`} aria-pressed={filter === k} onClick={() => setParams(k === 'all' ? {} : { show: k }, { replace: true })}>{tr(lang, label)}</button>)}
         </div>
-        {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : rows.length === 0 ? <Empty title={tr(lang, tab === 'past' ? 'noPastBookings' : 'freeDay')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}>{tr(lang, 'findPlace')}</button>} />
-          : rows.map((a) => <BookingCard key={a.id} appt={a} lang={lang} />)}
+        {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} /> : (
+          <>
+            {filter === 'all' && over.length > 0 && (
+              <button type="button" className="a-fold" aria-expanded={past} onClick={() => setPast(!past)}><Icon n="next" s={16} className={past ? 'open' : ''} />{tr(lang, 'before')}<span className="a-count">{over.length}</span></button>
+            )}
+            {filter === 'all' && past && list([...over].reverse())}
+            {filter === 'all' && <div className="a-today"><b className="a-ac font-semibold">{tr(lang, 'today')}</b><span className="text-muted">{formatDay(new Date(), lang, 'short')}</span></div>}
+            {rows.length > 0 ? list(rows)
+              : filter === 'cancelled' || filter === 'done' ? <Nothing icon="cal" title={tr(lang, 'noneThere')} />
+              : filter === 'waiting' ? <Nothing icon="wait" title={tr(lang, 'noneWait')} sub={tr(lang, 'noneWaitSub')} />
+              : <Nothing icon="cal" title={tr(lang, 'noneUp')} sub={tr(lang, 'noneUpSub')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}><Icon n="plus" s={20} />{tr(lang, 'bookNow')}</button>} />}
+          </>
+        )}
       </div>
     </div>
+  )
+}
+
+// One booking on the line of visits: when, a picture, what and where (`here`: on that business's own page).
+export function Visit({ a, lang, here }: { a: Appointment; lang: string; here?: boolean }) {
+  const navigate = useNavigate()
+  const { data: b } = useBusiness(a.businessSlug)
+  const off = a.status === 'CANCELLED'
+  return (
+    <li className={off ? 'off' : a.status === 'COMPLETED' ? 'done' : ''}>
+      <button type="button" onClick={() => navigate(`/account/bookings/${a.id}`)}>
+        <span className="when"><span>{dayName(a.date, lang).split(/[,،]/)[0]}</span><bdi dir="ltr" className="font-semibold">{a.date.slice(8, 10)}/{a.date.slice(5, 7)}</bdi><bdi dir="ltr" className="a-ac">{a.startTime}</bdi></span>
+        <span className="a-thumb"><ItemArt item={{ galleryPhotos: a.item.galleryPhotos ?? [] }} type={b?.businessTypeKey} n={a.item.id.charCodeAt(0)} mark={26} /></span>
+        <span className="flex-1 min-w-0"><span className={`block font-semibold wrap-anywhere ${off ? 'line-through' : ''}`}>{itemName(a.item, lang)}</span>{!here && <span className="block a-mu wrap-anywhere">{a.businessName}</span>}
+          {a.status !== 'COMPLETED' && <span className="block mt-1"><StatusBadge lang={lang} status={a.status} /></span>}</span>
+        {a.item.price !== null && <bdi className="a-ac font-semibold">{formatPrice(a.item.price)}</bdi>}
+      </button>
+    </li>
   )
 }
 
@@ -84,7 +125,7 @@ function useBookingChange(appt: Appointment | undefined, lang: string) {
     <>
       {sheet === 'cancel' && (
         <Sheet title={tr(lang, 'cancelConfirm')} onClose={() => setSheet(null)}>
-          <button type="button" className="a-btn lg" style={{ background: '#b3362a', color: '#fff' }} disabled={busy} onClick={() => void cancel()}>{tr(lang, 'confirmCancelYes')}</button>
+          <button type="button" className="a-btn lg" style={{ background: 'var(--danger)', color: '#fff' }} disabled={busy} onClick={() => void cancel()}>{tr(lang, 'confirmCancelYes')}</button>
           <button type="button" className="a-btn lg soft" onClick={() => setSheet(null)}>{tr(lang, 'confirmCancelNo')}</button>
         </Sheet>
       )}
@@ -108,16 +149,8 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
   ]
   return (
     <div className="a-body">
-      <div className="a-card">
-        <BookingHead appt={appt} lang={lang} />
-        <When date={appt.date} time={appt.startTime} lang={lang} className="text-[22px] font-bold mt-3.5" />
-        <div className="a-mu mt-1">{meta(appt.item, lang)}</div>
-      </div>
-      <div className="flex gap-2.5">
-        {actions.map(([icon, label, go]) => (
-          <button key={label} type="button" onClick={go} className="a-card flex-1 flex flex-col items-center gap-2 text-center" style={{ padding: '14px 6px' }}><Icon n={icon} className="a-ac" /><span className="text-sm font-medium">{tr(lang, label)}</span></button>
-        ))}
-      </div>
+      <Ticket date={appt.date} time={appt.startTime} title={appt.businessName} sub={dots(itemName(appt.item, lang), meta(appt.item, lang))} status={appt.status} off={!isOpen(appt)} lang={lang} />
+      <div className="a-rows">{actions.map(([icon, label, go]) => <Row key={label} icon={icon} title={tr(lang, label)} onClick={go} />)}</div>
       {confirmed ? (
         <form className="a-card" onSubmit={(e) => { e.preventDefault(); void run(() => customerApi.patch(`${url}/notes`, { notes: note }), tr(lang, 'noteSaved')) }}>
           <label className="a-label" htmlFor="b-note">{tr(lang, 'notesLabel')}</label>
@@ -126,7 +159,7 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
         </form>
       ) : appt.notes && <div className="a-card"><span className="a-mu block">{tr(lang, 'notesLabel')}</span><span className="wrap-anywhere">{appt.notes}</span></div>}
       {appt.photoUrl && (
-        <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(appt.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[50vh] rounded-[20px] object-contain" /></div>
+        <div className="a-card"><div className="font-semibold mb-3">{tr(lang, 'referencePhoto')}</div><img src={mediaUrl(appt.photoUrl)} alt={tr(lang, 'referencePhoto')} className="w-full max-h-[50vh] rounded-[var(--r)] object-contain" /></div>
       )}
       {confirmed && appt.item.photoMode && appt.item.photoMode !== 'None' && (
         <PhotoPick slug={appt.businessSlug} item={appt.item} lang={lang} title={tr(lang, 'changePhoto')} value={{ gallery: appt.item.galleryPhotos?.find((p) => p.url === appt.photoUrl)?.id }}
@@ -154,24 +187,25 @@ function Move({ appt, lang, busy, open, onClose, onPick }: {
   const slots = data?.slots ?? []
   return (
     <Sheet title={tr(lang, 'rescheduleAppointment')} onClose={onClose}>
-      <DayStrip days={60} lang={lang} value={date} open={open} onPick={(d) => { setDate(d); setTime('') }} />
+      <DayPick lang={lang} value={date} open={open} onPick={(d) => { setDate(d); setTime('') }} />
       {isLoading ? <Loading lang={lang} /> : isError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
         : slots.length === 0 ? <p className="a-mu text-center py-6">{tr(lang, data?.isBlocked ? 'closedByOwner' : 'noTimes')}</p>
-        : <div className="a-slots">{slots.map((s) => <button key={s.start} type="button" dir="ltr" className={`a-slot ${time === s.start ? 'on' : ''}`} aria-pressed={time === s.start} onClick={() => setTime(s.start)}>{s.start}</button>)}</div>}
-      <button type="button" className="a-btn lg" disabled={!time || busy} onClick={() => onPick(date, time)}>{time ? <>{tr(lang, 'rescheduleAppointment')}: {dayName(date, lang)}, <bdi dir="ltr">{time}</bdi></> : tr(lang, 'pickOne')}</button>
+        : <Times slots={slots} lang={lang}>{(s) => <button key={s.start} type="button" dir="ltr" className={`a-slot ${time === s.start ? 'on' : ''}`} aria-pressed={time === s.start} onClick={() => setTime(s.start)}>{s.start}</button>}</Times>}
+      <div className="a-stick"><button type="button" className="a-btn lg" disabled={!time || busy} onClick={() => onPick(date, time)}>{time ? <>{tr(lang, 'rescheduleAppointment')}: {dayName(date, lang)}, <bdi dir="ltr">{time}</bdi></> : tr(lang, 'pickOne')}</button></div>
     </Sheet>
   )
 }
 
 export function Following() {
   const { language: lang } = useCustomerAuth()
+  const navigate = useNavigate()
   const { data = [], isLoading, isLoadingError, refetch } = useFollowed()
   return (
     <div className="a-screen">
       <Head lang={lang} back="/account/me" title={tr(lang, 'followedBusinesses')} />
       <div className="a-body">
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : data.length === 0 ? <Empty title={tr(lang, 'noFollowedYet')} /> : data.map((b) => <BusinessCard key={b.slug} b={{ ...b, isFollowed: true }} lang={lang} />)}
+          : data.length === 0 ? <Nothing icon="heart" title={tr(lang, 'noFollowedYet')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}>{tr(lang, 'findPlace')}</button>} /> : <div className="a-grid">{data.map((b, i) => <BusinessTile key={b.slug} b={{ ...b, isFollowed: true }} n={i} lang={lang} />)}</div>}
       </div>
     </div>
   )
@@ -211,8 +245,8 @@ export function Thread() {
   return (
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/account/chats" title={
-        <button type="button" className="flex items-center gap-3 text-start" onClick={() => navigate(`/${slug}`)}>
-          <Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{b?.name}</span><span className="block a-mu font-normal">{tr(lang, 'owner')}</span></span>
+        <button type="button" className="flex items-center gap-3 text-start max-w-full" onClick={() => navigate(`/${slug}`)}>
+          <Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold truncate">{b?.name}</span><span className="block a-mu font-normal">{tr(lang, 'owner')}</span></span>
         </button>} />
       <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" name={b?.name ?? ''} lang={lang} quick={['cq1', 'cq2', 'cq3']} onNotice={onNotice}
         tools={[
@@ -228,12 +262,12 @@ export function Thread() {
       {menu === 'end' && <EndTalk http={customerApi} base={base} side="customer" lang={lang} onClose={() => setMenu(null)} />}
       {menu === 'mine' && (
         <Sheet title={tr(lang, 'mMine')} onClose={() => setMenu(null)}>
-          {mine.length === 0 ? <p className="a-mu m-0">{tr(lang, 'noneHere')}</p> : mine.map((a) => <BookingCard key={a.id} appt={a} lang={lang} />)}
+          {mine.length === 0 ? <p className="a-mu m-0">{tr(lang, 'noneHere')}</p> : mine.map((a) => <BookingTicket key={a.id} appt={a} lang={lang} />)}
         </Sheet>
       )}
       {menu === 'prices' && (
         <Sheet title={tr(lang, 'mPrices')} onClose={() => setMenu(null)}>
-          <div className="-mx-4">
+          <div>
             {services.map((s) => <Row key={s.id} title={itemName(s, lang)} sub={meta(s, lang)} onClick={s.isBookable && b?.acceptsBookings !== false ? () => navigate(`/${slug}/book?itemId=${s.id}`) : undefined} />)}
           </div>
         </Sheet>
@@ -250,10 +284,9 @@ export function Thread() {
 
 export function Attached({ date, time, sub, lang, onClick }: { date: string; time: string; sub: string; lang: string; onClick: () => void }) {
   return (
-    <button type="button" className="a-hero rounded-[22px] flex items-center gap-3 px-4 py-3 text-start mb-1.5 w-full" onClick={onClick}>
-      <Icon n="cal" className="text-[#ff9a62]" />
-      <span className="flex-1 min-w-0"><span className="block font-semibold">{dayName(date, lang)}, <bdi dir="ltr">{time}</bdi></span><span className="block text-sm wrap-anywhere" style={{ color: '#c9dedc' }}>{sub}</span></span>
-      <Icon n="next" s={18} flip />
+    <button type="button" className="a-ask flex items-center gap-3 text-start mb-1.5 w-full min-h-[48px]" onClick={onClick}>
+      <span className="flex-1 min-w-0"><span className="block font-semibold">{dayName(date, lang)}, <bdi dir="ltr">{time}</bdi></span><span className="block a-mu wrap-anywhere">{sub}</span></span>
+      <Icon n="next" s={18} flip className="opacity-60" />
     </button>
   )
 }
@@ -283,7 +316,7 @@ export function DeleteAccount() {
       </div>
       {ask && (
         <Sheet title={tr(lang, 'deleteAccountConfirm')} onClose={() => setAsk(false)}>
-          <button type="button" className="a-btn lg" style={{ background: '#b3362a', color: '#fff' }} disabled={busy} onClick={() => void remove()}>{tr(lang, 'deleteAccountYes')}</button>
+          <button type="button" className="a-btn lg" style={{ background: 'var(--danger)', color: '#fff' }} disabled={busy} onClick={() => void remove()}>{tr(lang, 'deleteAccountYes')}</button>
           <button type="button" className="a-btn lg soft" onClick={() => setAsk(false)}>{tr(lang, 'confirmCancelNo')}</button>
         </Sheet>
       )}

@@ -59,7 +59,9 @@ public class BookingController(
             await availability.GetUpcomingHours(business.Id, 7),
             bookingRules.AcceptsBookings(business),
             await db.BusinessTypeDefinitions.Where(t => t.Id == business.BusinessTypeId).Select(t => t.Key).FirstOrDefaultAsync(),
-            await db.Follows.CountAsync(f => f.BusinessId == business.Id)));
+            await db.Follows.CountAsync(f => f.BusinessId == business.Id),
+            business.Instagram, business.PublicWhatsApp, business.Latitude, business.Longitude,
+            await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id)));
     }
 
     [HttpGet("availability")]

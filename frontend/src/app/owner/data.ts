@@ -19,6 +19,8 @@ export type Settings = {
   cancelApprovalNotifyViaWhatsApp: boolean; cancelApprovalWhatsAppNumber: string | null
   cancelApprovalNotifyViaEmail: boolean; cancelApprovalEmail: string | null; ownerEmail: string
   city: string | null; addressLine: string | null; mapUrl: string | null; isListed: boolean
+  // Missing until the server has them.
+  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null
 }
 export type Schedule = {
   workingHours: { dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }[]

@@ -52,7 +52,8 @@ public record SettingsDto(
     bool InquiryNotifyViaEmail, string? InquiryEmail,
     string? City, string? AddressLine, string? MapUrl, bool IsListed,
     bool CancelApprovalNotifyViaWhatsApp, string? CancelApprovalWhatsAppNumber,
-    bool CancelApprovalNotifyViaEmail, string? CancelApprovalEmail, string OwnerEmail);
+    bool CancelApprovalNotifyViaEmail, string? CancelApprovalEmail, string OwnerEmail,
+    string? Instagram, string? PublicWhatsApp, double? Latitude, double? Longitude);
 
 public record UpdateSettingsRequest(
     string? Name, string? Phone, string? Description, string? Language,
@@ -70,7 +71,9 @@ public record UpdateSettingsRequest(
     // Business.IsListed's default.
     string? City = null, string? AddressLine = null, string? MapUrl = null, bool IsListed = true,
     bool CancelApprovalNotifyViaWhatsApp = true, string? CancelApprovalWhatsAppNumber = null,
-    bool CancelApprovalNotifyViaEmail = false, string? CancelApprovalEmail = null);
+    bool CancelApprovalNotifyViaEmail = false, string? CancelApprovalEmail = null,
+    // Sent by the app only.
+    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null);
 
 
 public record BookAppointmentRequest(
@@ -141,7 +144,15 @@ public record PublicBusinessDto(
     bool WaitlistEnabled,
     string? City, string? AddressLine, string? MapUrl, int RatingCount, double RatingAverage,
     List<string> OpenDates, List<OpeningDayDto> OpeningHours, bool AcceptsBookings,
-    string? BusinessTypeKey = null, int FollowerCount = 0);
+    string? BusinessTypeKey = null, int FollowerCount = 0,
+    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0);
+
+public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt);
+
+// Where the customer is, for BusinessesController.Near. In the body, not the address, so it stays out of logs.
+public record NearRequest(double Lat, double Lng);
+// Approximate: measured to the middle of the business's city.
+public record NearBusinessDto(BusinessSearchResultDto Business, double Km, bool Approximate);
 
 // One storefront opening-hours row; null times = closed that day.
 public record OpeningDayDto(string Date, int DayOfWeek, string? StartTime, string? EndTime);

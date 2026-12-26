@@ -47,7 +47,8 @@ public class AdminController(
             b.InquiryNotifyViaEmail, b.InquiryEmail,
             b.City, b.AddressLine, b.MapUrl, b.IsListed,
             b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber,
-            b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email));
+            b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email,
+            b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude));
     }
 
     [HttpPost("settings/logo")]
@@ -127,9 +128,25 @@ public class AdminController(
             return $"Description can be at most {MaxDescriptionLength} characters";
         if (req.City is { Length: > MaxLocationLength } || req.AddressLine is { Length: > MaxLocationLength })
             return $"City and address can be at most {MaxLocationLength} characters";
+        if (has("instagram") && !string.IsNullOrWhiteSpace(req.Instagram) && InstagramName(req.Instagram) is null)
+            return "Write your Instagram name or paste the link to your profile";
+        if (Edited("publicWhatsApp", req.PublicWhatsApp, b.PublicWhatsApp) && !PhoneNormalizer.IsValid(req.PublicWhatsApp))
+            return "Please enter a valid WhatsApp number";
+        // Both or neither.
+        if ((has("latitude") || has("longitude")) && (req.Latitude is null != req.Longitude is null
+                || (req.Latitude is { } lat && req.Longitude is { } lng && !PlaceFinder.IsPoint(lat, lng))))
+            return "Invalid request";
         if (Edited("phone", req.Phone, b.Phone) && !PhoneNormalizer.IsValid(req.Phone))
             return "Please enter a valid phone number";
         return null;
+    }
+
+    // "@name", "name" or a profile link -> "name"; null when it is none of these.
+    static string? InstagramName(string text)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(text.Trim(),
+            @"\A(?:(?:https?://)?(?:www\.)?instagram\.com/|@)?([A-Za-z0-9._]{1,30})(?:/?(?:\?.*)?)\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success && !m.Groups[1].Value.Equals("instagram.com", StringComparison.OrdinalIgnoreCase) ? m.Groups[1].Value : null;
     }
 
     private const int MaxDescriptionLength = 2000;
@@ -207,6 +224,8 @@ public class AdminController(
         var oldCity = b.City;
         var oldAddressLine = b.AddressLine;
         var oldMapUrl = b.MapUrl;
+        var (oldLatitude, oldLongitude) = (b.Latitude, b.Longitude);
+        var (oldInstagram, oldPublicWhatsApp) = (b.Instagram, b.PublicWhatsApp);
         var oldIsListed = b.IsListed;
         var oldCancelApprovalNotifyViaWhatsApp = b.CancelApprovalNotifyViaWhatsApp;
         var oldCancelApprovalWhatsAppNumber = b.CancelApprovalWhatsAppNumber;
@@ -257,6 +276,12 @@ public class AdminController(
         if (Has("city")) b.City = OneLine(req.City);
         if (Has("addressLine")) b.AddressLine = OneLine(req.AddressLine);
         if (Has("mapUrl")) b.MapUrl = mapUrl;
+        if (Has("latitude") || Has("longitude")) (b.Latitude, b.Longitude) = (req.Latitude, req.Longitude);
+        // A new map link that carries its point moves the business there, unless a new point came with it.
+        if (b.MapUrl != oldMapUrl && (b.Latitude, b.Longitude) == (oldLatitude, oldLongitude) && PlaceFinder.FromMapUrl(b.MapUrl) is { } at)
+            (b.Latitude, b.Longitude) = (at.Lat, at.Lng);
+        if (Has("instagram")) b.Instagram = string.IsNullOrWhiteSpace(req.Instagram) ? null : InstagramName(req.Instagram);
+        if (Has("publicWhatsApp")) b.PublicWhatsApp = string.IsNullOrWhiteSpace(req.PublicWhatsApp) ? null : PhoneNormalizer.Normalize(req.PublicWhatsApp);
         if (Has("isListed")) b.IsListed = req.IsListed;
         if (Has("cancelApprovalNotifyViaWhatsApp")) b.CancelApprovalNotifyViaWhatsApp = req.CancelApprovalNotifyViaWhatsApp;
         if (Has("cancelApprovalWhatsAppNumber")) b.CancelApprovalWhatsAppNumber = string.IsNullOrWhiteSpace(req.CancelApprovalWhatsAppNumber) ? null : PhoneNormalizer.Normalize(req.CancelApprovalWhatsAppNumber);
@@ -301,6 +326,9 @@ public class AdminController(
         if (b.City != oldCity) changes.Add($"city: \"{oldCity}\" → \"{b.City}\"");
         if (b.AddressLine != oldAddressLine) changes.Add("address");
         if (b.MapUrl != oldMapUrl) changes.Add("map link");
+        if ((b.Latitude, b.Longitude) != (oldLatitude, oldLongitude)) changes.Add("map location");
+        if (b.Instagram != oldInstagram) changes.Add("Instagram");
+        if (b.PublicWhatsApp != oldPublicWhatsApp) changes.Add("WhatsApp button");
         if (b.IsListed != oldIsListed) changes.Add($"directory listing {(b.IsListed ? "on" : "off")}");
         if (b.CancelApprovalNotifyViaWhatsApp != oldCancelApprovalNotifyViaWhatsApp) changes.Add($"cancel-approval WhatsApp notify {(b.CancelApprovalNotifyViaWhatsApp ? "on" : "off")}");
         if (b.CancelApprovalWhatsAppNumber != oldCancelApprovalWhatsAppNumber) changes.Add("cancel-approval WhatsApp number");

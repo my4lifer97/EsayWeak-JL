@@ -62,7 +62,7 @@ export default function SupportPage() {
         <label className="block">
           <span className="text-muted text-xs">{t(lang, 'supportCategory')}</span>
           <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
-            <option value="">{t(lang, 'supportChooseCategory')}</option>
+            <option value="" data-prompt>{t(lang, 'supportChooseCategory')}</option>
             {SUPPORT_CATEGORIES.map((c) => <option key={c} value={c}>{t(lang, `supportCat_${c}` as TKey)}</option>)}
           </select>
         </label>

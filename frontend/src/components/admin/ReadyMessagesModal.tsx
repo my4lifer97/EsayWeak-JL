@@ -92,7 +92,7 @@ function SystemMessages({ lang, phone, onPick }: { lang: string; phone: string; 
               <span className="text-sm font-medium text-ink flex-1 min-w-40">{t(lang, s.key)}</span>
               {s.service && (
                 <select value={serviceId[s.kind] ?? ''} onChange={(e) => setServiceId((v) => ({ ...v, [s.kind]: e.target.value }))} className={input}>
-                  <option value="">{t(lang, 'chatsPickService')}</option>
+                  <option value="" data-prompt>{t(lang, 'chatsPickService')}</option>
                   {options.map((x) => <option key={x.id} value={x.id}>{itemName(x, lang)}</option>)}
                 </select>
               )}

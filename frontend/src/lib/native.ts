@@ -18,7 +18,7 @@ export async function openExternal(url: string): Promise<void> {
 }
 
 // Wires the app shell once, at startup (main.tsx). Does nothing on the website.
-//  - Android back button: back in history, or leave the app on the first screen.
+//  - Android back button: close an open sheet, else back in history, or leave the app on the first screen.
 //  - Links: a link to another site (maps, photos on the API host, wa.me) or with target="_blank"
 //    can't open a new tab inside the app's WebView, so it goes to openExternal; a target="_blank"
 //    link to one of our own pages (terms, privacy) opens in place instead.
@@ -36,6 +36,8 @@ export async function setUpNativeApp(navigate: (path: string) => void): Promise<
 
   const { App } = await import('@capacitor/app')
   await App.addListener('backButton', ({ canGoBack }) => {
+    // An open sheet takes it first (app/ui.tsx).
+    if (!window.dispatchEvent(new Event('app-back', { cancelable: true }))) return
     if (canGoBack) window.history.back()
     else void App.exitApp()
   })

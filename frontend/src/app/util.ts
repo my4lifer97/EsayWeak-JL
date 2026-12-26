@@ -6,6 +6,10 @@ import { tr } from './strings'
 // Where the website lives: what the app shares, and its own links inside a chat.
 export const SITE_URL = 'https://torlink.esayweek.co.il'
 
+// Facts on one line with dots between. Each keeps its own direction, so a Hebrew city can't pull the
+// number after it to the wrong side in English, nor an English name in Hebrew.
+export const dots = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).map((p) => `\u2068${p}\u2069`).join(' · ')
+
 export const isRtl = (lang: string) => lang === 'AR' || lang === 'HE'
 
 // "Today" / "Tomorrow", else "Wed, Oct 28". The time is added by the screens inside <bdi dir="ltr">.

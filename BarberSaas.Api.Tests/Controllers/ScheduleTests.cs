@@ -124,12 +124,12 @@ public class ScheduleTests : IntegrationTestBase
         Authorize(Client, token);
 
         var resp = await Client.PostAsJsonAsync("/api/admin/schedule/blocked/range",
-            new CreateBlockedRangeRequest("2026-12-24", "2026-12-27", null, null, "Christmas break"));
+            new CreateBlockedRangeRequest("2036-12-24", "2036-12-27", null, null, "Christmas break"));
 
         Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
         var created = await resp.Content.ReadFromJsonAsync<List<BlockedSlotDto>>();
         Assert.Equal(4, created!.Count); // 24, 25, 26, 27 inclusive
-        Assert.Equal(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"], created.Select(s => s.Date));
+        Assert.Equal(["2036-12-24", "2036-12-25", "2036-12-26", "2036-12-27"], created.Select(s => s.Date));
         Assert.All(created, s => Assert.Equal("Christmas break", s.Reason));
         Assert.All(created, s => Assert.Null(s.StartTime)); // full-day block
 
@@ -143,7 +143,7 @@ public class ScheduleTests : IntegrationTestBase
         var token = await RegisterAndLoginBusiness("schedule-range-2@example.com", "schedule-range-2");
         Authorize(Client, token);
         var createResp = await Client.PostAsJsonAsync("/api/admin/schedule/blocked/range",
-            new CreateBlockedRangeRequest("2026-12-24", "2026-12-26", null, null, null));
+            new CreateBlockedRangeRequest("2036-12-24", "2036-12-26", null, null, null));
         var created = await createResp.Content.ReadFromJsonAsync<List<BlockedSlotDto>>();
 
         var deleteResp = await Client.DeleteAsync($"/api/admin/schedule/blocked/{created![1].Id}");
@@ -161,7 +161,7 @@ public class ScheduleTests : IntegrationTestBase
         Authorize(Client, token);
 
         var resp = await Client.PostAsJsonAsync("/api/admin/schedule/blocked/range",
-            new CreateBlockedRangeRequest("2026-12-27", "2026-12-24", null, null, null));
+            new CreateBlockedRangeRequest("2036-12-27", "2036-12-24", null, null, null));
 
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
         using var db = Db();

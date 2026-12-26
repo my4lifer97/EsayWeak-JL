@@ -15,15 +15,15 @@ type Failure = { response?: { status?: number; data?: { error?: string; emailNot
 const failure = (err: unknown) => (err as Failure).response
 const code6 = (v: string) => toAsciiDigits(v).replace(/\D/g, '').slice(0, 6)
 
-function Shell({ back, icon, title, sub, onSubmit, children }: { back: string | (() => void); icon: IconName; title: AnyKey; sub?: string; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
+function Shell({ back, icon = 'shop', title, sub, onSubmit, children }: { back: string | (() => void); icon?: IconName; title: AnyKey; sub?: string; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
   const { lang, setLang } = useAppLang('owner')
   return (
     <div className="a-screen">
       <Head lang={lang} back={back} right={<LangPill value={lang} onChange={setLang} />} />
-      <form onSubmit={onSubmit} className="flex flex-col gap-3.5 px-5 pt-2">
-        <span className="w-[60px] h-[60px] rounded-[21px] flex items-center justify-center" style={{ background: 'var(--hero)', color: '#f6f1ea' }}><Icon n={icon} s={30} /></span>
-        <h1 className="mt-1 mb-0 text-[28px] font-bold leading-tight">{tr(lang, title)}</h1>
-        {sub && <p className="m-0 mb-1 text-base leading-snug text-muted">{sub}</p>}
+      <form onSubmit={onSubmit} className="flex flex-col gap-3.5 px-5 pt-6">
+        <span className="a-ring logo self-center mb-2"><Icon n={icon} s={40} /></span>
+        <h1 className="text-center mt-1 mb-0 text-[34px] font-bold leading-tight">{tr(lang, title)}</h1>
+        {sub && <p className="text-center m-0 mb-4 text-[17px] leading-snug text-muted">{sub}</p>}
         {children}
       </form>
     </div>
@@ -68,20 +68,20 @@ export function OwnerLogin() {
   }
 
   if (code !== null) return (
-    <Shell back={() => setCode(null)} icon="mail" title="enterOtp" sub={email} onSubmit={submit}>
+    <Shell back={() => setCode(null)} icon="lock" title="enterOtp" sub={email} onSubmit={submit}>
       <CodeField lang={lang} value={code} onChange={setCode} />
       {error && <p role="alert" className="a-err">{error}</p>}
       <button type="submit" className="a-btn lg" disabled={busy || code.length < 6}>{tr(lang, 'verifyCode')}</button>
     </Shell>
   )
   return (
-    <Shell back="/" icon="shop" title="homeSignIn" sub={tr(lang, 'authSignInSubtitle')} onSubmit={submit}>
+    <Shell back="/" title="homeSignIn" sub={tr(lang, 'authSignInSubtitle')} onSubmit={submit}>
       <Field label={tr(lang, 'authEmailOrUsername')} dir="ltr" autoCapitalize="none" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
       <Field label={tr(lang, 'authPassword')} dir="ltr" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       {error && <p role="alert" className="a-err">{error}</p>}
       <button type="submit" className="a-btn lg" disabled={busy}>{busy ? '…' : tr(lang, 'authLogIn')}</button>
       <button type="button" className="a-btn link" onClick={() => navigate('/admin/forgot-password')}>{tr(lang, 'authForgotPassword')}</button>
-      <div className="a-card flex flex-col gap-2.5">
+      <div className="a-card flex flex-col gap-2.5 mt-4">
         <b className="font-semibold">{tr(lang, 'authNoAccount')}</b><span className="a-mu">{tr(lang, 'reqIntro')}</span>
         <button type="button" className="a-btn soft" onClick={() => navigate('/request-business-account')}>{tr(lang, 'reqTitle')}</button>
       </div>
@@ -156,7 +156,7 @@ export function RequestAccount() {
   return (
     <div className="a-screen">
       <Head lang={lang} back={step > 1 ? () => { setStep(step - 1); setError('') } : '/admin/login'} title={tr(lang, step === 1 ? 'reqOwner' : step === 2 ? 'reqBusiness' : 'reqTitle')} right={<bdi dir="ltr" className="a-mu">{step} / 3</bdi>} />
-      <div className="flex gap-1.5 px-4 pb-4" role="img" aria-label={tr(lang, 'step').replace('{a}', String(step)).replace('{b}', '3')}>{[1, 2, 3].map((n) => <span key={n} className="flex-1 h-[5px] rounded-full" style={{ background: n <= step ? 'var(--accent)' : 'var(--up)' }} />)}</div>
+      <div className="flex gap-1.5 px-5 pb-4" role="img" aria-label={tr(lang, 'step').replace('{a}', String(step)).replace('{b}', '3')}>{[1, 2, 3].map((n) => <span key={n} className="flex-1 h-[6px] rounded-full" style={{ background: n <= step ? 'var(--accent)' : 'var(--up)' }} />)}</div>
       <form className="a-body" style={{ gap: 14 }} onSubmit={next}>
         {step === 1 && <>
           <div className="flex gap-2.5">

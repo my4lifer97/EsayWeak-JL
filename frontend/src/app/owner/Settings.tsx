@@ -15,10 +15,12 @@ import { PushSwitch } from '../PushOffer'
 import { tr, type AnyKey } from '../strings'
 import { Area, Avatar, DarkRow, Field, Head, LangSeg, LoadFailed, Loading, Row, Toggle, toast, useAppLang } from '../ui'
 import { rememberSide } from '../util'
+import { whereAmI, type Point } from '../where'
 import { useSettings, type Settings } from './data'
 
 const EDITABLE = ['name', 'phone', 'description', 'language', 'maxBookingsPerDay', 'maxBookingsPerWeek', 'waitlistEnabled', 'requireApprovalOnCustomerCancel',
-  'cancelApprovalNotifyViaWhatsApp', 'cancelApprovalWhatsAppNumber', 'cancelApprovalNotifyViaEmail', 'cancelApprovalEmail', 'city', 'addressLine', 'mapUrl', 'isListed'] as const
+  'cancelApprovalNotifyViaWhatsApp', 'cancelApprovalWhatsAppNumber', 'cancelApprovalNotifyViaEmail', 'cancelApprovalEmail', 'city', 'addressLine', 'mapUrl', 'isListed',
+  'instagram', 'publicWhatsApp', 'latitude', 'longitude'] as const
 
 // Saves settings the way the website's form does: every editable value, with the changes on top.
 export function useSaveSettings() {
@@ -29,7 +31,7 @@ export function useSaveSettings() {
     if (!current) return false
     const next = { ...current, ...changes }
     try {
-      await api.patch('/admin/settings', Object.fromEntries(EDITABLE.map((k) => [k, next[k] === '' && k !== 'phone' && k !== 'description' && k !== 'name' ? null : next[k] ?? (k === 'phone' || k === 'description' ? '' : null)])))
+      await api.patch('/admin/settings', Object.fromEntries(EDITABLE.filter((k) => next[k] !== undefined).map((k) => [k, next[k] === '' && k !== 'phone' && k !== 'description' && k !== 'name' ? null : next[k] ?? (k === 'phone' || k === 'description' ? '' : null)])))
       queryClient.setQueryData(['settings'], next)
       void queryClient.invalidateQueries({ queryKey: ['settings'] })
       if (changes.name) updateUserName(changes.name)
@@ -74,10 +76,16 @@ export function useOwnerLanguage() {
   }
 }
 
+const today = () => format(new Date(), 'yyyy-MM-dd')
+
+// True for the plans planLabel() calls ended.
+const planEnded = (s: Settings) => s.paidUntil && s.paidUntil.slice(0, 10) < today() ? true
+  : s.subscriptionStatus !== 'ACTIVE' && !(s.subscriptionStatus === 'TRIAL' && parseISO(s.trialEndsAt) > new Date())
+
 export function planLabel(s: Settings, lang: string) {
   const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy', { locale: dateLocale(lang) })
   const trial = parseISO(s.trialEndsAt)
-  if (s.paidUntil && s.paidUntil.slice(0, 10) < format(new Date(), 'yyyy-MM-dd')) return tr(lang, 'subscriptionPaidEnded').replace('{date}', day(s.paidUntil))
+  if (s.paidUntil && s.paidUntil.slice(0, 10) < today()) return tr(lang, 'subscriptionPaidEnded').replace('{date}', day(s.paidUntil))
   if (s.subscriptionStatus === 'ACTIVE') return s.paidUntil ? tr(lang, 'subscriptionPaidUntil').replace('{date}', day(s.paidUntil)) : tr(lang, 'subscriptionActive')
   if (s.subscriptionStatus === 'TRIAL' && trial > new Date()) return tr(lang, 'subscriptionTrial').replace('{days}', String(Math.ceil((trial.getTime() - Date.now()) / 86_400_000))).replace('{date}', day(s.trialEndsAt))
   return tr(lang, 'subscriptionExpired')
@@ -88,6 +96,7 @@ export function SettingsMenu() {
   const navigate = useNavigate()
   const { data: s } = useSettings()
   const language = useOwnerLanguage()
+  const ended = !!s && planEnded(s)
   async function signOut() { await forgetPush('owner'); rememberSide(null); void navigate('/', { replace: true, flushSync: true }); logout() }
   return (
     <div className="a-screen">
@@ -96,18 +105,18 @@ export function SettingsMenu() {
         <div className="a-card flex items-center gap-3.5"><Avatar name={s?.name ?? ' '} url={s?.logo} s={54} /><span className="min-w-0"><b className="block text-lg font-semibold wrap-anywhere">{s?.name}</b><span className="a-mu wrap-anywhere">{s?.ownerEmail}</span></span></div>
         <div className="a-rows">
           <Row icon="shop" title={tr(lang, 'businessInfo')} sub={tr(lang, 'setBizS')} onClick={() => navigate('/admin/settings/info')} />
-          <Row icon="cal" title={tr(lang, 'setBook')} sub={tr(lang, 'setBookS')} onClick={() => navigate('/admin/settings/booking')} />
-          <Row icon="bell" title={tr(lang, 'setAl')} sub={tr(lang, 'cancelsBy')} onClick={() => navigate('/admin/settings/alerts')} />
-          <Row icon="check" title={tr(lang, 'subscription')} sub={s && planLabel(s, lang)} onClick={() => navigate('/admin/settings/plan')} />
+          <Row icon="cal" tile="var(--t-blue)" title={tr(lang, 'setBook')} sub={tr(lang, 'setBookS')} onClick={() => navigate('/admin/settings/booking')} />
+          <Row icon="bell" tile="var(--t-pink)" title={tr(lang, 'setAl')} sub={tr(lang, 'cancelsBy')} onClick={() => navigate('/admin/settings/alerts')} />
+          <Row icon={ended ? 'x' : 'check'} tile={ended ? 'var(--red)' : 'var(--t-green)'} title={tr(lang, 'subscription')} sub={s && planLabel(s, lang)} onClick={() => navigate('/admin/settings/plan')} />
         </div>
         <div className="a-card"><div className="flex items-center gap-3.5 mb-3"><Icon n="globe" className="a-ac" />{tr(lang, 'language')}</div><LangSeg value={lang} onChange={(l) => void language(l)} /></div>
         <div className="a-rows"><DarkRow lang={lang} /></div>
         <div className="a-rows">
-          <Row icon="help" title={tr(lang, 'navSupport')} onClick={() => navigate('/admin/support')} />
-          <Row icon="doc" title={tr(lang, 'legalTerms')} onClick={() => navigate(`/terms?lang=${lang}`)} />
-          <Row icon="lock" title={tr(lang, 'legalPrivacy')} onClick={() => navigate(`/privacy?lang=${lang}`)} />
-          <Row icon="help" title={tr(lang, 'legalAccessibility')} onClick={() => navigate(`/accessibility?lang=${lang}`)} />
-          <Row icon="out" title={tr(lang, 'signOut')} onClick={() => void signOut()} />
+          <Row icon="help" tile="var(--t-blue)" title={tr(lang, 'navSupport')} sub={tr(lang, 'subSup')} onClick={() => navigate('/admin/support')} />
+          <Row icon="doc" title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onClick={() => navigate(`/terms?lang=${lang}`)} />
+          <Row icon="lock" tile="var(--t-pink)" title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onClick={() => navigate(`/privacy?lang=${lang}`)} />
+          <Row icon="help" tile="var(--t-gold)" title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onClick={() => navigate(`/accessibility?lang=${lang}`)} />
+          <Row icon="out" tile="var(--red)" title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onClick={() => void signOut()} />
         </div>
       </div>
     </div>
@@ -174,9 +183,36 @@ export function InfoSettings() {
           <Field label={tr(lang, 'addressLine')} value={v.addressLine ?? ''} onChange={(e) => set({ addressLine: e.target.value })} />
           <Field label={tr(lang, 'mapUrl')} type="url" dir="ltr" value={v.mapUrl ?? ''} placeholder={tr(lang, 'mapUrlPlaceholder')} onChange={(e) => set({ mapUrl: e.target.value })} />
         </div>
+        {v.latitude !== undefined && <Spot set={v.latitude !== null} lang={lang} onSet={(at) => set({ latitude: at?.lat ?? null, longitude: at?.lng ?? null })} />}
+        {v.instagram !== undefined && (
+          <>
+            <h2 className="a-h2">{tr(lang, 'buttonsT')}</h2>
+            <div className="a-card flex flex-col gap-3.5">
+              <Field label={tr(lang, 'waPublic')} hint={tr(lang, 'waPublicH')} type="tel" dir="ltr" value={v.publicWhatsApp ?? ''} onChange={(e) => set({ publicWhatsApp: e.target.value })} />
+              <Field label={tr(lang, 'instaName')} dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="my.business" value={v.instagram ?? ''} onChange={(e) => set({ instagram: e.target.value })} />
+            </div>
+          </>
+        )}
         <Switch title={tr(lang, 'listInDirectory')} sub={tr(lang, 'listInDirectoryHint')} on={v.isListed} onChange={(isListed) => set({ isListed })} />
       </>
     )}</Form>
+  )
+}
+
+// The business's exact place, so customers close by find it. Saved with the rest of the form.
+function Spot({ set, lang, onSet }: { set: boolean; lang: string; onSet: (at: Point | null) => void }) {
+  const [busy, setBusy] = useState(false)
+  async function here() {
+    setBusy(true)
+    try { onSet(await whereAmI(true)) } catch { toast(tr(lang, 'spotFail')) } finally { setBusy(false) }
+  }
+  return (
+    <div className="a-card flex flex-col gap-3">
+      <span className="flex items-center gap-3 font-semibold"><Icon n={set ? 'check' : 'pin'} className="a-ac" />{tr(lang, set ? 'spotSet' : 'spot')}</span>
+      <span className="a-mu">{tr(lang, 'spotH')}</span>
+      <button type="button" className="a-btn soft" disabled={busy} onClick={() => void here()}>{tr(lang, busy ? 'nearWait' : 'spotUse')}</button>
+      {set && <button type="button" className="a-btn link" onClick={() => onSet(null)}>{tr(lang, 'spotDel')}</button>}
+    </div>
   )
 }
 
@@ -226,14 +262,14 @@ export function AlertSettings() {
     <Form title="setAl">{(v, set, lang) => (
       <>
         <PushSwitch side="owner" lang={lang} />
-        <p className="a-mu px-1 m-0">{tr(lang, 'cancelAsk')}</p>
+        <p className="a-mu m-0">{tr(lang, 'cancelAsk')}</p>
         <Switch title={tr(lang, 'inquiryNotifyViaWhatsApp')} sub={v.whatsAppNumber ? undefined : tr(lang, 'waNeed')} on={v.cancelApprovalNotifyViaWhatsApp} onChange={(on) => set({ cancelApprovalNotifyViaWhatsApp: on })} />
         {v.cancelApprovalNotifyViaWhatsApp && <div className="a-card"><Field label={tr(lang, 'phone')} type="tel" dir="ltr" placeholder={v.phone ?? ''} value={v.cancelApprovalWhatsAppNumber ?? ''} onChange={(e) => set({ cancelApprovalWhatsAppNumber: e.target.value })} /></div>}
         <Switch title={tr(lang, 'inquiryNotifyViaEmail')} on={v.cancelApprovalNotifyViaEmail} onChange={(on) => set({ cancelApprovalNotifyViaEmail: on })} />
         {v.cancelApprovalNotifyViaEmail && <div className="a-card"><Field label={tr(lang, 'authEmail')} type="email" dir="ltr" placeholder={v.ownerEmail} value={v.cancelApprovalEmail ?? ''} onChange={(e) => set({ cancelApprovalEmail: e.target.value })} /></div>}
-        <p className="a-mu px-1 m-0">{tr(lang, 'fallbackN')}</p>
+        <p className="a-mu m-0">{tr(lang, 'fallbackN')}</p>
         <div className="a-card"><span className="block">{tr(lang, 'whatsappSetup')}</span><span className="block a-mu mt-0.5">{v.whatsAppNumber ? <bdi dir="ltr">{v.whatsAppNumber}</bdi> : tr(lang, 'whatsappNumberUnassigned')}</span></div>
-        {!v.requireApprovalOnCustomerCancel && <p className="a-mu px-1 m-0">{tr(lang, 'onlyAsk')}</p>}
+        {!v.requireApprovalOnCustomerCancel && <p className="a-mu m-0">{tr(lang, 'onlyAsk')}</p>}
         {v.requireApprovalOnCustomerCancel && !v.cancelApprovalNotifyViaWhatsApp && !v.cancelApprovalNotifyViaEmail && <p className="a-err m-0">{tr(lang, 'cancelApprovalNoChannel')}</p>}
       </>
     )}</Form>

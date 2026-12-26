@@ -1,31 +1,29 @@
-import { useNavigate, useLocation, useParams } from 'react-router-dom'
-import { useEffect, useRef } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import BusinessReviews from '../../components/customer/BusinessReviews'
 import { useCustomerAuth } from '../../lib/customerAuth'
-import { itemName } from '../../lib/i18n'
-import { openExternal } from '../../lib/native'
 import { formatPrice } from '../../lib/price'
+import { itemName } from '../../lib/i18n'
 import { formatDay } from '../../lib/dateLocale'
 import Icon from '../icons'
+import { PostGrid, PostView } from '../shared/Posts'
 import { tr } from '../strings'
-import { Avatar, BackBtn, Cover, Head, LoadFailed, Loading, Stars, useBack } from '../ui'
-import { typeLabel, useBookings, useBusiness, useTypes, isOpen, type Business as BusinessInfo, type Item } from './data'
-import { HeartBtn, useFollow } from './parts'
+import { dots } from '../util'
+import { Head, LoadFailed, Loading, useBack } from '../ui'
+import { typeLabel, useBookings, useBusiness, usePosts, useTypes, isOpen, type Appointment, type Business as BusinessInfo, type Item } from './data'
+import { Visit } from './Bookings'
+import { Nothing, useFollow } from './parts'
+import { hasPlace, openMap } from './place'
+import { Front, Offers } from './Storefront'
 
 export const meta = (i: Pick<Item, 'durationMinutes' | 'price'>, lang: string) =>
-  [i.durationMinutes ? `${i.durationMinutes} ${tr(lang, 'min')}` : '', i.price !== null ? formatPrice(i.price) : ''].filter(Boolean).join(' · ')
-
-// The map link the owner saved, else a map search for the address.
-export function openMap(b: { mapUrl: string | null; addressLine: string | null; city: string | null }) {
-  void openExternal(b.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([b.addressLine, b.city].filter(Boolean).join(', '))}`)
-}
-export const hasPlace = (b: { mapUrl: string | null; addressLine: string | null; city: string | null }) => !!(b.mapUrl || b.addressLine || b.city)
+  dots(i.durationMinutes ? `${i.durationMinutes} ${tr(lang, 'min')}` : '', i.price !== null ? formatPrice(i.price) : '')
 
 export default function Business() {
   const { slug = '' } = useParams()
   const { isAuthenticated, language: lang } = useCustomerAuth()
-  const navigate = useNavigate()
   const { hash } = useLocation()
+  const [params, setParams] = useSearchParams()
   const back = useBack(isAuthenticated ? '/browse' : '/')
   const { data: b, isLoading, error, refetch } = useBusiness(slug)
   const { data: types } = useTypes()
@@ -43,62 +41,79 @@ export default function Business() {
     )
   }
 
-  const services = b.items.filter((i) => i.isBookable)
-  const shown = b.items.filter((i) => !i.isBookable)
-  const books = b.acceptsBookings !== false
+  const tabs = [
+    ...(b.postCount === undefined ? [] : [['posts', 'grid', 'tabPosts'] as const]),
+    ['services', 'tag', 'services'] as const,
+    ...(isAuthenticated ? [['visits', 'cal', 'tabVisits'] as const] : []),
+    ['info', 'info', 'tabInfo'] as const,
+  ]
+  const wanted = hash === '#reviews' && !params.get('tab') ? 'info' : params.get('tab')
+  const tab = tabs.find(([k]) => k === wanted)?.[0] ?? (b.postCount ? 'posts' : 'services')
+  const show = (k: string) => setParams({ tab: k }, { replace: true })
+  const books = b.acceptsBookings !== false && b.items.some((i) => i.isBookable)
+
   return (
     <div className="a-screen">
-      <div className="relative">
-        <Cover type={b.businessTypeKey} name={b.name} h={210} />
-        <div className="absolute inset-x-4 flex justify-between" style={{ top: 'calc(16px + var(--sat))' }}>
-          <span className="rounded-full" style={{ ['--up' as string]: '#121110', ['--color-ink' as string]: '246 241 234' }}><BackBtn lang={lang} onClick={back} /></span>
-          <HeartBtn on={b.isFollowed} busy={busy} lang={lang} onClick={() => void toggle(b.slug, b.isFollowed)} />
-        </div>
-      </div>
-      <div className="a-body relative" style={{ marginTop: -36 }}>
-        <div className="a-card">
-          <div className="flex items-center gap-3">
-            <Avatar name={b.name} url={b.logo} s={56} />
-            <div className="min-w-0">
-              <h1 className="m-0 text-[22px] font-bold wrap-anywhere">{b.name}</h1>
-              <div className="a-mu mt-0.5">{[typeLabel(types, b.businessTypeKey, lang), b.city, b.followerCount ? `${b.followerCount} ${tr(lang, 'followerCountSuffix')}` : ''].filter(Boolean).join(' · ')}</div>
-            </div>
-          </div>
-          {b.description && <p className="m-0 mt-3 text-[15px] leading-snug wrap-anywhere">{b.description}</p>}
-          <button type="button" className="a-btn soft w-full mt-3.5" onClick={() => navigate(`/account/chats/${b.slug}`)}><Icon n="chat" s={18} />{tr(lang, 'message')}</button>
-        </div>
-
-        {b.ratingCount > 0 && (
-          <button type="button" className="a-card flex items-center gap-2.5" onClick={() => reviews.current?.scrollIntoView({ behavior: 'smooth' })}>
-            <Stars value={b.ratingAverage} /><b className="font-semibold">{b.ratingAverage.toFixed(1)}</b>
-            <span className="a-mu flex-1">{b.ratingCount} {tr(lang, b.ratingCount === 1 ? 'reviewsCountSuffixSingular' : 'reviewsCountSuffix')}</span>
-            <Icon n="next" s={18} flip className="opacity-60" />
-          </button>
-        )}
-        {isAuthenticated && <MineHere slug={b.slug} lang={lang} />}
-
-        {!books && services.length > 0 && <p className="a-card a-mu m-0">{tr(lang, 'bookingUnavailable')}</p>}
-        {services.length > 0 && <h2 className="a-h2">{tr(lang, 'services')}</h2>}
-        {services.map((s) => (
-          <div key={s.id} className="a-card flex items-center gap-3">
-            <span className="flex-1 min-w-0"><span className="block text-[17px] font-medium wrap-anywhere">{itemName(s, lang)}</span><span className="a-mu">{meta(s, lang)}</span></span>
-            {books && <button type="button" className="a-btn" onClick={() => navigate(`/${b.slug}/book?itemId=${s.id}`)}>{tr(lang, 'bookBtn')}</button>}
-          </div>
+      <Head lang={lang} back={back} title={b.name} />
+      <Front b={b} lang={lang} sub={dots(typeLabel(types, b.businessTypeKey, lang), b.city)} books={books} busy={busy}
+        onFollow={() => void toggle(b.slug, b.isFollowed)} onPosts={() => show('posts')} onReviews={() => show('info')} />
+      <div className="a-tabs" role="tablist" aria-label={b.name}>
+        {tabs.map(([k, icon, label]) => (
+          <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls="tab-body" onClick={() => show(k)}><Icon n={icon} s={21} />{tr(lang, label)}</button>
         ))}
-        {shown.length > 0 && <h2 className="a-h2">{tr(lang, 'alsoHere')}</h2>}
-        {shown.length > 0 && (
-          <div className="a-rows">
-            {shown.map((s) => <div key={s.id} className="a-row"><span className="flex-1 min-w-0 wrap-anywhere">{itemName(s, lang)}</span><span className="a-mu">{s.price !== null && formatPrice(s.price)}</span></div>)}
-          </div>
+      </div>
+      <div className="a-body" role="tabpanel" id="tab-body" aria-labelledby={`tab-${tab}`} style={{ paddingTop: 16 }}>
+        {tab === 'posts' && <Posts b={b} lang={lang} books={books} />}
+        {tab === 'services' && <Offers b={b} lang={lang} />}
+        {tab === 'visits' && <VisitsHere slug={b.slug} lang={lang} books={books} />}
+        {tab === 'info' && (
+          <>
+            <Hours b={b} lang={lang} />
+            <Place b={b} lang={lang} />
+            <div ref={reviews} className="a-legacy" style={{ padding: 0, scrollMarginTop: 80 }}>
+              <BusinessReviews slug={b.slug} lang={lang} isAuthenticated={isAuthenticated} openForm={hash === '#reviews'} />
+            </div>
+          </>
         )}
-
-        <Hours b={b} lang={lang} />
-        <Place b={b} lang={lang} />
-        <div ref={reviews} className="a-legacy" style={{ padding: 0, scrollMarginTop: 60 }}>
-          <BusinessReviews slug={b.slug} lang={lang} isAuthenticated={isAuthenticated} openForm={hash === '#reviews'} />
-        </div>
       </div>
     </div>
+  )
+}
+
+function Posts({ b, lang, books }: { b: BusinessInfo; lang: string; books: boolean }) {
+  const navigate = useNavigate()
+  const { data = [], isLoading, isLoadingError, refetch } = usePosts(b.slug, !!b.postCount)
+  const [open, setOpen] = useState<string | null>(null)
+  if (isLoading) return <Loading lang={lang} />
+  if (isLoadingError) return <LoadFailed lang={lang} onRetry={() => void refetch()} />
+  if (data.length === 0) return <Nothing icon="cam" title={tr(lang, 'noPosts')} sub={tr(lang, 'noPostsC')} />
+  return (
+    <>
+      <PostGrid posts={data} lang={lang} onOpen={setOpen} />
+      {open && <PostView posts={data} at={open} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)}
+        foot={books && <button type="button" className="a-btn lg" onClick={() => navigate(`/${b.slug}/book`)}>{tr(lang, 'bookBtn')}</button>} />}
+    </>
+  )
+}
+
+// Everything this customer has booked here: what is coming, then what was.
+function VisitsHere({ slug, lang, books }: { slug: string; lang: string; books: boolean }) {
+  const navigate = useNavigate()
+  const { data = [], isLoading, isLoadingError, refetch } = useBookings('all')
+  if (isLoading) return <Loading lang={lang} />
+  if (isLoadingError) return <LoadFailed lang={lang} onRetry={() => void refetch()} />
+  const at = (a: Appointment) => a.date + a.startTime
+  const mine = data.filter((a) => a.businessSlug === slug)
+  const coming = mine.filter(isOpen).sort((a, b) => at(a).localeCompare(at(b)))
+  const over = mine.filter((a) => !isOpen(a)).sort((a, b) => at(b).localeCompare(at(a)))
+  const last = over.find((a) => a.status === 'COMPLETED')
+  if (mine.length === 0) return <Nothing icon="cal" title={tr(lang, 'noVisits')} action={books && <button type="button" className="a-btn" onClick={() => navigate(`/${slug}/book`)}>{tr(lang, 'bookBtn')}</button>} />
+  return (
+    <>
+      {coming.length > 0 && <><h2 className="a-h2">{tr(lang, 'comingW')}</h2><ul className="a-visits">{coming.map((a) => <Visit key={a.id} a={a} lang={lang} here />)}</ul></>}
+      {over.length > 0 && <><h2 className="a-h2">{tr(lang, 'before')}</h2><ul className="a-visits">{over.map((a) => <Visit key={a.id} a={a} lang={lang} here />)}</ul></>}
+      {books && last && <button type="button" className="a-btn soft" onClick={() => navigate(`/${slug}/book?itemId=${last.item.id}`)}><Icon n="repeat" s={18} />{tr(lang, 'againW')}: {itemName(last.item, lang)}</button>}
+    </>
   )
 }
 
@@ -107,7 +122,7 @@ export function Hours({ b, lang }: { b: BusinessInfo; lang: string }) {
   return (
     <>
       <h2 className="a-h2">{tr(lang, 'openingHours')}</h2>
-      <div className="a-card flex flex-col gap-2.5 text-[15px]">
+      <div className="a-card flex flex-col gap-2.5 text-base">
         {b.openingHours.map((d, i) => (
           <div key={d.date} className={`flex justify-between gap-4 ${i === 0 ? 'font-semibold' : 'text-muted'}`}>
             <span>{i === 0 ? tr(lang, 'today') : formatDay(new Date(`${d.date}T00:00:00`), lang, 'long')}</span>
@@ -125,19 +140,6 @@ export function Place({ b, lang }: { b: BusinessInfo; lang: string }) {
     <button type="button" className="a-card flex items-center gap-3" onClick={() => openMap(b)}>
       <Icon n="pin" className="a-ac" />
       <span className="flex-1 min-w-0"><bdi className="block wrap-anywhere">{[b.addressLine, b.city].filter(Boolean).join(', ') || tr(lang, 'viewOnMap')}</bdi><span className="a-mu">{tr(lang, 'directions')}</span></span>
-      <Icon n="next" s={18} flip className="opacity-60" />
-    </button>
-  )
-}
-
-function MineHere({ slug, lang }: { slug: string; lang: string }) {
-  const navigate = useNavigate()
-  const { data = [] } = useBookings('upcoming')
-  const mine = data.filter((a) => a.businessSlug === slug && isOpen(a))
-  if (mine.length === 0) return null
-  return (
-    <button type="button" className="a-card flex items-center gap-3" onClick={() => navigate(mine.length === 1 ? `/account/bookings/${mine[0].id}` : '/account/bookings')}>
-      <Icon n="cal" className="a-ac" /><span className="flex-1">{tr(lang, 'myBookingsWithBusiness')}</span><span className="a-mu">{mine.length}</span>
       <Icon n="next" s={18} flip className="opacity-60" />
     </button>
   )
