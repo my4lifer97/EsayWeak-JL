@@ -21,7 +21,7 @@ const phone = vi.hoisted(() => {
   }
 }) as { listeners: Map<string, (v: unknown) => void>; permission: string } & Record<'requestPermissions' | 'register' | 'addListener' | 'createChannel', ReturnType<typeof vi.fn>>
 vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: phone }))
-vi.mock('../lib/native', () => ({ isNativeApp: () => true }))
+vi.mock('../lib/native', () => ({ isNativeApp: () => true, isIPhoneApp: () => false }))
 
 const post = vi.spyOn(customerApi, 'post')
 beforeEach(() => {

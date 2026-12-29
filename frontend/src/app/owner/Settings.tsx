@@ -9,7 +9,7 @@ import { apiError } from '../../lib/apiError'
 import { useAuth } from '../../lib/auth'
 import { dateLocale } from '../../lib/dateLocale'
 import { imageTooLarge } from '../../lib/imageFile'
-import { openExternal } from '../../lib/native'
+import { isIPhoneApp, openExternal } from '../../lib/native'
 import Icon from '../icons'
 import { forgetPush } from '../push'
 import { PushSwitch } from '../PushOffer'
@@ -333,7 +333,8 @@ export function PlanSettings() {
       {!s ? (isLoading ? <Loading lang={lang} /> : <LoadFailed lang={lang} onRetry={() => void refetch()} />) : (
         <div className="a-body">
           <div className="a-card text-lg font-semibold">{planLabel(s, lang)}</div>
-          {s.subscriptionStatus !== 'ACTIVE' && <><button type="button" className="a-btn lg" disabled={busy} onClick={() => void pay()}>{busy ? '…' : tr(lang, 'billingSubscribeNow')}</button><p className="a-mu text-center m-0">{tr(lang, 'subNote')}</p></>}
+          {/* Apple allows no other way to pay, nor a hint of one, inside an iPhone app. */}
+          {s.subscriptionStatus !== 'ACTIVE' && !isIPhoneApp() && <><button type="button" className="a-btn lg" disabled={busy} onClick={() => void pay()}>{busy ? '…' : tr(lang, 'billingSubscribeNow')}</button><p className="a-mu text-center m-0">{tr(lang, 'subNote')}</p></>}
           <div className="a-rows"><Row icon="help" title={tr(lang, 'navSupport')} sub={tr(lang, 'subHelp')} onClick={() => navigate('/admin/support')} /></div>
         </div>
       )}

@@ -1,0 +1,4 @@
+"NSLocationWhenInUseUsageDescription" = "Torlink uses your location to show the businesses closest to you, or to save where your business is.";
+"NSCameraUsageDescription" = "Torlink uses the camera when you take a photo or video for a chat, a booking or a post.";
+"NSMicrophoneUsageDescription" = "Torlink uses the microphone for the sound of a video you record.";
+"NSPhotoLibraryUsageDescription" = "Torlink opens your photos so you can choose one for a chat, a booking or a post.";

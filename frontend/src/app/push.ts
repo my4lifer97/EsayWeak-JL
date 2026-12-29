@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { AxiosInstance } from 'axios'
 import { api } from '../lib/api'
 import { customerApi } from '../lib/customerApi'
-import { isNativeApp } from '../lib/native'
+import { isIPhoneApp, isNativeApp } from '../lib/native'
 import { showArrived } from './PushBanner'
 import { tr } from './strings'
 import type { Side } from './util'
@@ -12,7 +12,8 @@ import type { Side } from './util'
 
 // Set by vite.config.ts: whether this build has the Firebase file. Without it Android's plugin
 // crashes the app on register(), so nothing about notifications is shown or called.
-export const pushAvailable = () => !!import.meta.env.VITE_PUSH && isNativeApp()
+// iPhone: not yet. Apple's own key is missing, and the plugin there gives Apple's token, not Firebase's.
+export const pushAvailable = () => !!import.meta.env.VITE_PUSH && isNativeApp() && !isIPhoneApp()
 
 const key = (side: Side) => `push:${side}`
 const http = (side: Side): AxiosInstance => (side === 'owner' ? api : customerApi)

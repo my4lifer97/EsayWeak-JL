@@ -58,7 +58,7 @@ export default function Today() {
         <Start lang={lang} />
         {!known || (talks.length > 0 && asks.length === 0) ? null : asks.length === 0 ? <p className="m-0 flex items-center gap-2 a-mu"><Icon n="check" s={18} className="a-ac" />{tr(lang, 'noAsk')}</p> : (allAsks ? asks : asks.slice(0, 2)).map((a) => (
           <div key={a.id} className="a-ask">
-            <div className="a-ac text-sm font-semibold">{tr(lang, 'asksCancel')}</div>
+            <div className="text-sm font-semibold" style={{ color: 'var(--ask)' }}>{tr(lang, 'asksCancel')}</div>
             <div className="mt-0.5 text-[20px] font-semibold wrap-anywhere">{fullName(a.customer)}</div>
             <div className="a-mu mb-3 wrap-anywhere">{dayName(a.date, lang)}, <bdi dir="ltr">{a.startTime}</bdi> · {itemName(a.item, lang)}</div>
             <div className="flex gap-2">

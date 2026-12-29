@@ -1,0 +1,4 @@
+"NSLocationWhenInUseUsageDescription" = "يُستخدم موقعك لعرض الأعمال الأقرب إليك، أو لحفظ مكان عملك.";
+"NSCameraUsageDescription" = "تُستخدم الكاميرا لالتقاط صورة أو فيديو لمحادثة أو موعد أو منشور.";
+"NSMicrophoneUsageDescription" = "يُستخدم الميكروفون لتسجيل صوت الفيديو الذي تصوّره.";
+"NSPhotoLibraryUsageDescription" = "تُفتح صورك لتختار صورة لمحادثة أو موعد أو منشور.";

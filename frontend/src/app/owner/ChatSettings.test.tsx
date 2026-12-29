@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { AuthProvider } from '../../lib/auth'
 import { api } from '../../lib/api'
+import { OwnerChats } from './Chats'
 import { ChatSettings } from './Settings'
 
 vi.mock('../../lib/api', async (original) => ({ ...(await original<typeof import('../../lib/api')>()), api: { get: vi.fn(), patch: vi.fn() } }))
@@ -25,4 +26,18 @@ it('saves who may talk and the private WhatsApp number', async () => {
   fireEvent.change(screen.getByLabelText('My private WhatsApp number'), { target: { value: '0501234567' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
   await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/settings', expect.objectContaining({ chatbotInquiryEnabled: true, inquiryNotifyViaWhatsApp: true, inquiryWhatsAppNumber: '0501234567' })))
+})
+
+it('offers to turn talking on where the chats are', async () => {
+  localStorage.setItem('token', 't')
+  localStorage.setItem('user', JSON.stringify({ id: 'b', name: 'Shop', email: 'a@example.com', slug: 'shop' }))
+  localStorage.setItem('lang', 'EN')
+  let on = false
+  vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: url === '/admin/settings' ? { name: 'Shop', language: 'EN', chatbotInquiryEnabled: on } : [] }))
+  vi.mocked(api.patch).mockReset().mockImplementation(async () => { on = true; return { data: {} } })
+  const router = createMemoryRouter([{ path: '/', element: <AuthProvider><OwnerChats /></AuthProvider> }])
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/settings', expect.objectContaining({ chatbotInquiryEnabled: true })))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull())
 })

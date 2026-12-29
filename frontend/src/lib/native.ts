@@ -6,6 +6,8 @@ export function isNativeApp(): boolean {
   return Capacitor.isNativePlatform()
 }
 
+export const isIPhoneApp = () => Capacitor.getPlatform() === 'ios'
+
 // Opens a link outside the app: the system browser or the app that handles it (maps, WhatsApp).
 // On the website it is an ordinary new tab.
 export async function openExternal(url: string): Promise<void> {
@@ -17,11 +19,10 @@ export async function openExternal(url: string): Promise<void> {
   }
 }
 
-// Opens a link in the phone's own app for it (Google Maps, Waze), or in the browser when it isn't
-// installed. openExternal shows a web page over the app even when the phone has the app.
+// For a place another app is made for (Google Maps, Waze, WhatsApp, Instagram): in the app the phone
+// opens that app itself, or the browser when it isn't installed. openExternal would show the web page.
 export function openInItsApp(url: string): void {
-  // Capacitor hands an address of another site to the phone; the page itself stays where it is.
-  if (isNativeApp()) window.location.href = url
+  if (isNativeApp()) window.location.href = url // Capacitor hands another site's address to the phone; the page stays
   else window.open(url, '_blank', 'noopener,noreferrer')
 }
 
@@ -38,7 +39,7 @@ export async function setUpNativeApp(navigate: (path: string) => void, onResume?
   // as it is. Android goes without: the page then sits between the phone's bars, which stay dark
   // (styles.xml, capacitor.config.ts), the same on every Android and WebView version.
   const viewport = document.querySelector('meta[name="viewport"]')
-  if (Capacitor.getPlatform() === 'ios' && viewport && !viewport.getAttribute('content')?.includes('viewport-fit')) {
+  if (isIPhoneApp() && viewport && !viewport.getAttribute('content')?.includes('viewport-fit')) {
     viewport.setAttribute('content', `${viewport.getAttribute('content')}, viewport-fit=cover`)
   }
 
@@ -69,7 +70,7 @@ export async function setUpNativeApp(navigate: (path: string) => void, onResume?
 // iPhone: the app's own dark switch, not the phone's, decides whether the status bar needs light
 // icons. Android's bars are always dark with light icons (capacitor.config.ts).
 export async function setBarStyle(theme: 'light' | 'dark'): Promise<void> {
-  if (Capacitor.getPlatform() !== 'ios') return
+  if (!isIPhoneApp()) return
   const { SystemBars, SystemBarsStyle } = await import('@capacitor/core')
   await SystemBars.setStyle({ style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {})
 }

@@ -1,0 +1,4 @@
+"NSLocationWhenInUseUsageDescription" = "המיקום משמש כדי להציג את העסקים הקרובים, או כדי לשמור את מקום העסק.";
+"NSCameraUsageDescription" = "המצלמה משמשת לצילום תמונה או סרטון לשיחה, לתור או לפוסט.";
+"NSMicrophoneUsageDescription" = "המיקרופון משמש להקלטת הקול בסרטון שמצלמים.";
+"NSPhotoLibraryUsageDescription" = "התמונות נפתחות כדי לבחור תמונה לשיחה, לתור או לפוסט.";

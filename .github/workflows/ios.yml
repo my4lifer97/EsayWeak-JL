@@ -1,0 +1,54 @@
+name: iPhone app
+
+# Builds the iPhone app for Apple's simulator and takes pictures of its screens with made-up data
+# (.github/ios-preview). It signs nothing and sends nothing to Apple.
+on:
+  push:
+    branches: [ios-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build:app && npx cap sync ios
+      - name: Put the preview data in this copy only
+        run: |
+          cp ../.github/ios-preview/preview.js ios/App/App/public/preview.js
+          sed -i '' 's#<head>#<head><script src="/preview.js"></script>#' ios/App/App/public/index.html
+      - name: Build
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Pictures
+        run: |
+          mkdir -p shots
+          xcrun simctl list devices available | grep iPhone
+          id=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$id" com.torlink.app
+          for i in $(seq -w 1 26); do sleep 3; xcrun simctl io "$id" screenshot --type=jpeg "shots/$i.jpg" >/dev/null; done
+          sips -Z 1000 shots/*.jpg >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-pictures
+          path: frontend/shots
+          retention-days: 7

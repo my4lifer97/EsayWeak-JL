@@ -15,6 +15,7 @@ import Chat, { ChatList, EndTalk, useChatPage, type ChatPage } from '../shared/C
 import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Menu, toast } from '../ui'
 import { websiteUrl } from './Hub'
+import { useSaveSettings } from './Settings'
 import { useComing, useOwnerChats, useServices, useSettings } from './data'
 
 export function OwnerChats() {
@@ -27,6 +28,14 @@ export function OwnerChats() {
   // Someone waiting for an answer to talk counts as unread too.
   const waiting = data.filter((c) => c.unread > 0 || c.talk === 'asked')
   const rows = fresh ? waiting : data
+  const off = settings?.chatbotInquiryEnabled === false
+  const save = useSaveSettings()
+  const [busy, setBusy] = useState(false)
+  async function turnOn() {
+    setBusy(true)
+    if (await save({ chatbotInquiryEnabled: true })) toast(tr(lang, 'onNow'))
+    setBusy(false)
+  }
   return (
     <div className="a-screen tabbed">
       <Head lang={lang} big title={tr(lang, 'navChats')} right={<button type="button" className="a-ic" aria-label={tr(lang, 'chatSet')} onClick={() => navigate('/admin/settings/chat')}><Icon n="gear" /></button>} />
@@ -36,9 +45,14 @@ export function OwnerChats() {
           <button type="button" className={`a-chip ${fresh ? '' : 'on'}`} aria-pressed={!fresh} onClick={() => setFresh(false)}>{tr(lang, 'all')}</button>
           <button type="button" className={`a-chip ${fresh ? 'on' : ''}`} aria-pressed={fresh} onClick={() => setFresh(true)}>{tr(lang, 'unreadF')}{waiting.length > 0 && <span className="a-count ms-2">{waiting.length}</span>}</button>
         </div>
-        <p className="a-mu m-0">{tr(lang, settings?.chatbotInquiryEnabled === false ? 'offO' : 'introO')}</p>
+        {off ? (
+          <div className="a-card">
+            <div className="flex items-start gap-3"><Icon n="chat" className="a-ac mt-0.5" /><span><span className="block text-[17px] font-semibold">{tr(lang, 'offT2')}</span><span className="block a-mu mt-1">{tr(lang, 'offB2')}</span></span></div>
+            <button type="button" className="a-btn lg mt-4" disabled={busy} onClick={() => void turnOn()}>{tr(lang, 'pushYes')}</button>
+          </div>
+        ) : <p className="a-mu m-0">{tr(lang, 'introO')}</p>}
         {isLoading ? <Loading lang={lang} /> : isError && data.length === 0 ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : rows.length === 0 ? <Nothing icon="chat" title={tr(lang, q ? 'noCustomersFound' : fresh ? 'noneThere' : 'noChatsO')} />
+          : rows.length === 0 ? (off && !q && !fresh ? null : <Nothing icon="chat" title={tr(lang, q ? 'noCustomersFound' : fresh ? 'noneThere' : 'noChatsO')} />)
           : <ChatList side="owner" rows={rows} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
       </div>
     </div>
