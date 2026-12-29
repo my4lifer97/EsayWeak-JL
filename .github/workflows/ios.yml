@@ -12,7 +12,12 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: macos-15-intel # the newer Macs often have no free machine
+    # GitHub often has no free Mac of one kind; either one is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel, macos-14]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     defaults:
       run:
