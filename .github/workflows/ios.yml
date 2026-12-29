@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # the newer Macs often have no free machine
     timeout-minutes: 40
     defaults:
       run:
