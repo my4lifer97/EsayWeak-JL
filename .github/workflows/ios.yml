@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only for the pictures' own branch, below
 
 jobs:
   simulator:
@@ -46,9 +46,8 @@ jobs:
           xcrun simctl launch "$id" com.torlink.app
           for i in $(seq -w 1 26); do sleep 3; xcrun simctl io "$id" screenshot --type=jpeg "shots/$i.jpg" >/dev/null; done
           sips -Z 1000 shots/*.jpg >/dev/null
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: iphone-pictures
-          path: frontend/shots
-          retention-days: 7
+      - name: Keep the pictures on their own branch (ios-pictures, replaced every time)
+        run: |
+          cd shots && git init -q -b ios-pictures && git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pictures of the iPhone app, made-up data"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ios-pictures
