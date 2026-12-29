@@ -34,8 +34,14 @@ jobs:
         run: |
           xcodebuild -version
           set -o pipefail
+          # Fetching Capacitor's package from GitHub sometimes fails; try again before giving up.
+          for try in 1 2 3; do
+            xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath build | tail -8 && break
+            [ $try = 3 ] && { echo "::error::Capacitor package could not be fetched"; exit 1; }
+            sleep 20
+          done
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log || { grep -E 'error:' build.log | head -5 | sed 's/^/::error::/'; exit 1; }
       - name: Pictures
         run: |
           mkdir -p shots
