@@ -1,24 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiError } from '../../lib/apiError'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
 import { mediaUrl } from '../../lib/media'
-import Chat, { EndTalk, useChatPage, type Notice, type NoticeAction } from '../shared/Chat'
+import Chat, { EndTalk, useChatPage } from '../shared/Chat'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Avatar, Head, LoadFailed, Loading, Row, Sheet, StatusBadge, toast } from '../ui'
+import { Avatar, Head, LoadFailed, Loading, Menu, Pop, Row, Sheet, StatusBadge, toast } from '../ui'
 import { dayName, dots, rememberSide } from '../util'
 import { formatDay } from '../../lib/dateLocale'
 import { itemName } from '../../lib/i18n'
 import { formatPrice } from '../../lib/price'
 import { Hours, meta, Place } from './Business'
-import { hasPlace, openMap } from './place'
+import { hasPlace, waysTo } from './place'
 import { ItemArt } from './Storefront'
 import { PhotoPick } from './Book'
 import { isOpen, useBookings, useBusiness, useFollowed, type Appointment } from './data'
-import { BookingTicket, BusinessTile, DayPick, Nothing, Ticket, Times } from './parts'
+import { BusinessLine, DayPick, Nothing, Ticket, Times } from './parts'
 
 const FILTERS = [['all', 'all'], ['upcoming', 'fUpcoming'], ['waiting', 'fWaiting'], ['cancelled', 'fCancelled'], ['done', 'fDone']] as const
 type Filter = (typeof FILTERS)[number][0]
@@ -40,7 +40,7 @@ export function Bookings() {
   const list = (some: Appointment[]) => <ul className="a-visits">{some.map((a) => <Visit key={a.id} a={a} lang={lang} />)}</ul>
   return (
     <div className="a-screen tabbed">
-      <Head lang={lang} mid title={tr(lang, 'myBookingsTitle')} />
+      <Head lang={lang} big title={tr(lang, 'myBookingsTitle')} />
       <div className="a-body">
         <div className="a-chips">
           {FILTERS.map(([k, label]) => <button key={k} type="button" className={`a-chip ${filter === k ? 'on' : ''}`} aria-pressed={filter === k} onClick={() => setParams(k === 'all' ? {} : { show: k }, { replace: true })}>{tr(lang, label)}</button>)}
@@ -95,20 +95,21 @@ export function Booking() {
   )
 }
 
-// Moving and cancelling a booking, from its own page and from the chat.
-function useBookingChange(appt: Appointment | undefined, lang: string) {
+// Moving and cancelling a booking, from its own page and from Notifications.
+function useBookingChange(appt: Appointment, lang: string, first: 'move' | 'cancel' | null = null, onClose?: () => void) {
   const queryClient = useQueryClient()
-  const { data: b } = useBusiness(appt?.businessSlug ?? '', !!appt)
-  const [sheet, setSheet] = useState<'move' | 'cancel' | null>(null)
+  const { data: b } = useBusiness(appt.businessSlug)
+  const [sheet, setSheet] = useState(first)
+  const close = () => { setSheet(null); onClose?.() }
   const [busy, setBusy] = useState(false)
-  const url = `/customer/appointments/${appt?.id}`
+  const url = `/customer/appointments/${appt.id}`
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true)
     try {
       await action()
-      await Promise.all([['my-bookings'], ['app-chat', 'customer'], ['app-chats', 'customer']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
-      setSheet(null)
+      await Promise.all([['my-bookings'], ['notifications', 'customer'], ['app-chats', 'customer']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      close()
       toast(done)
     } catch (err) { toast(apiError(err) ?? tr(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
@@ -116,41 +117,59 @@ function useBookingChange(appt: Appointment | undefined, lang: string) {
   async function cancel() {
     await run(() => customerApi.post(`${url}/cancel`), tr(lang, 'savedT'))
     // With owner approval on it is only a request; the refreshed booking says which.
-    const now = queryClient.getQueryData<Appointment[]>(['my-bookings', 'all'])?.find((a) => a.id === appt?.id)
+    const now = queryClient.getQueryData<Appointment[]>(['my-bookings', 'all'])?.find((a) => a.id === appt.id)
     if (now?.status === 'CANCELLATION_PENDING') toast(tr(lang, 'didAsk'))
     else if (now?.status === 'CANCELLED') toast(tr(lang, 'didCancel'))
   }
 
-  const sheets = appt && (
+  const sheets = (
     <>
       {sheet === 'cancel' && (
-        <Sheet title={tr(lang, 'cancelConfirm')} onClose={() => setSheet(null)}>
+        <Sheet title={tr(lang, 'cancelConfirm')} onClose={close}>
           <button type="button" className="a-btn lg" style={{ background: 'var(--danger)', color: '#fff' }} disabled={busy} onClick={() => void cancel()}>{tr(lang, 'confirmCancelYes')}</button>
-          <button type="button" className="a-btn lg soft" onClick={() => setSheet(null)}>{tr(lang, 'confirmCancelNo')}</button>
+          <button type="button" className="a-btn lg soft" onClick={close}>{tr(lang, 'confirmCancelNo')}</button>
         </Sheet>
       )}
-      {sheet === 'move' && <Move appt={appt} lang={lang} busy={busy} open={(iso) => b?.openDates?.includes(iso) ?? true} onClose={() => setSheet(null)}
+      {sheet === 'move' && <Move appt={appt} lang={lang} busy={busy} open={(iso) => b?.openDates?.includes(iso) ?? true} onClose={close}
         onPick={(date, startTime) => void run(() => customerApi.patch(`${url}/reschedule`, { date, startTime }), tr(lang, 'didMove'))} />}
     </>
   )
   return { b, url, busy, run, open: setSheet, sheets }
 }
 
+// Only the move or cancel sheet of one booking.
+export function BookingChange({ id, ...rest }: { id: string; action: 'move' | 'cancel'; lang: string; onClose: () => void }) {
+  const { data = [], refetch } = useBookings('all')
+  const appt = data.find((a) => a.id === id)
+  const missing = !appt
+  const { lang, onClose } = rest
+  // The booking may be newer than this list.
+  useEffect(() => {
+    if (missing) void refetch().then((r) => { if (!r.data?.some((a) => a.id === id)) { toast(tr(lang, 'loadFail')); onClose() } })
+    // Once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return appt ? <ChangeSheet appt={appt} {...rest} /> : null
+}
+const ChangeSheet = ({ appt, action, lang, onClose }: { appt: Appointment; action: 'move' | 'cancel'; lang: string; onClose: () => void }) => useBookingChange(appt, lang, action, onClose).sheets
+
 function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
   const navigate = useNavigate()
   const [note, setNote] = useState(appt.notes ?? '')
   const { b, url, busy, run, open: setSheet, sheets } = useBookingChange(appt, lang)
+  const [ways, setWays] = useState<Element | null>(null)
   const confirmed = appt.status === 'CONFIRMED'
 
   const actions = [
     ...(confirmed ? [['cal', 'rescheduleAppointment', () => setSheet('move')] as const] : []),
-    ['chat', 'message', () => navigate(`/account/chats/${appt.businessSlug}`)] as const,
-    ...(b && hasPlace(b) ? [['pin', 'directions', () => openMap(b)] as const] : []),
+    ...(appt.takesMessages !== false ? [['chat', 'message', () => navigate(`/account/chats/${appt.businessSlug}`)] as const] : []),
+    ...(b && hasPlace(b) ? [['pin', 'directions', (at: Element) => setWays(at)] as const] : []),
   ]
   return (
     <div className="a-body">
       <Ticket date={appt.date} time={appt.startTime} title={appt.businessName} sub={dots(itemName(appt.item, lang), meta(appt.item, lang))} status={appt.status} off={!isOpen(appt)} lang={lang} />
-      <div className="a-rows">{actions.map(([icon, label, go]) => <Row key={label} icon={icon} title={tr(lang, label)} onClick={go} />)}</div>
+      <div className="a-rows">{actions.map(([icon, label, go]) => <Row key={label} icon={icon} title={tr(lang, label)} onClick={(e) => go(e.currentTarget)} />)}</div>
+      {ways && b && <Menu at={ways} label={tr(lang, 'directions')} onClose={() => setWays(null)} items={waysTo(b)} />}
       {confirmed ? (
         <form className="a-card" onSubmit={(e) => { e.preventDefault(); void run(() => customerApi.patch(`${url}/notes`, { notes: note }), tr(lang, 'noteSaved')) }}>
           <label className="a-label" htmlFor="b-note">{tr(lang, 'notesLabel')}</label>
@@ -205,7 +224,7 @@ export function Following() {
       <Head lang={lang} back="/account/me" title={tr(lang, 'followedBusinesses')} />
       <div className="a-body">
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : data.length === 0 ? <Nothing icon="heart" title={tr(lang, 'noFollowedYet')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse')}>{tr(lang, 'findPlace')}</button>} /> : <div className="a-grid">{data.map((b, i) => <BusinessTile key={b.slug} b={{ ...b, isFollowed: true }} n={i} lang={lang} />)}</div>}
+          : data.length === 0 ? <Nothing icon="heart" title={tr(lang, 'noFollowedYet')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse?tab=other')}>{tr(lang, 'findPlace')}</button>} /> : <ul className="a-lines">{data.map((b) => <BusinessLine key={b.slug} b={{ ...b, isFollowed: true }} lang={lang} />)}</ul>}
       </div>
     </div>
   )
@@ -223,22 +242,10 @@ export function Thread() {
   const { data: all = [] } = useBookings('all')
   const mine = all.filter((a) => a.businessSlug === slug && isOpen(a)).sort((x, y) => (x.date + x.startTime).localeCompare(y.date + y.startTime))
   const next = mine[0]
-  const queryClient = useQueryClient()
-  const [about, setAbout] = useState<string>()
-  const change = useBookingChange(all.find((a) => a.id === about), lang)
-  const [menu, setMenu] = useState<'mine' | 'prices' | 'place' | 'end' | null>(null)
+  const [ending, setEnding] = useState(false)
+  const [menu, setMenu] = useState<{ kind: 'mine' | 'prices' | 'place'; at: Element } | null>(null)
   const services = b?.items ?? []
 
-  async function onNotice(n: Notice, action: NoticeAction | null) {
-    if (action === 'coming') await change.run(() => customerApi.post(`/customer/appointments/${n.appointmentId}/attendance`), tr(lang, 'comingT'))
-    else if (action === 'move' || action === 'cancel') {
-      // The booking may be newer than this list.
-      if (!all.some((a) => a.id === n.appointmentId)) await queryClient.refetchQueries({ queryKey: ['my-bookings', 'all'] })
-      setAbout(n.appointmentId!)
-      change.open(action)
-    } else if (n.url) navigate(n.url)
-    else if (n.appointmentId) navigate(`/account/bookings/${n.appointmentId}`)
-  }
   const [draft, setDraft] = useState(() => drafts.get(draftKey) ?? '')
   const base = `/customer/chats/${slug}`
   const talk = useChatPage(customerApi, 'customer', base).data?.talk
@@ -248,36 +255,22 @@ export function Thread() {
         <button type="button" className="flex items-center gap-3 text-start max-w-full" onClick={() => navigate(`/${slug}`)}>
           <Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold truncate">{b?.name}</span><span className="block a-mu font-normal">{tr(lang, 'owner')}</span></span>
         </button>} />
-      <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" name={b?.name ?? ''} lang={lang} quick={['cq1', 'cq2', 'cq3']} onNotice={onNotice}
+      <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" name={b?.name ?? ''} lang={lang}
         tools={[
           ...(b?.acceptsBookings !== false ? [{ icon: 'plus', label: 'mBook', onClick: () => navigate(`/${slug}/book`) } as const] : []),
-          { icon: 'cal', label: 'mMine', onClick: () => setMenu('mine') },
-          { icon: 'list', label: 'mPrices', onClick: () => setMenu('prices') },
-          { icon: 'pin', label: 'mPlace', onClick: () => setMenu('place') },
-          ...(talk === 'open' ? [{ icon: 'x', label: 'endTalk', onClick: () => setMenu('end') } as const] : []),
+          { icon: 'cal', label: 'mMine', onClick: (e) => setMenu({ kind: 'mine', at: e.currentTarget }) },
+          { icon: 'list', label: 'mPrices', onClick: (e) => setMenu({ kind: 'prices', at: e.currentTarget }) },
+          { icon: 'pin', label: 'mPlace', onClick: (e) => setMenu({ kind: 'place', at: e.currentTarget }) },
+          ...(talk === 'open' ? [{ icon: 'x', label: 'endTalk', onClick: () => setEnding(true) } as const] : []),
         ]}
         draft={draft} onDraft={(v) => { setDraft(v); drafts.set(draftKey, v) }}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/account/bookings/${next.id}`)} />} />
-      {change.sheets}
-      {menu === 'end' && <EndTalk http={customerApi} base={base} side="customer" lang={lang} onClose={() => setMenu(null)} />}
-      {menu === 'mine' && (
-        <Sheet title={tr(lang, 'mMine')} onClose={() => setMenu(null)}>
-          {mine.length === 0 ? <p className="a-mu m-0">{tr(lang, 'noneHere')}</p> : mine.map((a) => <BookingTicket key={a.id} appt={a} lang={lang} />)}
-        </Sheet>
-      )}
-      {menu === 'prices' && (
-        <Sheet title={tr(lang, 'mPrices')} onClose={() => setMenu(null)}>
-          <div>
-            {services.map((s) => <Row key={s.id} title={itemName(s, lang)} sub={meta(s, lang)} onClick={s.isBookable && b?.acceptsBookings !== false ? () => navigate(`/${slug}/book?itemId=${s.id}`) : undefined} />)}
-          </div>
-        </Sheet>
-      )}
-      {menu === 'place' && b && (
-        <Sheet title={tr(lang, 'mPlace')} onClose={() => setMenu(null)}>
-          <Hours b={b} lang={lang} />
-          <Place b={b} lang={lang} />
-        </Sheet>
-      )}
+      {ending && <EndTalk http={customerApi} base={base} side="customer" lang={lang} onClose={() => setEnding(false)} />}
+      {menu?.kind === 'mine' && <Menu at={menu.at} label={tr(lang, 'mMine')} onClose={() => setMenu(null)} items={mine.length === 0 ? [{ title: tr(lang, 'noneHere') }]
+        : mine.map((a) => ({ key: a.id, icon: 'cal', title: <>{dayName(a.date, lang)}, <bdi dir="ltr">{a.startTime}</bdi></>, sub: itemName(a.item, lang), onClick: () => navigate(`/account/bookings/${a.id}`) }))} />}
+      {menu?.kind === 'prices' && <Menu at={menu.at} label={tr(lang, 'mPrices')} onClose={() => setMenu(null)} items={services.map((s) => ({
+        key: s.id, title: itemName(s, lang), sub: meta(s, lang), onClick: s.isBookable && b?.acceptsBookings !== false ? () => navigate(`/${slug}/book?itemId=${s.id}`) : undefined }))} />}
+      {menu?.kind === 'place' && b && <Pop wide at={menu.at} label={tr(lang, 'mPlace')} onClose={() => setMenu(null)}><Hours b={b} lang={lang} /><Place b={b} lang={lang} /></Pop>}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirmDialog } from '../ConfirmDialog'
 import { api } from '../../lib/api'
+import { localToday } from '../../lib/localDate'
 import { t } from '../../lib/i18n'
 import { formatIsoDate } from '../../lib/dateLocale'
 import { cancelConflicts, confirmScheduleConflicts, type ScheduleConflict } from './scheduleConflicts'
@@ -130,7 +131,7 @@ export function WeekHoursEditor({ lang, days, onChange, breaks, onBreaksChange }
 }
 
 export default function PresetEditorModal({
-  lang, preset, initialDays, initialBreaks, allPresets, scheduledChange, onClose, onSaved,
+  lang, preset, initialDays, initialBreaks, allPresets, scheduledChange, onClose, onSaved, words,
 }: {
   lang: string
   preset: SchedulePreset | null // null = creating a brand-new preset
@@ -140,8 +141,11 @@ export default function PresetEditorModal({
   scheduledChange: PresetSchedule | null // the business's one pending/running date-range schedule, if any
   onClose: () => void
   onSaved: (change: PresetChange) => Promise<void> // parent refetches presets + the live schedule
+  // The phone app calls these "special hours": its own words, and the dates come before the hours.
+  words?: Record<'newPreset' | 'editPreset' | 'presetNameLabel' | 'presetNamePlaceholder' | 'useThisSchedule' | 'scheduleRangeHint' | 'deletePreset' | 'deletePresetConfirm', string>
 }) {
   const isDefault = preset?.isDefault ?? false
+  const say = (key: keyof NonNullable<typeof words>) => words?.[key] ?? t(lang, key)
   const hasActiveRange = !!scheduledChange?.applied
   // This preset already has dates booked -- open straight onto them so they can be moved.
   const scheduledHere = !!preset && scheduledChange?.presetId === preset.id ? scheduledChange : null
@@ -155,7 +159,7 @@ export default function PresetEditorModal({
   const [name, setName] = useState(initial.name)
   const [days, setDays] = useState<DayHours[]>(initial.days)
   const [breaks, setBreaks] = useState<PresetBreak[]>(initial.breaks)
-  const [action, setAction] = useState<Action>(scheduledHere ? 'range' : 'save')
+  const [action, setAction] = useState<Action>(scheduledHere || (words && !preset) ? 'range' : 'save')
   const [rangeStart, setRangeStart] = useState(scheduledHere?.startDate ?? '')
   const [rangeEnd, setRangeEnd] = useState(scheduledHere?.endDate ?? '')
   const [busy, setBusy] = useState(false)
@@ -250,7 +254,7 @@ export default function PresetEditorModal({
   }
 
   async function handleDelete() {
-    if (!savedId || !(await ask(t(lang, 'deletePresetConfirm'), {
+    if (!savedId || !(await ask(say('deletePresetConfirm'), {
       yesLabel: t(lang, 'confirmDeleteYes'), noLabel: t(lang, 'confirmCancelNo'),
     }))) return
     setBusy(true); setError('')
@@ -269,10 +273,10 @@ export default function PresetEditorModal({
     : action === 'range' ? t(lang, scheduledHere ? 'saveAndUpdateDates' : 'saveAndSchedule')
     : t(lang, 'saveChanges')
 
-  const actionOptions: { value: Action; title: string; hint: string }[] = [
+  const allOptions: { value: Action; title: string; hint: string }[] = [
     { value: 'save', title: t(lang, 'presetActionSaveOnly'), hint: t(lang, scheduledHere ? 'presetActionSaveOnlyScheduledHint' : 'presetActionSaveOnlyHint') },
     { value: 'apply', title: t(lang, 'presetActionApplyNow'), hint: t(lang, 'applyPresetNowHint') },
-    { value: 'range', title: t(lang, 'presetActionRange'), hint: t(lang, 'scheduleRangeHint') },
+    { value: 'range', title: t(lang, 'presetActionRange'), hint: say('scheduleRangeHint') },
   ]
 
   return (
@@ -283,7 +287,7 @@ export default function PresetEditorModal({
         <div className="flex justify-between items-center px-5 sm:px-6 py-4 border-b border-line">
           <div className="flex items-center gap-2">
             <h2 id="preset-editor-title" className="text-ink font-semibold text-lg">
-              {isDefault ? t(lang, 'defaultPresetBadge') : t(lang, preset ? 'editPreset' : 'newPreset')}
+              {isDefault ? t(lang, 'defaultPresetBadge') : say(preset ? 'editPreset' : 'newPreset')}
             </h2>
             {isDirty && <span className="text-[11px] bg-coral-tint text-coral-dark px-2 py-0.5 rounded-full">{t(lang, 'unsavedBadge')}</span>}
           </div>
@@ -291,21 +295,21 @@ export default function PresetEditorModal({
             className="text-muted hover:text-ink w-10 h-10 -me-2 flex items-center justify-center rounded-lg hover:bg-cream text-xl leading-none transition-colors">✕</button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
+        <div className={`flex-1 overflow-y-auto px-5 sm:px-6 py-5 ${words ? 'flex flex-col gap-6' : 'space-y-6'}`}>
           {isDefault ? (
             <p className="text-sm text-muted bg-cream rounded-lg px-4 py-3">
               {t(lang, hasActiveRange ? 'defaultPresetActiveRangeHint' : 'defaultPresetHint')}
             </p>
           ) : (
             <label className="block">
-              <span className="block text-sm font-medium text-ink mb-1.5">{t(lang, 'presetNameLabel')}</span>
-              <input type="text" value={name} placeholder={t(lang, 'presetNamePlaceholder')} autoFocus={!preset}
+              <span className="block text-sm font-medium text-ink mb-1.5">{say('presetNameLabel')}</span>
+              <input type="text" value={name} placeholder={say('presetNamePlaceholder')} autoFocus={!preset}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full bg-cream border border-line rounded-lg px-3 py-2 text-ink text-sm placeholder-muted focus:outline-none focus:ring-2 focus:ring-coral" />
             </label>
           )}
 
-          <div>
+          <div className={words && 'order-1'}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-ink font-medium text-sm">{t(lang, 'workingHours')}</h3>
               {copyCandidates.length > 0 && (
@@ -324,9 +328,9 @@ export default function PresetEditorModal({
 
           {!isDefault && (
             <fieldset>
-              <legend className="text-ink font-medium text-sm mb-3">{t(lang, 'useThisSchedule')}</legend>
+              <legend className="text-ink font-medium text-sm mb-3">{say('useThisSchedule')}</legend>
               <div className="space-y-2">
-                {actionOptions.map((opt) => (
+                {(words ? [allOptions[2], allOptions[0], allOptions[1]] : allOptions).map((opt) => (
                   <label key={opt.value}
                     className={`block rounded-xl border px-4 py-3 cursor-pointer transition-colors ${action === opt.value ? 'border-coral bg-coral-tint/40' : 'border-line hover:bg-cream'}`}>
                     <div className="flex items-start gap-3">
@@ -350,7 +354,7 @@ export default function PresetEditorModal({
                         )}
                         {opt.value === 'range' && action === 'range' && (
                           <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                            <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)}
+                            <input type="date" value={rangeStart} min={words && !scheduledHere ? localToday() : undefined} onChange={(e) => { setRangeStart(e.target.value); if (words && rangeEnd < e.target.value) setRangeEnd(e.target.value) }}
                               className="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-coral" />
                             <span className="text-muted text-sm">{t(lang, 'throughDate')}</span>
                             <input type="date" value={rangeEnd} min={rangeStart || undefined} onChange={(e) => setRangeEnd(e.target.value)}
@@ -376,7 +380,7 @@ export default function PresetEditorModal({
             {savedId && !isDefault && (
               <button onClick={handleDelete} disabled={busy}
                 className="text-red-600 hover:text-red-500 text-sm px-2 py-2 disabled:opacity-50">
-                {t(lang, 'deletePreset')}
+                {say('deletePreset')}
               </button>
             )}
             <div className="flex-1" />

@@ -53,8 +53,8 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
 
         if (!string.IsNullOrWhiteSpace(city))
         {
-            var c = city.Trim().ToLower();
-            q = q.Where(b => b.City != null && b.City.ToLower() == c);
+            var names = PlaceFinder.NamesOf(city);
+            q = q.Where(b => b.City != null && names.Contains(b.City.Trim().ToLower()));
         }
 
         // Every sort ends on the unique Id: rows that tie (same name, same rating) have no stable
@@ -103,6 +103,7 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
         if (!PlaceFinder.IsPoint(req.Lat, req.Lng)) return BadRequest(new { error = "Invalid request" });
         var places = await db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery())
             .Where(b => b.Latitude != null || b.City != null)
+            .Where(b => req.BusinessTypeKey == null || b.BusinessType!.Key == req.BusinessTypeKey)
             .Select(b => new { b.Id, b.City, b.Latitude, b.Longitude }).ToListAsync();
 
         var near = places
@@ -113,9 +114,61 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
             .Where(b => b.Km <= NearKm)
             .OrderBy(b => b.Km).ThenBy(b => b.Id).Take(NearCount).ToList();
 
-        var ids = near.Select(b => b.Id).ToList();
+        var rows = await Results(near.Select(b => b.Id).ToList(), CustomerAccountId);
+        return Ok(near.Where(b => rows.ContainsKey(b.Id)).Select(b => new NearBusinessDto(rows[b.Id], Math.Round(b.Km, 1), !b.Exact)));
+    }
+
+    private const int MapCount = 100;
+
+    // The map: the businesses inside what the customer sees, or everywhere for what they typed or
+    // for the ones they follow. Closest first. Positions are used for this answer only.
+    [HttpPost("map")]
+    [SkipActivityLog]
+    public async Task<IActionResult> Map([FromBody] MapRequest req)
+    {
+        var hasFrom = req.FromLat is not null && req.FromLng is not null;
+        if (!PlaceFinder.IsPoint(req.Lat, req.Lng) || !double.IsFinite(req.Km) || hasFrom && !PlaceFinder.IsPoint(req.FromLat!.Value, req.FromLng!.Value))
+            return BadRequest(new { error = "Invalid request" });
         var accountId = CustomerAccountId;
-        var rows = await db.Businesses.Where(b => ids.Contains(b.Id))
+        var text = req.Query?.Trim().ToLower() ?? "";
+        var everywhere = !req.InView && (text != "" || req.Mine || req.Km >= 20_000 || !string.IsNullOrWhiteSpace(req.City));
+        // Followed ones as in the followed list: also those not listed for everyone.
+        var q = req.Mine
+            ? db.Businesses.Where(b => b.EmailVerified && accountId != null && b.Follows.Any(f => f.CustomerAccountId == accountId))
+            : db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery());
+        if (!string.IsNullOrWhiteSpace(req.BusinessTypeKey)) q = q.Where(b => b.BusinessType!.Key == req.BusinessTypeKey);
+        if (!string.IsNullOrWhiteSpace(req.City))
+        {
+            var names = PlaceFinder.NamesOf(req.City);
+            q = q.Where(b => b.City != null && names.Contains(b.City.Trim().ToLower()));
+        }
+        if (text != "")
+        {
+            var towns = PlaceFinder.NamesFrom(text);
+            q = q.Where(b => b.Name.ToLower().Contains(text) || b.Slug.ToLower().Contains(text) || (b.Description != null && b.Description.ToLower().Contains(text))
+                || (b.City != null && (b.City.ToLower().Contains(text) || towns.Contains(b.City.Trim().ToLower())))
+                || (b.AddressLine != null && b.AddressLine.ToLower().Contains(text)));
+        }
+
+        // In the view by the distance from its middle; in order by the distance from the customer.
+        var (nearLat, nearLng) = hasFrom ? (req.FromLat!.Value, req.FromLng!.Value) : (req.Lat, req.Lng);
+        var found = (await q.Select(b => new { b.Id, b.Name, b.City, b.Latitude, b.Longitude }).ToListAsync())
+            .Select(b => (b.Id, b.Name, Exact: b.Latitude is not null && b.Longitude is not null,
+                At: b.Latitude is { } lat && b.Longitude is { } lng ? (lat, lng) : PlaceFinder.OfCity(b.City)))
+            .Select(b => (b.Id, b.Name, b.Exact, b.At, Km: b.At is { } p ? PlaceFinder.Km(nearLat, nearLng, p.Item1, p.Item2) : double.MaxValue))
+            .Where(b => everywhere || b.At is { } p && PlaceFinder.Km(req.Lat, req.Lng, p.Item1, p.Item2) <= req.Km)
+            // A name that starts with what was typed comes first, as people expect from a search box.
+            .OrderBy(b => text != "" && !b.Name.StartsWith(text, StringComparison.OrdinalIgnoreCase)).ThenBy(b => b.Km).ThenBy(b => b.Id).Take(MapCount).ToList();
+
+        var ids = found.Select(b => b.Id).ToList();
+        var rows = await Results(ids, accountId);
+        var items = found.Where(b => rows.ContainsKey(b.Id)).Select(b => new MapBusinessDto(rows[b.Id], b.At?.Item1, b.At?.Item2, !b.Exact,
+            hasFrom && b.At is { } p ? Math.Round(PlaceFinder.Km(req.FromLat!.Value, req.FromLng!.Value, p.Item1, p.Item2), 1) : null)).ToList();
+        return Ok(new MapAnswerDto(items, PlaceFinder.Search(text, req.Lang), hasFrom ? PlaceFinder.Nearest(req.FromLat!.Value, req.FromLng!.Value, req.Lang) : null));
+    }
+
+    private Task<Dictionary<string, BusinessSearchResultDto>> Results(List<string> ids, string? accountId) =>
+        db.Businesses.Where(b => ids.Contains(b.Id))
             .Select(b => new
             {
                 b.Id,
@@ -125,8 +178,6 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
                     b.City, b.RatingAverage, b.RatingCount, b.Follows.Count),
             })
             .ToDictionaryAsync(b => b.Id, b => b.Dto);
-        return Ok(near.Where(b => rows.ContainsKey(b.Id)).Select(b => new NearBusinessDto(rows[b.Id], Math.Round(b.Km, 1), !b.Exact)));
-    }
 
     // Distinct cities among listed businesses that take bookings -- backs the /browse city filter.
     [HttpGet("cities")]

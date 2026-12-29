@@ -3,14 +3,15 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { addDays, format } from 'date-fns'
 import { useAuth } from '../../lib/auth'
 import { itemName } from '../../lib/i18n'
-import { formatPrice } from '../../lib/price'
+import { Nothing } from '../customer/parts'
 import { typeLabel, useBusiness, useTypes } from '../customer/data'
+import { Cover, ServiceRow } from '../customer/Storefront'
 import Icon, { type IconName } from '../icons'
 import { tr, type AnyKey } from '../strings'
 import { Area, Avatar, Field, Loading, Row, Sheet, toast } from '../ui'
 import { shareLink } from '../Pickers'
 import { dots, rememberSide, SITE_URL } from '../util'
-import { useRange, useSchedule, useServices, useSettings, type Settings } from './data'
+import { useCustomers, useRange, useSchedule, useServices, useSettings, type Settings } from './data'
 import { useOwnPosts, Posts } from './Posts'
 import { LogoInput, Spot, useLogo, useSaveSettings } from './Settings'
 
@@ -54,15 +55,16 @@ export default function Hub() {
         <button type="button" className="a-ic round" aria-label={tr(lang, 'settings')} onClick={() => navigate('/admin/settings')}><Icon n="gear" /></button>
       </header>
       <div className="flex flex-col gap-4 px-5">
-        <div className="flex items-center gap-4">
+        <Cover type={b?.businessTypeKey} />
+        <div className="flex items-end gap-4 a-over">
           <label className="a-logo" aria-label={tr(lang, 'changeLogo')} style={{ opacity: logoBusy ? 0.5 : 1 }}>
             <span className="a-ring"><Avatar name={name} url={s?.logo} s={84} /></span><i><Icon n="cam" s={16} /></i>
             <LogoInput busy={logoBusy} onPick={(f) => void saveLogo(f)} />
           </label>
           <div className="a-stats">
             <button type="button" onClick={() => show('posts')}><b>{posts?.length ?? '–'}</b>{tr(lang, 'tabPosts')}</button>
-            <span><b>{b?.followerCount ?? '–'}</b>{tr(lang, 'followersW')}</span>
-            <button type="button" onClick={() => navigate('/admin/reviews')}><b><Icon n="star" s={16} className="a-star" />{b?.ratingCount ? b.ratingAverage.toFixed(1) : '–'}</b>{tr(lang, 'ratingW')}</button>
+            <span><b>{b?.followerCount ?? '–'}</b>{tr(lang, b?.followerCount === 1 ? 'follower1' : 'followersW')}</span>
+            <button type="button" onClick={() => navigate('/admin/reviews')}><b><Icon n="star" s={16} className="a-star" />{b?.ratingCount ? b.ratingAverage.toFixed(1) : tr(lang, 'newW')}</b>{tr(lang, 'ratingW')}</button>
           </div>
         </div>
         <div>
@@ -77,7 +79,7 @@ export default function Hub() {
         <div className="a-acts">
           <button type="button" className="a-btn wide" onClick={post}><Icon n="plus" s={20} />{tr(lang, 'newPost')}</button>
           <button type="button" className="a-btn soft" onClick={() => navigate('/admin/settings/info')}><Icon n="edit" s={18} />{tr(lang, 'editPage')}</button>
-          <button type="button" className="a-btn soft" onClick={() => shareLink(websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</button>
+          <button type="button" className="a-btn soft" onClick={(e) => shareLink(e.currentTarget, websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</button>
         </div>
         {s && (
           <div className="flex justify-center gap-6">
@@ -93,7 +95,7 @@ export default function Hub() {
       </div>
       <div className="a-body" role="tabpanel" id="tab-body" aria-labelledby={`tab-${tab}`} style={{ paddingTop: 16 }}>
         {tab === 'posts' && <Posts name={name} logo={s?.logo} lang={lang} adding={adding} />}
-        {tab === 'services' && <ServicesTab lang={lang} />}
+        {tab === 'services' && <ServicesTab lang={lang} type={b?.businessTypeKey} />}
         {tab === 'tools' && <Tools lang={lang} />}
       </div>
       {s && edit && <EditSheet key={edit} what={edit} s={s} lang={lang} onClose={() => setEdit(null)} />}
@@ -160,17 +162,15 @@ function Guide({ s, placed, posted, lang, onEdit, onPost, onLogo }: {
   )
 }
 
-function ServicesTab({ lang }: { lang: string }) {
+function ServicesTab({ lang, type }: { lang: string; type?: string | null }) {
   const navigate = useNavigate()
   const { data: services, isLoading } = useServices()
   if (isLoading) return <Loading lang={lang} />
   return (
     <>
-      <div className="a-rows">
-        {(services ?? []).map((x) => <Row key={x.id} title={itemName(x, lang)} sub={x.durationMinutes ? `${x.durationMinutes} ${tr(lang, 'min')}` : undefined}
-          end={x.price !== null ? <bdi className="a-money">{formatPrice(x.price)}</bdi> : undefined} onClick={() => navigate('/admin/services')} />)}
-      </div>
-      <button type="button" className="a-btn soft" onClick={() => navigate('/admin/services')}><Icon n="edit" s={18} />{tr(lang, 'pageServices')}</button>
+      {services?.length === 0 && <Nothing icon="tag" title={tr(lang, 'noServicesYet')} />}
+      {services?.map((x, i) => <ServiceRow key={x.id} item={x} type={type} n={i} lang={lang} label={`${tr(lang, 'edit')}: ${itemName(x, lang)}`} onClick={() => navigate(`/admin/services?edit=${x.id}`)} />)}
+      <button type="button" className="a-btn soft" onClick={() => navigate('/admin/services?new=1')}><Icon n="plus" s={18} />{tr(lang, 'svcAdd')}</button>
     </>
   )
 }
@@ -178,10 +178,12 @@ function ServicesTab({ lang }: { lang: string }) {
 function Tools({ lang }: { lang: string }) {
   const navigate = useNavigate()
   const now = new Date(), start = addDays(now, -now.getDay())
+  const { data: customers } = useCustomers()
   const { data: week } = useRange(format(start, 'yyyy-MM-dd'), format(addDays(start, 6), 'yyyy-MM-dd'))
   const tools: { icon: IconName; tile?: string; title: AnyKey; sub: AnyKey; end?: ReactNode; to: string }[] = [
     { icon: 'list', title: 'appointments', sub: 'subAppt', end: week && `${week.length} ${tr(lang, 'nWeek')}`, to: '/admin/appointments' },
-    { icon: 'clock', tile: 'var(--t-blue)', title: 'schedule', sub: 'subSched', to: '/admin/schedule' },
+    { icon: 'user', tile: 'var(--t-green)', title: 'custs', sub: 'subCust', end: customers?.length, to: '/admin/customers' },
+    { icon: 'clock', tile: 'var(--t-blue)', title: 'hoursT', sub: 'subSched', to: '/admin/schedule' },
     { icon: 'repeat', tile: 'var(--t-pink)', title: 'calLegendRecurring', sub: 'subRec', to: '/admin/recurring' },
     { icon: 'star', tile: 'var(--t-gold)', title: 'reviews', sub: 'subRev', to: '/admin/reviews' },
     { icon: 'gear', title: 'settings', sub: 'subSet', to: '/admin/settings' },
@@ -189,7 +191,7 @@ function Tools({ lang }: { lang: string }) {
   ]
   return (
     <div className="a-rows">
-      {tools.map((x) => <Row key={x.to} icon={x.icon} tile={x.tile} title={tr(lang, x.title)} sub={tr(lang, x.sub)} end={x.end ? <span className="a-mu flex-none">{x.end}</span> : undefined} onClick={() => navigate(x.to)} />)}
+      {tools.filter((x) => x.to !== '/admin/customers' || customers).map((x) => <Row key={x.to} icon={x.icon} tile={x.tile} title={tr(lang, x.title)} sub={tr(lang, x.sub)} end={x.end ? <span className="a-mu flex-none">{x.end}</span> : undefined} onClick={() => navigate(x.to)} />)}
       <Row icon="swap" title={tr(lang, 'toCust')} sub={tr(lang, 'subSwap')} onClick={() => { rememberSide('customer'); navigate('/account/home') }} />
     </div>
   )

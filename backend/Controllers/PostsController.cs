@@ -24,6 +24,24 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         return id is null ? NotFound(new { error = "Not found" }) : Ok(await List(id));
     }
 
+    private const int FeedPosts = 12;
+    private static readonly TimeSpan FeedFor = TimeSpan.FromDays(60);
+    public record FeedPostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, string BusinessSlug, string BusinessName, string? Logo);
+
+    // What is new from the businesses this customer follows.
+    [HttpGet("api/customer/feed")]
+    [Authorize(Policy = "CustomerOnly")]
+    public async Task<IActionResult> Feed()
+    {
+        var accountId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var since = DateTime.UtcNow - FeedFor;
+        return Ok(await db.BusinessPosts
+            .Where(p => p.CreatedAt > since && p.Business.EmailVerified && !p.Business.IsDisabled && p.Business.Follows.Any(f => f.CustomerAccountId == accountId))
+            .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(FeedPosts)
+            .Select(p => new FeedPostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.Business.Slug, p.Business.Name, p.Business.Logo))
+            .ToListAsync());
+    }
+
     [HttpGet("api/admin/posts")]
     [Authorize(Policy = "BusinessOnly")]
     public async Task<IActionResult> GetOwn() => Ok(await List(BusinessId));

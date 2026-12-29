@@ -187,6 +187,7 @@ public class Business
     public ICollection<WorkingHours> WorkingHours { get; set; } = [];
     public ICollection<Break> Breaks { get; set; } = [];
     public ICollection<BlockedSlot> BlockedSlots { get; set; } = [];
+    public ICollection<DateHours> DateHours { get; set; } = [];
     public ICollection<SchedulePreset> SchedulePresets { get; set; } = [];
     public ICollection<PresetSchedule> PresetSchedules { get; set; } = [];
     public ICollection<Appointment> Appointments { get; set; } = [];
@@ -352,6 +353,21 @@ public class BlockedSlot
     public string? StartTime { get; set; }
     public string? EndTime { get; set; }
     public string? Reason { get; set; }
+
+    public Business Business { get; set; } = null!;
+}
+
+// Opening hours of one date, in place of that weekday's usual ones (AvailabilityService.GetEffectiveDay).
+// A date the business is closed on is a full-day BlockedSlot instead.
+public class DateHours
+{
+    [Key] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string BusinessId { get; set; } = "";
+    public DateTime Date { get; set; }
+    public string StartTime { get; set; } = "";
+    public string EndTime { get; set; } = "";
+    // That date's breaks, "12:00-13:00,16:00-16:15"; empty for none.
+    public string Breaks { get; set; } = "";
 
     public Business Business { get; set; } = null!;
 }

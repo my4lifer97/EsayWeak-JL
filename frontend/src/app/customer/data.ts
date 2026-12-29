@@ -16,7 +16,7 @@ export type Business = {
   openingHours?: { date: string; startTime: string | null; endTime: string | null }[]
   acceptsBookings?: boolean; businessTypeKey?: string | null; followerCount?: number
   // Missing until the server has them.
-  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null; postCount?: number
+  instagram?: string | null; publicWhatsApp?: string | null; takesMessages?: boolean; latitude?: number | null; longitude?: number | null; postCount?: number
 }
 export type BusinessResult = {
   slug: string; description: string | null; followerCount: number; name: string; logo: string | null; isFollowed: boolean
@@ -30,7 +30,7 @@ const get = <T,>(url: string) => () => customerApi.get<T>(url).then((r) => r.dat
 
 export const useBusiness = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['business', slug], queryFn: get<Business>(`/${slug}/info`) })
 export const useBookings = (filter: 'upcoming' | 'past' | 'all') =>
-  useQuery({ queryKey: ['my-bookings', filter], queryFn: get<Appointment[]>(`/customer/appointments?filter=${filter}`) })
+  useQuery({ queryKey: ['my-bookings', filter], queryFn: get<Appointment[]>(`/customer/appointments?filter=${filter}`), refetchInterval: 10_000 })
 export const usePosts = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['posts', slug], queryFn: get<Post[]>(`/businesses/${slug}/posts`) })
 export const useFollowed = () => useQuery({ queryKey: ['followed-businesses'], queryFn: get<BusinessResult[]>('/businesses/followed') })
 export const useTypes = () => useQuery({ queryKey: ['business-types'], queryFn: get<BusinessType[]>('/business-types'), staleTime: 3_600_000 })
@@ -43,6 +43,10 @@ export const useChats = () => useQuery({
   refetchInterval: 10_000,
 })
 
+export type FeedPost = Post & { businessSlug: string; businessName: string; logo: string | null }
+// What is new from the businesses they follow. Missing on an older server.
+export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: get<FeedPost[]>('/customer/feed') })
+
 export function typeLabel(types: BusinessType[] | undefined, key: string | null | undefined, lang: string) {
   const type = types?.find((x) => x.key === key)
   return type && (lang === 'AR' ? type.displayNameAr : lang === 'HE' ? type.displayNameHe : type.displayNameEn)
@@ -50,19 +54,22 @@ export function typeLabel(types: BusinessType[] | undefined, key: string | null 
 
 export type MyPlace = { slug: string; name: string; logo?: string | null; last?: Appointment }
 
-// The customer's own businesses: where they are booked first, then where they were last, then the ones they follow.
+// The customer's own businesses: the one they booked with last comes first, then the one before it, then the ones they only follow.
 export function useMyPlaces() {
   const all = useBookings('all')
   const followed = useFollowed()
   const at = (a: Appointment) => a.date + a.startTime
   const open = (all.data ?? []).filter(isOpen).sort((a, b) => at(a).localeCompare(at(b)))
   const past = (all.data ?? []).filter((a) => a.status === 'COMPLETED').sort((a, b) => at(b).localeCompare(at(a)))
+  const made = (a: Appointment) => a.createdAt ?? at(a)
+  const booked = [...open, ...past].sort((a, b) => made(b).localeCompare(made(a)))
   const places = new Map<string, MyPlace>()
-  for (const a of [...open, ...past]) if (!places.has(a.businessSlug)) places.set(a.businessSlug, { slug: a.businessSlug, name: a.businessName })
+  for (const a of booked) if (!places.has(a.businessSlug)) places.set(a.businessSlug, { slug: a.businessSlug, name: a.businessName })
   for (const p of places.values()) p.last = past.find((a) => a.businessSlug === p.slug)
   for (const b of followed.data ?? []) places.set(b.slug, { ...places.get(b.slug), slug: b.slug, name: b.name, logo: b.logo })
   return {
-    next: open[0], places: [...places.values()], isLoading: all.isLoading || followed.isLoading, failed: all.isLoadingError || followed.isLoadingError,
+    // Not one the customer has asked to cancel. It stays in My bookings until the owner answers.
+    next: open.find((a) => a.status === 'CONFIRMED'), places: [...places.values()], isLoading: all.isLoading || followed.isLoading, failed: all.isLoadingError || followed.isLoadingError,
     retry: () => { void all.refetch(); void followed.refetch() },
   }
 }

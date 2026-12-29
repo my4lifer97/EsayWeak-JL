@@ -26,14 +26,14 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
     public async Task<IActionResult> List()
     {
         await SeenAsync();
-        var groups = await db.AppChatMessages.Where(m => m.CustomerAccountId == AccountId)
+        var groups = await AppChatService.InChat(db.AppChatMessages.Where(m => m.CustomerAccountId == AccountId))
             .GroupBy(m => m.BusinessId)
             .Select(g => new { BusinessId = g.Key, LastAt = g.Max(m => m.CreatedAt), Unread = g.Count(m => m.FromOwner && !m.IsRead) })
             .ToListAsync();
         var ids = groups.Select(g => g.BusinessId).ToList();
         var businesses = await db.Businesses.Where(b => ids.Contains(b.Id))
             .Select(b => new { b.Id, b.Slug, b.Name, b.Logo }).ToDictionaryAsync(b => b.Id);
-        var lastBy = (await chat.LastAsync(db.AppChatMessages.Where(m => m.CustomerAccountId == AccountId), forOwner: false, AppChatNotices.Language(Request)))
+        var lastBy = (await chat.LastAsync(AppChatService.InChat(db.AppChatMessages.Where(m => m.CustomerAccountId == AccountId)), forOwner: false, AppChatNotices.Language(Request)))
             .ToDictionary(m => m.BusinessId);
         var talks = (await db.AppChatTalks.AsNoTracking().Where(t => t.CustomerAccountId == AccountId).ToListAsync())
             .ToDictionary(t => t.BusinessId, AppChatService.TalkState);
@@ -47,7 +47,25 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
     public async Task<IActionResult> UnreadCount()
     {
         await SeenAsync();
-        return Ok(new { count = await db.AppChatMessages.CountAsync(m => m.CustomerAccountId == AccountId && m.FromOwner && !m.IsRead) });
+        var count = await db.AppChatMessages.CountAsync(m => m.CustomerAccountId == AccountId && m.FromOwner && !m.IsRead);
+        // notices: how many of them are about bookings, which the app counts on Notifications and not on Chats.
+        return Ok(new { count, notices = await chat.CountNewNoticesAsync(null, AccountId) });
+    }
+
+    // What happened to this customer's bookings, at every business.
+    [HttpGet("/api/customer/notifications")]
+    public async Task<IActionResult> Notifications()
+    {
+        await SeenAsync();
+        return Ok(await chat.NoticesAsync(null, AccountId, AppChatNotices.Language(Request)));
+    }
+
+    [HttpPost("/api/customer/notifications/read")]
+    [SkipActivityLog]
+    public async Task<IActionResult> MarkNotificationsRead()
+    {
+        await chat.MarkNoticesReadAsync(null, AccountId);
+        return Ok(new { ok = true });
     }
 
     // Only the app loads chats, so this customer uses it (CustomerAccount.AppSeenAt). Once a day.
@@ -131,12 +149,12 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     public async Task<IActionResult> List([FromQuery] string? q = null)
     {
         await SeenAsync();
-        var groups = await db.AppChatMessages.Where(m => m.BusinessId == BusinessId)
+        var groups = await AppChatService.InChat(db.AppChatMessages.Where(m => m.BusinessId == BusinessId))
             .GroupBy(m => m.CustomerAccountId)
             .Select(g => new { AccountId = g.Key, LastAt = g.Max(m => m.CreatedAt), Unread = g.Count(m => !m.FromOwner && !m.IsRead) })
             .ToListAsync();
         var people = await PeopleAsync(groups.Select(g => g.AccountId).ToList());
-        var lastBy = (await chat.LastAsync(db.AppChatMessages.Where(m => m.BusinessId == BusinessId), forOwner: true, AppChatNotices.Language(Request)))
+        var lastBy = (await chat.LastAsync(AppChatService.InChat(db.AppChatMessages.Where(m => m.BusinessId == BusinessId)), forOwner: true, AppChatNotices.Language(Request)))
             .ToDictionary(m => m.CustomerAccountId);
         var talks = (await db.AppChatTalks.AsNoTracking().Where(t => t.BusinessId == BusinessId).ToListAsync())
             .ToDictionary(t => t.CustomerAccountId, AppChatService.TalkState);
@@ -154,7 +172,24 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     public async Task<IActionResult> UnreadCount()
     {
         await SeenAsync();
-        return Ok(new { count = await db.AppChatMessages.CountAsync(m => m.BusinessId == BusinessId && !m.FromOwner && !m.IsRead) });
+        var count = await db.AppChatMessages.CountAsync(m => m.BusinessId == BusinessId && !m.FromOwner && !m.IsRead);
+        return Ok(new { count, notices = await chat.CountNewNoticesAsync(BusinessId, null) });
+    }
+
+    // What customers did: booked, moved, cancelled, said they are coming.
+    [HttpGet("/api/admin/app-notifications")]
+    public async Task<IActionResult> Notifications()
+    {
+        await SeenAsync();
+        return Ok(await chat.NoticesAsync(BusinessId, null, AppChatNotices.Language(Request)));
+    }
+
+    [HttpPost("/api/admin/app-notifications/read")]
+    [SkipActivityLog]
+    public async Task<IActionResult> MarkNotificationsRead()
+    {
+        await chat.MarkNoticesReadAsync(BusinessId, null);
+        return Ok(new { ok = true });
     }
 
     // As on the customer's side: this owner uses the app (Business.AppSeenAt).

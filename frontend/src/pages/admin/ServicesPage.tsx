@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useConfirmDialog } from '../../components/ConfirmDialog'
 import { useUnsavedChangesGuard } from '../../components/admin/useUnsavedChangesGuard'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,7 +25,10 @@ function durationOptions(current: number) {
   return DURATION_OPTIONS.includes(current) || !current ? DURATION_OPTIONS : [...DURATION_OPTIONS, current].sort((a, b) => a - b)
 }
 
-export default function ServicesPage() {
+const OWN: Record<string, 'nameEn' | 'nameAr' | 'nameHe'> = { EN: 'nameEn', AR: 'nameAr', HE: 'nameHe' }
+
+// In the phone app (`app`) a tap on a service opens it, deleting is inside, and one name is enough.
+export default function ServicesPage({ app = false }: { app?: boolean }) {
   const queryClient = useQueryClient()
   const { language: lang } = useAuth()
   const [ask, confirmDialog] = useConfirmDialog(lang)
@@ -62,6 +66,17 @@ export default function ServicesPage() {
     setError(''); setGalleryError(''); setShowForm(true)
   }
 
+  // The app's page opens a service straight from the business page (?edit=id, ?new=1).
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('edit'), wantsNew = params.has('new')
+  useEffect(() => {
+    const item = services.find((s) => s.id === wanted)
+    if (!item && !wantsNew) return
+    if (item) openEdit(item); else openCreate()
+    setParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, wantsNew, services])
+
   async function closeForm() {
     if (dirty && !(await ask(t(lang, 'unsavedChangesDiscard'), { yesLabel: t(lang, 'unsavedChangesDiscardYes'), noLabel: t(lang, 'unsavedChangesStay') }))) return
     setShowForm(false)
@@ -79,8 +94,11 @@ export default function ServicesPage() {
     setLoading(true); setError('')
     const wasCreating = !editing
     try {
+      const own = form[OWN[lang] ?? 'nameEn'].trim()
       const payload = {
         ...form,
+        // Names left empty in the app take the owner's own language.
+        ...(app && { nameEn: form.nameEn.trim() || own, nameAr: form.nameAr.trim() || own, nameHe: form.nameHe.trim() || own }),
         durationMinutes: form.isBookable ? Number(form.durationMinutes) : null,
         price: form.price === '' ? null : Number(form.price),
       }
@@ -118,6 +136,7 @@ export default function ServicesPage() {
       setDeleteError(apiError(err) ?? t(lang, 'failedToDelete'))
       return
     }
+    if (app) setShowForm(false)
     queryClient.invalidateQueries({ queryKey: ['services'] })
   }
 
@@ -168,13 +187,13 @@ export default function ServicesPage() {
       ) : (
         <div className="grid gap-3">
           {services.map((s) => (
-            <div key={s.id} className="bg-surface border border-line rounded-xl px-5 py-4 flex items-center justify-between">
+            <div key={s.id} className="bg-surface border border-line rounded-xl px-5 py-4 flex items-center justify-between relative">
               <div>
                 {/* The dashboard's own language first, then the other two. */}
                 <div className="text-ink font-medium">{itemName(s, lang)}</div>
-                <div className="text-muted text-sm mt-0.5">
+                {!app && <div className="text-muted text-sm mt-0.5">
                   {[s.nameEn, s.nameAr, s.nameHe].filter((n) => n && n !== itemName(s, lang)).join(' · ')}
-                </div>
+                </div>}
                 <div className="text-muted text-xs mt-1">
                   <bdi>
                     {[s.isBookable && s.durationMinutes !== null ? `${s.durationMinutes} ${t(lang, 'min')}` : null,
@@ -189,10 +208,10 @@ export default function ServicesPage() {
                   </div>
                 )}
               </div>
-              <div className="flex gap-3">
+              {app ? <button onClick={() => openEdit(s)} aria-label={`${t(lang, 'edit')}: ${itemName(s, lang)}`} className="a-cover-btn"><span aria-hidden="true">›</span></button> : <div className="flex gap-3">
                 <button onClick={() => openEdit(s)} className="text-sm text-coral-dark hover:text-coral">{t(lang, 'edit')}</button>
                 <button onClick={() => handleDelete(s.id)} className="text-sm text-red-600 hover:text-red-500">{t(lang, 'delete')}</button>
-              </div>
+              </div>}
             </div>
           ))}
         </div>
@@ -208,10 +227,11 @@ export default function ServicesPage() {
             </div>
             {error && <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-400 text-sm rounded-lg px-4 py-3 mb-4">{error}</div>}
             <form onSubmit={handleSubmit} className="space-y-4">
-              {[[`${t(lang, 'name')} (${t(lang, 'langEnglish')})`, 'nameEn'], [`${t(lang, 'name')} (${t(lang, 'langArabic')})`, 'nameAr'], [`${t(lang, 'name')} (${t(lang, 'langHebrew')})`, 'nameHe']].map(([label, key]) => (
+              {[[`${t(lang, 'name')} (${t(lang, 'langEnglish')})`, 'nameEn'], [`${t(lang, 'name')} (${t(lang, 'langArabic')})`, 'nameAr'], [`${t(lang, 'name')} (${t(lang, 'langHebrew')})`, 'nameHe']]
+                .sort((a, b) => (app ? Number(b[1] === OWN[lang]) - Number(a[1] === OWN[lang]) : 0)).map(([label, key]) => (
                 <div key={key}>
-                  <label htmlFor={`service-${key}`} className="block text-sm font-medium text-ink mb-1.5">{label}</label>
-                  <input id={`service-${key}`} type="text" required value={form[key as keyof typeof form] as string}
+                  <label htmlFor={`service-${key}`} className="block text-sm font-medium text-ink mb-1.5">{label}{app && key !== OWN[lang] && ` · ${t(lang, 'optional')}`}</label>
+                  <input id={`service-${key}`} type="text" required={!app || key === OWN[lang]} value={form[key as keyof typeof form] as string}
                     onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                     className="w-full bg-cream border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-coral" />
                 </div>
@@ -285,6 +305,7 @@ export default function ServicesPage() {
                 className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors mt-2">
                 {loading ? t(lang, 'saving') : t(lang, 'saveService')}
               </button>
+              {app && editing && <button type="button" onClick={() => handleDelete(editing.id)} disabled={loading} className="w-full text-red-600 text-sm font-medium py-2.5">{t(lang, 'delete')}</button>}
             </form>
           </div>
         </div>

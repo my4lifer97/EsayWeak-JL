@@ -33,6 +33,8 @@ public class AdminController(
     {
         var b = await db.Businesses.FindAsync(BusinessId);
         if (b is null) return NotFound();
+        var owner = await db.BusinessOwnerRequests.Where(r => r.CreatedBusinessId == b.Id)
+            .Select(r => new { r.OwnerFirstName, r.OwnerFamilyName }).FirstOrDefaultAsync();
         return Ok(new SettingsDto(
             b.Id, b.Name, b.Email, b.Slug, b.Phone,
             b.Description, b.Logo, b.Language.ToString(), b.WhatsAppNumber,
@@ -48,7 +50,8 @@ public class AdminController(
             b.City, b.AddressLine, b.MapUrl, b.IsListed,
             b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber,
             b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email,
-            b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude));
+            b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude,
+            OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName));
     }
 
     [HttpPost("settings/logo")]
@@ -158,8 +161,34 @@ public class AdminController(
     // Same for photo mode: "99" parsed and was stored as an undefined value.
     static bool IsPhotoMode(string? value) => value is not null && Enum.GetNames<ItemPhotoMode>().Contains(value);
 
+    // Sends a code to a phone or an email the owner wants alerts on, then checks it. The settings
+    // form saves the contact itself afterwards.
+    [HttpPost("contact-codes")]
+    public async Task<IActionResult> SendContactCode([FromBody] ContactCodeRequest req, [FromServices] OwnerContactService contacts)
+    {
+        var isEmail = !string.IsNullOrWhiteSpace(req.Email);
+        if (OwnerContactService.Clean(isEmail ? req.Email : req.Phone, isEmail) is not { } contact)
+            return BadRequest(new { error = isEmail ? "Please enter a valid email address" : "Please enter a valid phone number" });
+        var b = await db.Businesses.FindAsync(BusinessId);
+        if (b is null) return NotFound();
+        var sent = await contacts.SendAsync(b, contact, isEmail, Request.Headers["X-Lang"].ToString().ToUpperInvariant());
+        if (sent.Error is not null) return StatusCode(sent.Status, new { error = sent.Error });
+        return Ok(new { devCode = sent.DevCode, channel = sent.Channel });
+    }
+
+    [HttpPost("contact-codes/verify")]
+    public async Task<IActionResult> VerifyContactCode([FromBody] ContactCodeRequest req, [FromServices] OwnerContactService contacts)
+    {
+        var isEmail = !string.IsNullOrWhiteSpace(req.Email);
+        if (OwnerContactService.Clean(isEmail ? req.Email : req.Phone, isEmail) is not { } contact || string.IsNullOrWhiteSpace(req.Code)
+            || !await contacts.ConfirmAsync(BusinessId, contact, req.Code))
+            return BadRequest(new { error = "Invalid or expired code" });
+        this.SetActivityDetail(isEmail ? "Confirmed an email for alerts" : "Confirmed a phone for alerts");
+        return Ok(new { confirmed = true });
+    }
+
     [HttpPatch("settings")]
-    public async Task<IActionResult> UpdateSettings([FromBody] JsonElement body)
+    public async Task<IActionResult> UpdateSettings([FromBody] JsonElement body, [FromServices] AppChatService appChat, [FromServices] OwnerContactService contacts)
     {
         var b = await db.Businesses.FindAsync(BusinessId);
         if (b is null) return NotFound();
@@ -193,6 +222,19 @@ public class AdminController(
             return BadRequest(new { error = "Map link must start with http:// or https://" });
         if (mapUrl is { Length: > 2000 }) return BadRequest(new { error = "Map link can be at most 2000 characters" });
         if (SettingsInputError(req, Has, b) is { } settingsError) return BadRequest(new { error = settingsError });
+
+        // Alerts go only to a phone or email whose owner typed the code sent to it.
+        var phoneAfter = req.Phone ?? b.Phone;
+        var inquiryPhone = await contacts.CheckPhoneAsync(b.Id, new(b.InquiryNotifyViaWhatsApp, b.InquiryWhatsAppNumber),
+            new(Has("inquiryNotifyViaWhatsApp") ? req.InquiryNotifyViaWhatsApp : b.InquiryNotifyViaWhatsApp, Has("inquiryWhatsAppNumber") ? req.InquiryWhatsAppNumber : b.InquiryWhatsAppNumber),
+            b.Phone, phoneAfter, b.CancelApprovalWhatsAppNumber);
+        var cancelPhone = await contacts.CheckPhoneAsync(b.Id, new(b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber),
+            new(Has("cancelApprovalNotifyViaWhatsApp") ? req.CancelApprovalNotifyViaWhatsApp : b.CancelApprovalNotifyViaWhatsApp, Has("cancelApprovalWhatsAppNumber") ? req.CancelApprovalWhatsAppNumber : b.CancelApprovalWhatsAppNumber),
+            b.Phone, phoneAfter, b.InquiryWhatsAppNumber);
+        if ((inquiryPhone.Error ?? cancelPhone.Error) is { } phoneError) return BadRequest(new { error = phoneError });
+        if ((Has("inquiryEmail") && !await contacts.MayUseEmailAsync(b, b.InquiryEmail, req.InquiryEmail, b.CancelApprovalEmail))
+            || (Has("cancelApprovalEmail") && !await contacts.MayUseEmailAsync(b, b.CancelApprovalEmail, req.CancelApprovalEmail, b.InquiryEmail)))
+            return BadRequest(new { error = OwnerContactService.UnconfirmedEmail });
 
         // Captured before assignment so we can report only the fields that actually changed --
         // the settings form always submits every field on every save, so "field is present in
@@ -287,15 +329,30 @@ public class AdminController(
         if (Has("cancelApprovalWhatsAppNumber")) b.CancelApprovalWhatsAppNumber = string.IsNullOrWhiteSpace(req.CancelApprovalWhatsAppNumber) ? null : PhoneNormalizer.Normalize(req.CancelApprovalWhatsAppNumber);
         if (Has("cancelApprovalNotifyViaEmail")) b.CancelApprovalNotifyViaEmail = req.CancelApprovalNotifyViaEmail;
         if (Has("cancelApprovalEmail")) b.CancelApprovalEmail = string.IsNullOrWhiteSpace(req.CancelApprovalEmail) ? null : req.CancelApprovalEmail.Trim();
+        // Only the business phone behind these alerts changed (see CheckPhoneAsync). With no old number
+        // to stay on, the owner is told by email instead.
+        if (inquiryPhone.Instead is { } inquiryTo)
+        {
+            (b.InquiryNotifyViaWhatsApp, b.InquiryWhatsAppNumber) = inquiryTo;
+            if (!inquiryTo.On) b.InquiryNotifyViaEmail = true;
+        }
+        if (cancelPhone.Instead is { } cancelTo)
+        {
+            (b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber) = cancelTo;
+            if (!cancelTo.On) b.CancelApprovalNotifyViaEmail = true;
+        }
 
         await db.SaveChangesAsync();
         // "Ask a question" switched off ends the open owner chats: they stayed open on the Chats
         // page while the bot answered inside them (QA run 11). The customer's next message starts
         // a normal booking conversation. The chat history is kept.
         if (oldChatbotInquiryEnabled && !b.ChatbotInquiryEnabled)
+        {
             await db.WhatsAppConversationStates
                 .Where(s => s.BusinessId == b.Id && s.ChatbotMode == ServiceListPrompt.InquiryMode)
                 .ExecuteDeleteAsync();
+            await appChat.CloseAllAsync(b.Id);
+        }
 
         var changes = new List<string>();
         if (b.Name != oldName) changes.Add($"name: \"{oldName}\" → \"{b.Name}\"");
@@ -563,7 +620,65 @@ public class AdminController(
             .OrderBy(b => b.Date)
             .Select(b => new BlockedSlotDto(b.Id, b.Date.ToString("yyyy-MM-dd"), b.StartTime, b.EndTime, b.Reason))
             .ToListAsync();
-        return Ok(new ScheduleResponse(wh, brk, bsl));
+        var dates = (await db.DateHours.AsNoTracking().Where(d => d.BusinessId == BusinessId).OrderBy(d => d.Date).ToListAsync())
+            .Select(d => new DateHoursDto(d.Date.ToString("yyyy-MM-dd"), d.StartTime, d.EndTime, AvailabilityService.ParseBreaks(d.Breaks))).ToList();
+        return Ok(new ScheduleResponse(wh, brk, bsl, dates));
+    }
+
+    // One date on its own, from the app's calendar: closed (a full-day block), or open with its own
+    // hours and breaks, also on a weekday that is usually closed. The weekly hours stay as they are.
+    [HttpPut("schedule/dates/{date}")]
+    public async Task<IActionResult> SetDate(string date, [FromBody] SetDateRequest req)
+    {
+        if (!DateTime.TryParseExact(date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var wanted)) return BadRequest(new { error = "Invalid date" });
+        if (wanted < AppClock.Now.Date) return BadRequest(new { error = "This date is in the past" });
+        if (wanted > AppClock.Now.Date.AddDays(AvailabilityService.MaxDaysAhead)) return BadRequest(new { error = "This date is too far ahead" });
+        var breaks = (req.Breaks ?? []).Where(b => b is not null).OrderBy(b => b.Start, StringComparer.Ordinal).ToList();
+        if (req.IsOpen)
+        {
+            if ((TimeRangeError(req.StartTime, req.EndTime) ?? breaks.Select(b => TimeRangeError(b.Start, b.End)).FirstOrDefault(e => e is not null)) is { } error)
+                return BadRequest(new { error });
+            if (breaks.Count > 20 || breaks.Zip(breaks.Skip(1)).Any(p => string.CompareOrdinal(p.Second.Start, p.First.End) < 0))
+                return BadRequest(new { error = "This break overlaps another break on that day" });
+        }
+        else if (BlockedReasonError(req.Reason) is { } reasonError) return BadRequest(new { error = reasonError });
+
+        var day = StoredDate(date);
+        try
+        {
+            await ReplaceDate(day, req, string.Join(',', breaks.Select(b => $"{b.Start}-{b.End}")));
+        }
+        catch (Exception ex) when (ex is DbUpdateException || GlobalExceptionHandler.IsWriteRace(ex))
+        {
+            // Saved twice at once: the other one is in now, and this one replaces it.
+            db.ChangeTracker.Clear();
+            await ReplaceDate(day, req, string.Join(',', breaks.Select(b => $"{b.Start}-{b.End}")));
+        }
+        this.SetActivityDetail(req.IsOpen ? $"Set hours for {date}: {req.StartTime}–{req.EndTime}" : $"Blocked {date} (full day)");
+        return Ok(new { ok = true });
+    }
+
+    // Back to the usual hours of that weekday. Hours blocked on that date stay blocked.
+    [HttpDelete("schedule/dates/{date}")]
+    public async Task<IActionResult> ResetDate(string date)
+    {
+        if (!DateTime.TryParseExact(date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out _)) return BadRequest(new { error = "Invalid date" });
+        await ReplaceDate(StoredDate(date), null, "");
+        this.SetActivityDetail($"Usual hours again on {date}");
+        return Ok(new { ok = true });
+    }
+
+    private async Task ReplaceDate(DateTime day, SetDateRequest? req, string breaks)
+    {
+        db.DateHours.RemoveRange(await db.DateHours.Where(d => d.BusinessId == BusinessId && d.Date == day).ToListAsync());
+        db.BlockedSlots.RemoveRange(await db.BlockedSlots.Where(b => b.BusinessId == BusinessId && b.Date == day && b.StartTime == null).ToListAsync());
+        // Removed before added: both would meet in the unique index on the date.
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.SaveChangesAsync();
+        if (req is { IsOpen: true }) db.DateHours.Add(new DateHours { BusinessId = BusinessId, Date = day, StartTime = req.StartTime!, EndTime = req.EndTime!, Breaks = breaks });
+        else if (req is not null) db.BlockedSlots.Add(new BlockedSlot { BusinessId = BusinessId, Date = day, Reason = CleanReason(req.Reason) });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     [HttpPost("schedule")]
@@ -716,6 +831,10 @@ public class AdminController(
         var scheduled = permanent
             ? await db.PresetSchedules.Where(p => p.BusinessId == BusinessId && !p.Reverted).Select(p => new { p.StartDate, p.EndDate }).ToListAsync()
             : [];
+        // Nor dates that have their own hours.
+        var ownDates = permanent
+            ? await db.DateHours.Where(d => d.BusinessId == BusinessId).Select(d => d.Date).ToListAsync()
+            : [];
         var breaks = req.Breaks ?? [];
         bool Outside(Appointment a)
         {
@@ -728,7 +847,7 @@ public class AdminController(
 
         var appointments = await UpcomingConfirmedAppointments(start, end);
         return Ok(appointments
-            .Where(a => !scheduled.Any(r => a.Date >= r.StartDate && a.Date <= r.EndDate) && Outside(a))
+            .Where(a => !scheduled.Any(r => a.Date >= r.StartDate && a.Date <= r.EndDate) && !ownDates.Contains(a.Date) && Outside(a))
             .Select(ToConflictDto).ToList());
     }
 
@@ -1101,7 +1220,8 @@ public class AdminController(
     [HttpGet("appointments")]
     public async Task<IActionResult> GetAppointments([FromQuery] string? filter = null, [FromQuery] string? search = null,
         [FromQuery] string? itemId = null, [FromQuery] string? status = null, [FromQuery] string? type = null,
-        [FromQuery] string? startDate = null, [FromQuery] string? endDate = null, [FromQuery] int? skip = null, [FromQuery] int? take = null)
+        [FromQuery] string? startDate = null, [FromQuery] string? endDate = null, [FromQuery] int? skip = null, [FromQuery] int? take = null,
+        [FromQuery] string? customerId = null)
     {
         // Same local-vs-UTC reasoning as GetDashboard above.
         var now = AppClock.Now;
@@ -1131,6 +1251,7 @@ public class AdminController(
                 || a.Customer.Phone.Contains(q));
         }
         if (!string.IsNullOrEmpty(itemId)) query = query.Where(a => a.ItemId == itemId);
+        if (!string.IsNullOrEmpty(customerId)) query = query.Where(a => a.CustomerId == customerId);
         if (type == "recurring") query = query.Where(a => a.RecurringSeriesId != null);
         else if (type == "onetime") query = query.Where(a => a.RecurringSeriesId == null);
         // By the status the list shows (AppointmentStatusHelper.EffectiveStatus): a confirmed
@@ -1196,6 +1317,28 @@ public class AdminController(
         // The recurring form asks for the 30-minute grid only (no gap filling).
         var slots = await availability.GetAvailableSlots(BusinessId, date, item.DurationMinutes.Value, excludeAppointmentId, gapFilling: !recurring);
         return Ok(new { slots });
+    }
+
+    // Everyone who ever booked here, for the phone app's Customers screen: who was here last comes first.
+    [HttpGet("customers")]
+    public async Task<IActionResult> GetCustomers()
+    {
+        var now = AppClock.Now;
+        var today = now.Date;
+        var nowTime = now.ToString("HH:mm");
+        // A confirmed appointment that has ended counts as a visit, as in the appointments list.
+        var visits = await db.Appointments
+            .Where(a => a.BusinessId == BusinessId && !a.IsWaitlistCarrier && a.Status != AppointmentStatus.CANCELLED)
+            .Select(a => new { a.CustomerId, a.Date, Over = a.Status == AppointmentStatus.COMPLETED || a.Date < today || (a.Date == today && string.Compare(a.EndTime, nowTime) <= 0) })
+            .GroupBy(a => a.CustomerId)
+            .Select(g => new { g.Key, Visits = g.Count(a => a.Over), Last = g.Where(a => a.Over).Max(a => (DateTime?)a.Date), Next = g.Where(a => !a.Over).Min(a => (DateTime?)a.Date) })
+            .ToDictionaryAsync(g => g.Key);
+        var customers = await db.Customers.Where(c => c.BusinessId == BusinessId)
+            .Select(c => new { c.Id, c.Name, c.FamilyName, c.Phone }).ToListAsync();
+        return Ok(customers
+            .Select(c => (c, v: visits.GetValueOrDefault(c.Id)))
+            .OrderByDescending(x => x.v?.Last ?? x.v?.Next ?? DateTime.MinValue).ThenBy(x => x.c.Name)
+            .Select(x => new CustomerListItemDto(x.c.Id, x.c.Name, x.c.FamilyName, x.c.Phone, x.v?.Visits ?? 0, x.v?.Last?.ToString("yyyy-MM-dd"), x.v?.Next?.ToString("yyyy-MM-dd"))));
     }
 
     [HttpGet("customers/search")]

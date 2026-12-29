@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { addDays, format } from 'date-fns'
 import { api } from '../../lib/api'
+import type { DateHours } from '../../lib/effectiveSchedule'
 import { localToday } from '../../lib/localDate'
 import type { ChatRow } from '../shared/Chat'
 
@@ -11,20 +12,29 @@ export type OwnerAppt = {
   price: number | null; photoUrl: string | null; recurringSeriesId: string | null
   pendingCancellationApproval: boolean; attendanceStatus: string | null
 }
-export type OwnerItem = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; isBookable: boolean }
+export type OwnerItem = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; isBookable: boolean; galleryPhotos: { id: string; url: string }[] }
 export type Settings = {
   name: string; phone: string | null; description: string | null; slug: string; logo: string | null; language: 'EN' | 'AR' | 'HE'
   whatsAppNumber: string | null; trialEndsAt: string; subscriptionStatus: string; paidUntil: string | null
   maxBookingsPerDay: number | null; maxBookingsPerWeek: number | null; waitlistEnabled: boolean; requireApprovalOnCustomerCancel: boolean
   cancelApprovalNotifyViaWhatsApp: boolean; cancelApprovalWhatsAppNumber: string | null
   cancelApprovalNotifyViaEmail: boolean; cancelApprovalEmail: string | null; ownerEmail: string
+  // The same switch and alerts as on the website: may customers ask to talk, and how the owner hears of it.
+  chatbotInquiryEnabled: boolean; inquiryNotifyViaWhatsApp: boolean; inquiryWhatsAppNumber: string | null
+  inquiryNotifyViaEmail: boolean; inquiryEmail: string | null
   city: string | null; addressLine: string | null; mapUrl: string | null; isListed: boolean
   // Missing until the server has them.
   instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null
+  // The server confirms a new alert phone or email with a code.
+  contactCodes?: boolean
+  // The person, not the business. Missing for an account opened without a name.
+  ownerFirstName?: string | null; ownerFamilyName?: string | null
 }
 export type Schedule = {
   workingHours: { dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }[]
   breaks: { id: string; dayOfWeek: number; startTime: string; endTime: string }[]
+  // Missing from a server that doesn't know single dates yet.
+  dateHours?: DateHours[]
   blockedSlots: { id: string; date: string; startTime: string | null; endTime: string | null; reason: string | null }[]
 }
 
@@ -33,6 +43,9 @@ const get = <T,>(url: string) => () => api.get<T>(url).then((r) => r.data)
 // The keys the website's own owner pages use, so both refresh each other.
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: get<Settings>('/admin/settings') })
 export const useServices = () => useQuery({ queryKey: ['services'], queryFn: get<OwnerItem[]>('/admin/items') })
+export type OwnerCustomer = { id: string; name: string; familyName: string; phone: string; visits: number; lastVisit: string | null; nextVisit: string | null }
+// Missing on an older server; the screens then leave customers out.
+export const useCustomers = () => useQuery({ queryKey: ['owner-customers'], queryFn: get<OwnerCustomer[]>('/admin/customers') })
 export const useSchedule = () => useQuery({ queryKey: ['schedule'], queryFn: get<Schedule>('/admin/schedule') })
 
 // Appointments between two days (yyyy-MM-dd), cancelled ones left out.
@@ -40,7 +53,7 @@ export const useRange = (from: string, to: string) => useQuery({
   queryKey: ['appointments', 'range', from, to],
   queryFn: () => api.get<OwnerAppt[]>(`/admin/appointments?startDate=${from}&endDate=${to}&take=500`)
     .then((r) => r.data.filter((a) => a.status !== 'CANCELLED').sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))),
-  refetchInterval: 30_000,
+  refetchInterval: 10_000,
 })
 export const useComing = () => useRange(localToday(), format(addDays(new Date(), 60), 'yyyy-MM-dd'))
 

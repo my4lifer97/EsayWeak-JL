@@ -3,12 +3,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { apiError } from '../../lib/apiError'
 import { t } from '../../lib/i18n'
+import ContactCode from './ContactCode'
 
 export type ChatAlertSettings = {
   inquiryNotifyViaWhatsApp: boolean
   inquiryWhatsAppNumber: string | null
   inquiryNotifyViaEmail: boolean
   inquiryEmail: string | null
+  phone?: string | null; ownerEmail?: string; contactCodes?: boolean
+  cancelApprovalWhatsAppNumber?: string | null; cancelApprovalEmail?: string | null
 }
 
 // The Chats page's ⚙️: how the owner hears that a customer asked to talk to them (#2) -- a
@@ -68,6 +71,10 @@ export default function ChatAlertsModal({ lang, settings, onClose }: {
             <input value={whatsAppNumber} type="tel" dir="ltr" onChange={(e) => setWhatsAppNumber(e.target.value)}
               placeholder={t(lang, 'inquiryWhatsAppNumberPlaceholder')} className={input} />
           )}
+          {viaWhatsApp && settings.contactCodes && (
+            <ContactCode lang={lang} kind="phone" value={whatsAppNumber || settings.phone}
+              known={[settings.inquiryWhatsAppNumber, settings.cancelApprovalWhatsAppNumber, settings.inquiryNotifyViaWhatsApp && !settings.inquiryWhatsAppNumber ? settings.phone : null]} />
+          )}
 
           <label className="flex items-center gap-3 cursor-pointer">
             <input type="checkbox" checked={viaEmail} onChange={(e) => setViaEmail(e.target.checked)} className={checkbox} />
@@ -77,6 +84,7 @@ export default function ChatAlertsModal({ lang, settings, onClose }: {
             <input value={email} type="email" dir="ltr" onChange={(e) => setEmail(e.target.value)}
               placeholder={t(lang, 'inquiryEmailPlaceholder')} className={input} />
           )}
+          {viaEmail && settings.contactCodes && <ContactCode lang={lang} kind="email" value={email} known={[settings.inquiryEmail, settings.cancelApprovalEmail, settings.ownerEmail]} />}
 
           {(viaWhatsApp || viaEmail) && <p className="text-muted text-xs">{t(lang, 'inquiryContactFallback')}</p>}
           {error && <p className="text-sm text-red-600">{error}</p>}

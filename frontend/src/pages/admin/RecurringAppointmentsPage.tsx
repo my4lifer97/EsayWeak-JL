@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useConfirmDialog } from '../../components/ConfirmDialog'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -32,7 +32,8 @@ function nextDateForWeekday(dayOfWeek: number): string {
   return format(addDays(today, daysUntil), 'yyyy-MM-dd')
 }
 
-export default function RecurringAppointmentsPage() {
+// The phone app gives its own `empty` view, with the button that opens the form.
+export default function RecurringAppointmentsPage({ empty }: { empty?: (add: () => void) => ReactNode }) {
   const { language: lang } = useAuth()
   const [ask, confirmDialog] = useConfirmDialog(lang)
   const queryClient = useQueryClient()
@@ -70,7 +71,7 @@ export default function RecurringAppointmentsPage() {
   })
   const services = allItems.filter((s) => s.isBookable)
 
-  const { data: series = [] } = useQuery<RecurringSeries[]>({
+  const { data: series = [], isSuccess } = useQuery<RecurringSeries[]>({
     queryKey: ['recurring-series'],
     queryFn: () => api.get('/admin/recurring').then((r) => r.data),
   })
@@ -141,17 +142,17 @@ export default function RecurringAppointmentsPage() {
     <div>
       <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold text-ink">{t(lang, 'recurringAppointments')}</h1>
-        <button onClick={() => setShowForm(true)}
-          className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-          {t(lang, 'newRecurringSeries')}
-        </button>
+        {!(empty && series.length === 0) && <button onClick={() => setShowForm(true)}
+            className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+            {t(lang, 'newRecurringSeries')}
+          </button>}
       </div>
 
       {actionError && (
         <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-400 text-sm rounded-lg px-4 py-3 mb-4">{actionError}</div>
       )}
 
-      {series.length === 0 ? (
+      {series.length === 0 ? (empty && (isSuccess ? empty(() => setShowForm(true)) : <div />)) ?? (
         <div className="text-center text-muted py-16">{t(lang, 'noSeriesYet')}</div>
       ) : (
         <div className="grid gap-3">

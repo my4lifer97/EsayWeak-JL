@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
+import ContactCode from '../../components/admin/ContactCode'
 import { useUnsavedChangesGuard } from '../../components/admin/useUnsavedChangesGuard'
 import { api } from '../../lib/api'
 import { apiError } from '../../lib/apiError'
@@ -21,6 +22,7 @@ import { useSettings, type Settings } from './data'
 
 const EDITABLE = ['name', 'phone', 'description', 'language', 'maxBookingsPerDay', 'maxBookingsPerWeek', 'waitlistEnabled', 'requireApprovalOnCustomerCancel',
   'cancelApprovalNotifyViaWhatsApp', 'cancelApprovalWhatsAppNumber', 'cancelApprovalNotifyViaEmail', 'cancelApprovalEmail', 'city', 'addressLine', 'mapUrl', 'isListed',
+  'chatbotInquiryEnabled', 'inquiryNotifyViaWhatsApp', 'inquiryWhatsAppNumber', 'inquiryNotifyViaEmail', 'inquiryEmail',
   'instagram', 'publicWhatsApp', 'latitude', 'longitude'] as const
 
 // Saves settings the way the website's form does: every editable value, with the changes on top.
@@ -87,10 +89,10 @@ const planEnded = (s: Settings) => s.paidUntil && s.paidUntil.slice(0, 10) < tod
 export function planLabel(s: Settings, lang: string) {
   const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy', { locale: dateLocale(lang) })
   const trial = parseISO(s.trialEndsAt)
-  if (s.paidUntil && s.paidUntil.slice(0, 10) < today()) return tr(lang, 'subscriptionPaidEnded').replace('{date}', day(s.paidUntil))
+  if (s.paidUntil && s.paidUntil.slice(0, 10) < today()) return tr(lang, 'paidOver').replace('{date}', day(s.paidUntil))
   if (s.subscriptionStatus === 'ACTIVE') return s.paidUntil ? tr(lang, 'subscriptionPaidUntil').replace('{date}', day(s.paidUntil)) : tr(lang, 'subscriptionActive')
   if (s.subscriptionStatus === 'TRIAL' && trial > new Date()) return tr(lang, 'subscriptionTrial').replace('{days}', String(Math.ceil((trial.getTime() - Date.now()) / 86_400_000))).replace('{date}', day(s.trialEndsAt))
-  return tr(lang, 'subscriptionExpired')
+  return tr(lang, 'planOver')
 }
 
 export function SettingsMenu() {
@@ -108,6 +110,7 @@ export function SettingsMenu() {
         <div className="a-rows">
           <Row icon="shop" title={tr(lang, 'businessInfo')} sub={tr(lang, 'setBizS')} onClick={() => navigate('/admin/settings/info')} />
           <Row icon="cal" tile="var(--t-blue)" title={tr(lang, 'setBook')} sub={tr(lang, 'setBookS')} onClick={() => navigate('/admin/settings/booking')} />
+          <Row icon="chat" tile="var(--t-green)" title={tr(lang, 'chatSet')} sub={tr(lang, 'chatSetS')} onClick={() => navigate('/admin/settings/chat')} />
           <Row icon="bell" tile="var(--t-pink)" title={tr(lang, 'setAl')} sub={tr(lang, 'cancelsBy')} onClick={() => navigate('/admin/settings/alerts')} />
           <Row icon={ended ? 'x' : 'check'} tile={ended ? 'var(--red)' : 'var(--t-green)'} title={tr(lang, 'subscription')} sub={s && planLabel(s, lang)} onClick={() => navigate('/admin/settings/plan')} />
         </div>
@@ -126,7 +129,7 @@ export function SettingsMenu() {
 }
 
 // One settings screen: edits stay on the phone until Save, and leaving with edits asks first.
-function Form({ title, children }: { title: AnyKey; children: (v: Settings, set: (c: Partial<Settings>) => void, lang: string) => ReactNode }) {
+function Form({ title, children }: { title: AnyKey; children: (v: Settings, set: (c: Partial<Settings>) => void, lang: string, saved: Settings) => ReactNode }) {
   const { language: lang } = useAuth()
   const { data, isLoading, refetch } = useSettings()
   const save = useSaveSettings()
@@ -145,7 +148,7 @@ function Form({ title, children }: { title: AnyKey; children: (v: Settings, set:
       <Head lang={lang} back="/admin/settings" title={tr(lang, title)} />
       {!data ? (isLoading ? <Loading lang={lang} /> : <LoadFailed lang={lang} onRetry={() => void refetch()} />) : (
         <form className="a-body" onSubmit={(e) => { e.preventDefault(); void submit() }}>
-          {children({ ...data, ...edits }, (c) => setEdits((e) => ({ ...e, ...c })), lang)}
+          {children({ ...data, ...edits }, (c) => setEdits((e) => ({ ...e, ...c })), lang, data)}
           {dirty && <div className="a-bar"><button type="submit" className="a-btn lg" disabled={busy}>{tr(lang, busy ? 'saving' : 'saveChanges')}</button></div>}
         </form>
       )}
@@ -274,18 +277,39 @@ export function BookingSettings() {
 
 export function AlertSettings() {
   return (
-    <Form title="setAl">{(v, set, lang) => (
+    <Form title="setAl">{(v, set, lang, saved) => (
       <>
         <PushSwitch side="owner" lang={lang} />
         <p className="a-mu m-0">{tr(lang, 'cancelAsk')}</p>
-        <Switch title={tr(lang, 'inquiryNotifyViaWhatsApp')} sub={v.whatsAppNumber ? undefined : tr(lang, 'waNeed')} on={v.cancelApprovalNotifyViaWhatsApp} onChange={(on) => set({ cancelApprovalNotifyViaWhatsApp: on })} />
-        {v.cancelApprovalNotifyViaWhatsApp && <div className="a-card"><Field label={tr(lang, 'phone')} type="tel" dir="ltr" placeholder={v.phone ?? ''} value={v.cancelApprovalWhatsAppNumber ?? ''} onChange={(e) => set({ cancelApprovalWhatsAppNumber: e.target.value })} /></div>}
+        <Switch title={tr(lang, 'inquiryNotifyViaWhatsApp')} on={v.cancelApprovalNotifyViaWhatsApp} onChange={(on) => set({ cancelApprovalNotifyViaWhatsApp: on })} />
+        {v.cancelApprovalNotifyViaWhatsApp && <div className="a-card"><Field label={tr(lang, 'myWa')} type="tel" dir="ltr" placeholder={v.phone ?? ''} value={v.cancelApprovalWhatsAppNumber ?? ''} onChange={(e) => set({ cancelApprovalWhatsAppNumber: e.target.value })} />{v.contactCodes && <ContactCode app lang={lang} kind="phone" value={v.cancelApprovalWhatsAppNumber || v.phone} known={[saved.cancelApprovalWhatsAppNumber, saved.inquiryWhatsAppNumber, saved.cancelApprovalNotifyViaWhatsApp && !saved.cancelApprovalWhatsAppNumber ? saved.phone : null]} />}</div>}
         <Switch title={tr(lang, 'inquiryNotifyViaEmail')} on={v.cancelApprovalNotifyViaEmail} onChange={(on) => set({ cancelApprovalNotifyViaEmail: on })} />
-        {v.cancelApprovalNotifyViaEmail && <div className="a-card"><Field label={tr(lang, 'authEmail')} type="email" dir="ltr" placeholder={v.ownerEmail} value={v.cancelApprovalEmail ?? ''} onChange={(e) => set({ cancelApprovalEmail: e.target.value })} /></div>}
+        {v.cancelApprovalNotifyViaEmail && <div className="a-card"><Field label={tr(lang, 'authEmail')} type="email" dir="ltr" placeholder={v.ownerEmail} value={v.cancelApprovalEmail ?? ''} onChange={(e) => set({ cancelApprovalEmail: e.target.value })} />{v.contactCodes && <ContactCode app lang={lang} kind="email" value={v.cancelApprovalEmail} known={[saved.cancelApprovalEmail, saved.inquiryEmail, saved.ownerEmail]} />}</div>}
         <p className="a-mu m-0">{tr(lang, 'fallbackN')}</p>
-        <div className="a-card"><span className="block">{tr(lang, 'whatsappSetup')}</span><span className="block a-mu mt-0.5">{v.whatsAppNumber ? <bdi dir="ltr">{v.whatsAppNumber}</bdi> : tr(lang, 'whatsappNumberUnassigned')}</span></div>
+        {v.whatsAppNumber && <div className="a-card"><span className="block">{tr(lang, 'whatsappSetup')}</span><span className="block a-mu mt-0.5"><bdi dir="ltr">{v.whatsAppNumber}</bdi></span></div>}
         {!v.requireApprovalOnCustomerCancel && <p className="a-mu m-0">{tr(lang, 'onlyAsk')}</p>}
         {v.requireApprovalOnCustomerCancel && !v.cancelApprovalNotifyViaWhatsApp && !v.cancelApprovalNotifyViaEmail && <p className="a-err m-0">{tr(lang, 'cancelApprovalNoChannel')}</p>}
+      </>
+    )}</Form>
+  )
+}
+
+// May customers ask to talk, and where the owner hears of it: the website's Chats settings.
+export function ChatSettings() {
+  return (
+    <Form title="chatSet">{(v, set, lang, saved) => (
+      <>
+        <Switch title={tr(lang, 'chatOn')} sub={tr(lang, v.chatbotInquiryEnabled ? 'chatOnS' : 'chatOffS')} on={v.chatbotInquiryEnabled} onChange={(on) => set({ chatbotInquiryEnabled: on })} />
+        {v.chatbotInquiryEnabled && (
+          <>
+            <h2 className="a-h2">{tr(lang, 'chatTell')}</h2>
+            <Switch title={tr(lang, 'inquiryNotifyViaWhatsApp')} on={v.inquiryNotifyViaWhatsApp} onChange={(on) => set({ inquiryNotifyViaWhatsApp: on })} />
+            {v.inquiryNotifyViaWhatsApp && <div className="a-card"><Field label={tr(lang, 'myWa')} type="tel" dir="ltr" placeholder={v.phone ?? ''} value={v.inquiryWhatsAppNumber ?? ''} onChange={(e) => set({ inquiryWhatsAppNumber: e.target.value })} />{v.contactCodes && <ContactCode app lang={lang} kind="phone" value={v.inquiryWhatsAppNumber || v.phone} known={[saved.inquiryWhatsAppNumber, saved.cancelApprovalWhatsAppNumber, saved.inquiryNotifyViaWhatsApp && !saved.inquiryWhatsAppNumber ? saved.phone : null]} />}</div>}
+            <Switch title={tr(lang, 'inquiryNotifyViaEmail')} on={v.inquiryNotifyViaEmail} onChange={(on) => set({ inquiryNotifyViaEmail: on })} />
+            {v.inquiryNotifyViaEmail && <div className="a-card"><Field label={tr(lang, 'authEmail')} type="email" dir="ltr" placeholder={v.ownerEmail} value={v.inquiryEmail ?? ''} onChange={(e) => set({ inquiryEmail: e.target.value })} />{v.contactCodes && <ContactCode app lang={lang} kind="email" value={v.inquiryEmail} known={[saved.inquiryEmail, saved.cancelApprovalEmail, saved.ownerEmail]} />}</div>}
+            <p className="a-mu m-0">{tr(lang, 'fallbackN')}</p>
+          </>
+        )}
       </>
     )}</Form>
   )

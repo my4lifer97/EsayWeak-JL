@@ -74,6 +74,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   function logout() {
     localStorage.removeItem('customerToken')
     localStorage.removeItem('customerUser')
+    localStorage.removeItem('searchRecent') // the app's last searches
     clearImpersonationMarker('customer')
     queryClient.clear()
     setUser(null)

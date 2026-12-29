@@ -63,15 +63,13 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
         if (business is null || !business.RequireApprovalOnCustomerCancel || business.IsDisabled)
             return await CancelAndTellOwnerAsync(appointment, business);
 
-        // Each channel the owner turned on, if it can actually reach them. WhatsApp also needs the
-        // business's own bot number to send from; a blank contact falls back to the business's
-        // own Phone/Email.
+        // Each channel the owner turned on. A blank contact falls back to the business's own
+        // Phone/Email. WhatsApp without the business's own bot number goes from the platform's,
+        // which may not be linked, so by itself it doesn't count as reaching the owner.
         var ownerWhatsApp = business.CancelApprovalWhatsAppNumber ?? business.Phone;
-        // An owner who uses the app is asked there, in the customer's chat, and not on WhatsApp.
+        // An owner who uses the app is always asked there, in the customer's chat.
         var viaApp = AppChatNotices.UsesApp(business.AppSeenAt);
-        var viaWhatsApp = business.CancelApprovalNotifyViaWhatsApp && !viaApp
-            && business.WhatsAppNumber is not null
-            && !string.IsNullOrWhiteSpace(ownerWhatsApp);
+        var viaWhatsApp = business.CancelApprovalNotifyViaWhatsApp && !string.IsNullOrWhiteSpace(ownerWhatsApp);
         var ownerEmail = business.CancelApprovalEmail ?? business.Email;
         // A Gmail channel known to be broken can't reach the owner either (QA run 3: the slot froze
         // while every approval email failed).
@@ -79,7 +77,7 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
             && ownerEmailHealth.GetSnapshot().Status != "failing";
 
         // Can't ask anyone -- don't freeze a slot the owner will never hear about.
-        if (!viaApp && !viaWhatsApp && !viaEmail && !await push.ReachesOwnerAsync(business.Id))
+        if (!viaApp && !(viaWhatsApp && business.WhatsAppNumber is not null) && !viaEmail && !await push.ReachesOwnerAsync(business.Id))
             return await CancelAndTellOwnerAsync(appointment, business);
 
         if (!await TryClaimAsync(appointment, AppointmentStatus.CONFIRMED, pendingApproval: true)) return false;
@@ -116,7 +114,7 @@ public class AppointmentCancellationService(AppDbContext db, WaitlistService wai
         // (IOwnerEmailSender), the same sender as the owner credentials email from the
         // platform-admin panel, not the Brevo system-mail chain.
         if (viaWhatsApp)
-            notifications.AddWhatsApp(business, ownerWhatsApp!, message,
+            notifications.AddOwnerWhatsApp(business, ownerWhatsApp!, message,
                 $"cancellation-approval WhatsApp to the owner of business {business.Id} for appointment {appointment.Id}");
         if (viaEmail)
             notifications.AddOwnerEmail(ownerEmail!,

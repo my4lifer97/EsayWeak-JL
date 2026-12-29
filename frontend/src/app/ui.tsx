@@ -1,4 +1,4 @@
-import { useId, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -42,7 +42,7 @@ export function Head({ lang, title, back, big, mid, right }: {
 }
 
 // The top of each side's first tab: a greeting, the language and the theme. It shrinks once scrolled.
-export function Hello({ lang, onLang, name, first, mark }: { lang: string; onLang: (l: string) => void; name: string; first: string; mark: ReactNode }) {
+export function Hello({ lang, onLang, name, first, mark, start }: { lang: string; onLang: (l: string) => void; name: string; first: string; mark: ReactNode; start?: ReactNode }) {
   const [low, setLow] = useState(false)
   useEffect(() => {
     const seen = () => setLow(window.scrollY > 90)
@@ -51,9 +51,9 @@ export function Hello({ lang, onLang, name, first, mark }: { lang: string; onLan
   }, [])
   return (
     <header className={`a-hello ${low ? 'low' : ''}`}>
-      {low && mark}
+      {start ?? (low && mark)}
       <span className="flex-1 min-w-0">{low ? <span className="block truncate font-semibold">{greeting(lang)}, {first}</span>
-        : <><span className="block a-mu">{greeting(lang)}</span><span className="block text-[21px] leading-tight font-bold truncate">{name}</span></>}</span>
+        : <><span className="block a-mu truncate">{greeting(lang)}</span><span className="block text-[21px] leading-tight font-bold truncate">{name}</span></>}</span>
       <LangPill value={lang} onChange={onLang} />
       <ThemeBtn lang={lang} />
     </header>
@@ -100,7 +100,7 @@ export function Avatar({ name, url, s = 48 }: { name: string; url?: string | nul
 // ── Controls ────────────────────────────────────────────────────────────────────────────────────
 
 export function Row({ icon, tile, title, sub, end, onClick, danger }: {
-  icon?: IconName; tile?: string; title: ReactNode; sub?: ReactNode; end?: ReactNode; onClick?: () => void; danger?: boolean
+  icon?: IconName; tile?: string; title: ReactNode; sub?: ReactNode; end?: ReactNode; onClick?: (e: MouseEvent<HTMLButtonElement>) => void; danger?: boolean
 }) {
   const body = (
     <>
@@ -132,7 +132,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
 }
 
 export function Area({ label, ...area }: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <label className="block"><span className="a-label">{label}</span><textarea rows={3} {...area} className="a-input resize-none" /></label>
+  return <label className="block"><span className="a-label">{label}</span><textarea rows={3} dir={area.value ? 'auto' : undefined} {...area} className="a-input resize-none" /></label>
 }
 
 // Android's back button closes the newest open sheet before it leaves the screen (lib/native.ts).
@@ -169,6 +169,67 @@ export function Sheet({ title, children, onClose, label, over }: { title?: strin
     </div>, document.querySelector('.a-app') ?? document.body)
 }
 
+// A small card that grows out of what was tapped (`at`) and stays beside it: below, above, or as
+// near as the screen allows. For short choices; forms and questions use Sheet.
+export function Pop({ at, label, children, onClose, over, wide, role = 'dialog' }: { at: Element; label: string; children: ReactNode; onClose: () => void; over?: boolean; wide?: boolean; role?: 'dialog' | 'menu' }) {
+  useEscapeKey(onClose)
+  useBackCloses(onClose)
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current!
+    function place() {
+      if (!at.isConnected) return
+      const a = at.getBoundingClientRect(), width = document.documentElement.clientWidth, height = window.innerHeight
+      if (!wide) el.style.minWidth = `${Math.min(Math.max(176, at instanceof HTMLSelectElement ? a.width : 0), width - 24)}px`
+      const w = el.offsetWidth, h = el.offsetHeight
+      const right = a.left + a.width / 2 > width / 2
+      const up = a.bottom + 6 + h > height - 12 && a.top - 6 - h >= 12
+      el.style.left = `${Math.max(12, Math.min(right ? a.right - w : a.left, width - 12 - w))}px`
+      el.style.top = `max(12px + var(--sat), min(${up ? a.top - 6 - h : a.bottom + 6}px, 100dvh - 12px - var(--sab) - ${h}px))`
+      el.style.transformOrigin = `${up ? 'bottom' : 'top'} ${right ? 'right' : 'left'}`
+    }
+    place()
+    el.focus({ preventScroll: true })
+    // The keyboard going away moves the button; another month makes the card taller.
+    const size = 'ResizeObserver' in window ? new ResizeObserver(place) : null
+    size?.observe(el)
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, { passive: true })
+    return () => { size?.disconnect(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place) }
+  }, [at, wide])
+  return createPortal(
+    <div className={`a-pop-bg ${over ? 'over' : ''}`} onClick={(e) => { e.stopPropagation(); onClose() }}>
+      <div ref={box} tabIndex={-1} role={role} aria-label={label} className={`a-pop outline-none ${wide ? 'wide' : ''}`} onClick={(e) => e.stopPropagation()}>{children}</div>
+    </div>, document.querySelector('.a-app') ?? document.body)
+}
+
+// `on` makes it one of several to choose from, instead of something to do.
+export type MenuItem = { key?: string; icon?: IconName; title: ReactNode; sub?: ReactNode; on?: boolean; danger?: boolean; disabled?: boolean; onClick?: () => void }
+export function Menu({ items, onClose, ...pop }: { at: Element; label: string; items: MenuItem[]; onClose: () => void; over?: boolean }) {
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => { list.current?.querySelector('[aria-checked=true]')?.scrollIntoView?.({ block: 'nearest' }) }, [])
+  function move(e: KeyboardEvent) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const all = [...list.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    all.at((all.indexOf(document.activeElement as HTMLButtonElement) + step) % all.length)?.focus()
+  }
+  return (
+    <Pop {...pop} role="menu" onClose={onClose}>
+      <div ref={list} className="a-menu" onKeyDown={move}>
+        {items.map((x, i) => (
+          <button key={x.key ?? i} type="button" role={x.on === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={x.on} disabled={x.disabled || !x.onClick} className={x.danger ? 'a-red' : ''} onClick={() => { onClose(); x.onClick!() }}>
+            {x.icon && <Icon n={x.icon} s={20} />}
+            <span className="flex-1 min-w-0 wrap-anywhere"><span className="block">{x.title}</span>{x.sub && <span className="block a-mu font-normal">{x.sub}</span>}</span>
+            {x.on && <Icon n="check" s={18} />}
+          </button>
+        ))}
+      </div>
+    </Pop>
+  )
+}
+
 const LANGS = [['EN', 'English'], ['HE', 'עברית'], ['AR', 'العربية']] as const
 
 // The app has one language per phone: until an owner signs in (their business's saved language
@@ -194,19 +255,19 @@ export function LangSeg({ value, onChange }: { value: string; onChange: (l: stri
   )
 }
 
+export const LangMenu = ({ value, onChange, ...menu }: { at: Element; value: string; onChange: (l: string) => void; onClose: () => void }) => (
+  <Menu {...menu} label={tr(value, 'language')} items={LANGS.map(([k, name]) => ({ key: k, title: <bdi lang={k.toLowerCase()}>{name}</bdi>, on: value === k, onClick: () => onChange(k) }))} />
+)
+
 export function LangPill({ value, onChange }: { value: string; onChange: (l: string) => void }) {
-  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState<Element | null>(null)
   return (
     <>
-      <button type="button" aria-label={tr(value, 'language')} onClick={() => setOpen(true)}
+      <button type="button" aria-label={tr(value, 'language')} aria-haspopup="menu" aria-expanded={!!at} onClick={(e) => setAt(e.currentTarget)}
         className="min-h-[44px] flex items-center gap-1.5 text-[15px] font-medium">
-        <Icon n="globe" s={18} />{LANGS.find(([k]) => k === value)?.[1] ?? 'English'}
+        <Icon n="globe" s={18} />{LANGS.find(([k]) => k === value)?.[1] ?? 'English'}<Icon n="next" s={14} className={`transition-transform opacity-70 ${at ? '-rotate-90' : 'rotate-90'}`} />
       </button>
-      {open && (
-        <Sheet title={tr(value, 'language')} onClose={() => setOpen(false)}>
-          <LangSeg value={value} onChange={(l) => { onChange(l); setOpen(false) }} />
-        </Sheet>
-      )}
+      {at && <LangMenu at={at} value={value} onChange={onChange} onClose={() => setAt(null)} />}
     </>
   )
 }

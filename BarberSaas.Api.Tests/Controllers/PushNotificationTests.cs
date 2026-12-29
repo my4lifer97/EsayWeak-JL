@@ -30,6 +30,7 @@ public class PushNotificationTests : IntegrationTestBase
         var date = AppClock.Now.Date.AddDays(1);
         await Send(HttpMethod.Post, "/api/admin/schedule", token, new List<WorkingHoursDto> { new(null, (int)date.DayOfWeek, "09:00", "18:00", true) });
         using var db = Db();
+        await db.Businesses.Where(b => b.Slug == slug).ExecuteUpdateAsync(u => u.SetProperty(b => b.ChatbotInquiryEnabled, true));
         return new(await db.Businesses.Where(b => b.Slug == slug).Select(b => b.Id).FirstAsync(), slug, token, item!.Id, date.ToString("yyyy-MM-dd"));
     }
 
@@ -104,6 +105,51 @@ public class PushNotificationTests : IntegrationTestBase
         await Send(HttpMethod.Patch, $"/api/admin/appointments/{id}", shop.Token, new { status = "CANCELLED" });
         var approved = Assert.Single(Sent());
         Assert.Equal(("customer", "Cancellation approved", $"/account/bookings/{id}"), (approved.Token, approved.Title, approved.Url));
+    }
+
+    [Fact]
+    public async Task CustomerHearsWhatTheOwnerDid_BookMoveKeepCancelAndSeries()
+    {
+        var shop = await SeedShop("push-by-owner");
+        var customer = await LoginCustomerViaWhatsAppAsync(Phone, "Dana", "Levi");
+        // A first booking of their own makes them this business's customer.
+        await Book(shop, customer.Token, "15:00");
+        await AddPhone("customer", customer.Token, "customer");
+        // The owner is only told of what the customer does.
+        await AddPhone("admin", shop.Token, "owner");
+        string customerId;
+        using (var db = Db())
+        {
+            db.Businesses.First(b => b.Id == shop.Id).RequireApprovalOnCustomerCancel = true;
+            db.SaveChanges();
+            customerId = db.Customers.First(c => c.BusinessId == shop.Id).Id;
+        }
+        Sent();
+
+        var made = await Send(HttpMethod.Post, "/api/admin/appointments", shop.Token,
+            new CreateAdminAppointmentRequest(customerId, null, null, shop.ItemId, shop.Date, "10:00", null));
+        Assert.True(made.IsSuccessStatusCode, await made.Content.ReadAsStringAsync());
+        var booked = Assert.Single(Sent());
+        Assert.StartsWith("/account/bookings/", booked.Url);
+        var id = booked.Url.Split('/')[^1];
+
+        await Send(HttpMethod.Patch, $"/api/admin/appointments/{id}/reschedule", shop.Token, new { date = shop.Date, startTime = "12:00" });
+        Assert.Contains("12:00", Assert.Single(Sent()).Text);
+
+        await Send(HttpMethod.Post, $"/api/customer/appointments/{id}/cancel", customer.Token);
+        Assert.Equal("owner", Assert.Single(Sent()).Token);
+        await Send(HttpMethod.Post, $"/api/admin/appointments/{id}/keep", shop.Token);
+        var kept = Assert.Single(Sent());
+        Assert.Equal(("customer", booked.Url), (kept.Token, kept.Url));
+
+        await Send(HttpMethod.Patch, $"/api/admin/appointments/{id}", shop.Token, new { status = "CANCELLED" });
+        Assert.Equal("customer", Assert.Single(Sent()).Token);
+
+        var series = await Send(HttpMethod.Post, "/api/admin/recurring", shop.Token,
+            new CreateRecurringSeriesRequest(customerId, null, null, shop.ItemId, (int)DateTime.Parse(shop.Date).DayOfWeek, "16:00", null));
+        Assert.True(series.IsSuccessStatusCode, await series.Content.ReadAsStringAsync());
+        // One for the whole series, not one a week.
+        Assert.Equal("customer", Assert.Single(Sent()).Token);
     }
 
     [Fact]

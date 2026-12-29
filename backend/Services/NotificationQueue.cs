@@ -23,6 +23,14 @@ public class NotificationOutbox(NotificationQueue queue)
     public void AddWhatsApp(Business business, string toPhone, string message, string description) =>
         Add(description, sp => sp.GetRequiredService<IWhatsAppSender>().SendAsync(business, toPhone, message));
 
+    // To the owner's private WhatsApp, because they chose it: from the business's own linked number,
+    // or from the platform's (PlatformWhatsApp) when it has none.
+    public void AddOwnerWhatsApp(Business business, string toPhone, string message, string description)
+    {
+        if (!string.IsNullOrWhiteSpace(business.WhatsAppNumber)) AddWhatsApp(business, toPhone, message, description);
+        else Add(description, sp => sp.GetRequiredService<IWhatsAppBridgeClient>().SendAsync(PlatformWhatsApp.SessionId, PhoneNormalizer.ToE164(toPhone), message));
+    }
+
     public void AddOwnerEmail(string toEmail, string subject, string body, string description) =>
         Add(description, sp => sp.GetRequiredService<IOwnerEmailSender>().SendAsync(toEmail, subject, body));
 

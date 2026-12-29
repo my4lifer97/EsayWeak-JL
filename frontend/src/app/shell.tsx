@@ -37,9 +37,11 @@ function watchOnline(changed: () => void) {
 const useOnline = () => useSyncExternalStore(watchOnline, () => navigator.onLine)
 
 const TABS: Record<Side, [string, IconName, AnyKey][]> = {
-  customer: [['/account/home', 'home', 'tHome'], ['/account/bookings', 'cal', 'tBook'], ['/browse', 'shop', 'bizs'], ['/account/chats', 'chat', 'navChats'], ['/account/me', 'user', 'me']],
-  owner: [['/admin/dashboard', 'list', 'today'], ['/admin/calendar', 'cal', 'tCal'], ['/admin/chats', 'chat', 'navChats'], ['/admin/business', 'shop', 'tBiz']],
+  customer: [['/account/home', 'home', 'tHome'], ['/account/bookings', 'cal', 'tBook'], ['/account/chats', 'chat', 'navChats'], ['/account/notifications', 'bell', 'alerts']],
+  owner: [['/admin/dashboard', 'list', 'today'], ['/admin/calendar', 'cal', 'tCal'], ['/admin/chats', 'chat', 'navChats'], ['/admin/notifications', 'bell', 'alerts'], ['/admin/business', 'shop', 'tBiz']],
 }
+
+const Count = ({ n, lang }: { n: number; lang: string }) => n > 0 && <span className="a-count dot" aria-label={`${n} ${tr(lang, 'unread')}`}>{n > 99 ? '99+' : n}</span>
 
 export function Tabs({ side }: { side: Side }) {
   const owner = useAuth().language
@@ -47,18 +49,20 @@ export function Tabs({ side }: { side: Side }) {
   const lang = side === 'owner' ? owner : customer
   useKeepPush(side, lang)
   const http: AxiosInstance = side === 'owner' ? api : customerApi
-  const { data: unread = 0 } = useQuery({
+  const { data } = useQuery({
     queryKey: ['app-chats', side, 'unread'],
-    queryFn: () => http.get<{ count: number }>(side === 'owner' ? '/admin/app-chats/unread-count' : '/customer/chats/unread-count').then((r) => r.data.count),
+    queryFn: () => http.get<{ count: number; notices?: number }>(side === 'owner' ? '/admin/app-chats/unread-count' : '/customer/chats/unread-count').then((r) => r.data),
     refetchInterval: 15_000,
   })
+  const notices = data?.notices ?? 0
+  const fresh: Partial<Record<IconName, number>> = { chat: (data?.count ?? 0) - notices, bell: notices }
   return (
     <>
       <Outlet />
       <nav className="a-nav">
         {TABS[side].map(([to, icon, label]) => (
           <NavLink key={to} to={to} replace className={({ isActive }) => (isActive ? 'on' : '')}>
-            <span><Icon n={icon} />{icon === 'chat' && unread > 0 && <span className="a-count dot" aria-label={`${unread} ${tr(lang, 'unread')}`}>{unread > 99 ? '99+' : unread}</span>}</span>
+            <span><Icon n={icon} /><Count n={fresh[icon] ?? 0} lang={lang} /></span>
             <span>{tr(lang, label)}</span>
           </NavLink>
         ))}
@@ -85,11 +89,12 @@ export function OwnerOnly() {
 }
 
 // A page shared with the website, under the app's back button.
-export function Shared({ side, back }: { side: Side | 'admin'; back: string }) {
+// `title` goes beside the button, in place of the page's own heading.
+export function Shared({ side, back, title }: { side: Side | 'admin'; back: string; title?: AnyKey }) {
   const owner = useAuth().language
   const customer = useCustomerAuth().language
   const lang = side === 'admin' ? 'EN' : side === 'owner' ? owner : customer
-  return <div className="a-screen"><Head lang={lang} back={back} /><div className="a-legacy"><Outlet /></div></div>
+  return <div className="a-screen"><Head lang={lang} back={back} title={title && tr(lang, title)} /><div className={`a-legacy ${title ? 'titled' : ''}`}><Outlet /></div></div>
 }
 
 // Every new screen starts at its top; Back keeps the browser's own scroll position.

@@ -61,7 +61,8 @@ public class BookingController(
             await db.BusinessTypeDefinitions.Where(t => t.Id == business.BusinessTypeId).Select(t => t.Key).FirstOrDefaultAsync(),
             await db.Follows.CountAsync(f => f.BusinessId == business.Id),
             business.Instagram, business.PublicWhatsApp, business.Latitude, business.Longitude,
-            await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id)));
+            await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id),
+            business.ChatbotInquiryEnabled));
     }
 
     [HttpGet("availability")]

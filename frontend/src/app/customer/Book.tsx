@@ -14,10 +14,11 @@ import { dots } from '../util'
 import { Area, Head, LoadFailed, Loading, Sheet } from '../ui'
 import { useBookings, useBusiness, type Business, type Item } from './data'
 import { meta } from './Business'
-import { ItemArt } from './Storefront'
+import { ServiceRow } from './Storefront'
 import { DayPick, Ticket, Times, When } from './parts'
 
 type Slot = { start: string; end: string; available: boolean; appointmentId?: string }
+const HOPS = 14 // open days looked through for a free time
 type Day = { slots: Slot[]; isBlocked?: boolean; blockedReason?: string | null }
 
 // Booking: service, then day and time, then the last details, then "confirmed".
@@ -59,6 +60,19 @@ function Steps({ b }: { b: Business }) {
   const { data: mine = [] } = useBookings('upcoming')
   const isMine = (s: Slot) => !!s.appointmentId && mine.some((a) => a.id === s.appointmentId && a.status === 'CONFIRMED')
 
+  // Opens on the first day that still has a free time, so nobody starts on a full one.
+  const [hop, setHop] = useState(params.get('date') ? HOPS : 0)
+  const [moved, setMoved] = useState(false) // the first days were full
+  useEffect(() => {
+    if (!day.data || hop >= HOPS) return
+    if (day.data.slots.some((s) => s.available)) { setMoved(hop > 0); setHop(HOPS); return }
+    const next = b.openDates?.find((d) => d > date)
+    if (next && hop < HOPS - 1) { setHop(hop + 1); setDate(next) }
+    else { setHop(HOPS); setDate(b.openDates?.[0] ?? date) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day.data])
+  const searching = hop < HOPS && !!day.data
+
   // The offered time from the link, chosen if it is still free.
   const wanted = params.get('time')
   useEffect(() => {
@@ -73,11 +87,7 @@ function Steps({ b }: { b: Business }) {
         <Head lang={lang} back={`/${b.slug}`} title={tr(lang, 'pickSvc')} />
         <div className="a-body">
           {items.map((i, n) => (
-            <button key={i.id} type="button" className="a-card flex items-center gap-3.5" onClick={() => setItem(i)}>
-              <span className="a-thumb"><ItemArt item={i} type={b.businessTypeKey} n={n} mark={30} /></span>
-              <span className="flex-1 min-w-0"><span className="block text-[17px] font-semibold wrap-anywhere">{itemName(i, lang)}</span><span className="block a-mu mt-0.5">{i.durationMinutes ? `${i.durationMinutes} ${tr(lang, 'min')}` : ''}</span></span>
-              {i.price !== null && <bdi className="a-money">{formatPrice(i.price)}</bdi>}
-            </button>
+            <ServiceRow key={i.id} item={i} type={b.businessTypeKey} n={n} lang={lang} onClick={() => setItem(i)} />
           ))}
         </div>
       </div>
@@ -97,7 +107,7 @@ function Steps({ b }: { b: Business }) {
         customerName: user.name, customerFamilyName: user.familyName, customerPhone: user.phone, notes: notes || undefined,
         galleryPhotoId: photo.gallery, customerPhotoUrl: photo.upload,
       })
-      setBookedId((data as { id?: string }).id)
+      setBookedId((data as { appointmentId?: string }).appointmentId)
       void queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
       setStep('done')
     } catch (err) {
@@ -117,8 +127,8 @@ function Steps({ b }: { b: Business }) {
           <h1 className="m-0 text-[34px] font-bold leading-tight" role="status">{tr(lang, 'bookingSuccessTitle')}</h1>
           <p className="m-0 text-base leading-snug text-muted">{tr(lang, 'doneNote')}</p>
           <div className="my-2">{ticket(() => navigate(bookedId ? `/account/bookings/${bookedId}` : '/account/bookings', { replace: true }))}</div>
-          <button type="button" className="a-btn lg" onClick={() => navigate(`/account/chats/${b.slug}`, { replace: true })}>{tr(lang, 'message')}</button>
-          <button type="button" className="a-btn lg soft" onClick={() => navigate('/account/home', { replace: true })}>{tr(lang, 'toHome')}</button>
+          {b.takesMessages !== false && <button type="button" className="a-btn lg" onClick={() => navigate(`/account/chats/${b.slug}`, { replace: true })}>{tr(lang, 'message')}</button>}
+          <button type="button" className={`a-btn lg ${b.takesMessages === false ? '' : 'soft'}`} onClick={() => navigate('/account/home', { replace: true })}>{tr(lang, 'toHome')}</button>
         </div>
       </div>
     )
@@ -145,10 +155,11 @@ function Steps({ b }: { b: Business }) {
       <Head lang={lang} back={items.length > 1 && !params.get('itemId') ? () => { setItem(undefined); setSlot(undefined) } : `/${b.slug}`} title={tr(lang, 'selectTime')} />
       <div className="a-body">
         {date && ticket()}
-        <DayPick lang={lang} value={date} open={isDay} onPick={(d) => { setDate(d); setSlot(undefined); setNotice('') }} />
+        <DayPick lang={lang} value={date} open={isDay} onPick={(d) => { setHop(HOPS); setMoved(false); setDate(d); setSlot(undefined); setNotice('') }} />
+        {moved && <p className="a-mu text-center mt-3">{tr(lang, 'firstFree')}</p>}
         {notice && <p role="alert" className="a-err">{notice}</p>}
         {!date ? <p className="a-mu text-center py-8">{tr(lang, 'noTimes')}</p>
-          : day.isLoading ? <Loading lang={lang} />
+          : day.isLoading || searching ? <Loading lang={lang} />
           : day.isError ? <LoadFailed lang={lang} onRetry={() => void day.refetch()} />
           : slots.length === 0 ? <p className="a-mu text-center py-8">{tr(lang, day.data?.isBlocked ? 'closedByOwner' : 'noTimes')}{day.data?.blockedReason && <span className="block mt-1">{day.data.blockedReason}</span>}</p>
           : (

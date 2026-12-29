@@ -29,6 +29,64 @@ public class ScheduleTests : IntegrationTestBase
         return body!.Token;
     }
 
+    // The app's calendar: closing or changing one date never touches the weekly hours.
+    [Fact]
+    public async Task OneDate_CanHaveItsOwnHours_BeClosed_AndGoBackToUsual()
+    {
+        Authorize(Client, await RegisterAndLoginBusiness("one-date@example.com", "one-date"));
+        // Monday to Friday 09:00-18:00 from registration; a Saturday is usually closed.
+        var item = await (await Client.PostAsJsonAsync("/api/admin/items", new CreateItemRequest("Cut", "قص", "תספורת", 30, 20m))).Content.ReadFromJsonAsync<ItemDto>();
+        var saturday = AppClock.Now.Date.AddDays(1);
+        while (saturday.DayOfWeek != DayOfWeek.Saturday) saturday = saturday.AddDays(1);
+        string sat = saturday.ToString("yyyy-MM-dd"), next = saturday.AddDays(7).ToString("yyyy-MM-dd"), url = $"/api/admin/schedule/dates/{sat}";
+        async Task<List<string>> Times(string date) => (await Client.GetFromJsonAsync<AvailabilityResponse>($"/api/admin/appointments/availability?date={date}&itemId={item!.Id}"))!.Slots.Select(s => s.Start).ToList();
+        async Task<bool> Offered(string date) => (await Client.GetFromJsonAsync<PublicBusinessDto>("/api/one-date/info"))!.OpenDates.Contains(date);
+        Assert.Empty(await Times(sat));
+
+        // Twice, as a double tap on Save would.
+        for (var i = 0; i < 2; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Client.PutAsJsonAsync(url, new SetDateRequest(true, "10:00", "13:00", [new("11:00", "12:00")]))).StatusCode);
+        Assert.Equal(["10:00", "10:30", "12:00", "12:30"], await Times(sat));
+        Assert.Empty(await Times(next));
+        Assert.True(await Offered(sat));
+        var own = Assert.Single((await Client.GetFromJsonAsync<ScheduleResponse>("/api/admin/schedule"))!.DateHours);
+        Assert.Equal((sat, "10:00", "13:00", new TimeSlot("11:00", "12:00")), (own.Date, own.StartTime, own.EndTime, Assert.Single(own.Breaks)));
+
+        await Client.PutAsJsonAsync(url, new SetDateRequest(false, Reason: "Holiday"));
+        Assert.Empty(await Times(sat));
+        Assert.False(await Offered(sat));
+        var schedule = await Client.GetFromJsonAsync<ScheduleResponse>("/api/admin/schedule");
+        Assert.Empty(schedule!.DateHours);
+        Assert.Equal((sat, "Holiday"), (Assert.Single(schedule.BlockedSlots).Date, schedule.BlockedSlots[0].Reason));
+
+        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync(url)).StatusCode);
+        schedule = await Client.GetFromJsonAsync<ScheduleResponse>("/api/admin/schedule");
+        Assert.Empty(schedule!.BlockedSlots);
+        Assert.DoesNotContain(schedule.WorkingHours, h => h.DayOfWeek == 6 && h.IsActive);
+    }
+
+    [Fact]
+    public async Task OneDate_RefusesBadHoursAndDatesThatAreOver_AndStaysWithItsOwner()
+    {
+        Authorize(Client, await RegisterAndLoginBusiness("one-date-a@example.com", "one-date-a"));
+        var day = AppClock.Now.Date.AddDays(3).ToString("yyyy-MM-dd");
+        async Task Refused(string date, SetDateRequest req) => Assert.Equal(HttpStatusCode.BadRequest, (await Client.PutAsJsonAsync($"/api/admin/schedule/dates/{date}", req)).StatusCode);
+        await Refused(AppClock.Now.Date.AddDays(-1).ToString("yyyy-MM-dd"), new(false));
+        await Refused(AppClock.Now.Date.AddDays(400).ToString("yyyy-MM-dd"), new(false));
+        await Refused("tomorrow", new(false));
+        await Refused(day, new(true, "14:00", "10:00"));
+        await Refused(day, new(true));
+        await Refused(day, new(true, "09:00", "18:00", [new("12:00", "13:00"), new("12:30", "14:00")]));
+        await Refused(day, new(true, "09:00", "18:00", [new("1", "2")]));
+
+        await Client.PutAsJsonAsync($"/api/admin/schedule/dates/{day}", new SetDateRequest(true, "10:00", "11:00"));
+        Authorize(Client, await RegisterAndLoginBusiness("one-date-b@example.com", "one-date-b"));
+        await Client.DeleteAsync($"/api/admin/schedule/dates/{day}");
+        Assert.Empty((await Client.GetFromJsonAsync<ScheduleResponse>("/api/admin/schedule"))!.DateHours);
+        using var db = Db();
+        Assert.Single(db.DateHours);
+    }
+
     // QA run 2: one missing time quietly became a full-day block, and end-before-start was saved.
     [Theory]
     [InlineData("10:00", null)]

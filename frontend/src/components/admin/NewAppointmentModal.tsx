@@ -31,7 +31,7 @@ export default function NewAppointmentModal({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const { data: allItems = [] } = useQuery<Item[]>({
+  const { data: allItems = [], isSuccess: allItemsLoaded } = useQuery<Item[]>({
     queryKey: ['services'],
     queryFn: () => api.get('/admin/items').then((r) => r.data),
   })
@@ -97,6 +97,7 @@ export default function NewAppointmentModal({
               <option value="">—</option>
               {services.map((s) => <option key={s.id} value={s.id}>{itemName(s, lang)}</option>)}
             </select>
+            {allItemsLoaded && services.length === 0 && <p className="text-muted text-sm mt-1.5">{t(lang, 'noServicesYet')} {t(lang, 'addFirstService')}</p>}
           </div>
 
           <div>

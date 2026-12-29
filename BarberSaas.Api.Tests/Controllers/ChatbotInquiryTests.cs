@@ -34,6 +34,8 @@ public class ChatbotInquiryTests : IntegrationTestBase
     private async Task EnableInquiry(string token, bool notifyWhatsApp = false, string? whatsAppNumber = null, bool notifyEmail = false, string? email = null)
     {
         Authorize(Client, token);
+        if (whatsAppNumber is not null) await ConfirmContact(phone: whatsAppNumber);
+        if (email is not null) await ConfirmContact(email: email);
         await Client.PatchAsJsonAsync("/api/admin/settings", new
         {
             chatbotInquiryEnabled = true,

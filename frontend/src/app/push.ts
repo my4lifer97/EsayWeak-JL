@@ -3,6 +3,7 @@ import type { AxiosInstance } from 'axios'
 import { api } from '../lib/api'
 import { customerApi } from '../lib/customerApi'
 import { isNativeApp } from '../lib/native'
+import { showArrived } from './PushBanner'
 import { tr } from './strings'
 import type { Side } from './util'
 
@@ -27,16 +28,20 @@ const watch = (l: () => void) => { listeners.add(l); return () => { listeners.de
 export const usePushState = (side: Side) => useSyncExternalStore(watch, () => localStorage.getItem(key(side)))
 export const declinePush = (side: Side) => store(side, 'off')
 
-const plugin = async () => (await import('@capacitor/push-notifications')).PushNotifications
+// Hands over the module, never the plugin itself: a Capacitor plugin answers every name, `then` too,
+// so awaiting one waits forever (the "Turn on" button stayed grey).
+const plugin = () => import('@capacitor/push-notifications')
 
 let token = ''
 async function register(side: Side, lang: string) {
-  const push = await plugin()
+  const { PushNotifications: push } = await plugin()
   await push.createChannel?.({ id: 'torlink', name: tr(lang, 'setAl'), importance: 4, visibility: 0 }).catch(() => {})
   token = await new Promise<string>((resolve, reject) => {
     const got = push.addListener('registration', (t) => { void done(); resolve(t.value) })
     const bad = push.addListener('registrationError', (e) => { void done(); reject(new Error(e.error)) })
-    const done = async () => { await (await got).remove(); await (await bad).remove() }
+    // Google never answers on a phone without its services or a connection.
+    const late = setTimeout(() => { void done(); reject(new Error('timeout')) }, 30_000)
+    const done = async () => { clearTimeout(late); await (await got).remove(); await (await bad).remove() }
     void Promise.all([got, bad]).then(() => push.register()).catch(reject)
   })
   await http(side).post(base(side), { token, language: lang })
@@ -45,7 +50,7 @@ async function register(side: Side, lang: string) {
 // Asks the phone's own permission question. 'denied': the phone won't ask again, only its settings help.
 export async function enablePush(side: Side, lang: string): Promise<'on' | 'denied' | 'failed'> {
   try {
-    if ((await (await plugin()).requestPermissions()).receive !== 'granted') return 'denied'
+    if ((await (await plugin()).PushNotifications.requestPermissions()).receive !== 'granted') return 'denied'
     await register(side, lang)
     store(side, 'on')
     return 'on'
@@ -69,16 +74,29 @@ export function useKeepPush(side: Side, lang: string) {
   useEffect(() => {
     if (!pushAvailable() || localStorage.getItem(key(side)) !== 'on') return
     void (async () => {
-      if ((await (await plugin()).checkPermissions()).receive === 'granted') await register(side, lang)
+      if ((await (await plugin()).PushNotifications.checkPermissions()).receive === 'granted') await register(side, lang)
     })().catch(() => {})
   }, [side, lang])
 }
 
-// A tap on a notification opens its screen, also when the app was closed.
-export async function openTappedPush(navigate: (path: string) => void) {
+// Only a screen of the app itself.
+function appUrl(data: unknown) {
+  const url = (data as { url?: unknown } | undefined)?.url
+  return typeof url === 'string' && /^\/(?![/\\])/.test(url) ? url : undefined
+}
+
+// A tap on a notification opens its screen, also when the app was closed. One that arrives while the
+// app is open means the screen is out of date: refresh reads it again.
+export async function listenForPush(navigate: (path: string) => void, refresh: () => void) {
   if (!pushAvailable()) return
-  await (await plugin()).addListener('pushNotificationActionPerformed', ({ notification }) => {
-    const url = (notification.data as { url?: unknown } | undefined)?.url
-    if (typeof url === 'string' && /^\/(?![/\\])/.test(url)) navigate(url)
+  const { PushNotifications: push } = await plugin()
+  await push.addListener('pushNotificationReceived', ({ title, body, data }) => {
+    refresh()
+    const url = appUrl(data)
+    if (title || body) showArrived({ title: title ?? '', text: body ?? '', url })
+  })
+  await push.addListener('pushNotificationActionPerformed', ({ notification }) => {
+    const url = appUrl(notification.data)
+    if (url) navigate(url)
   })
 }

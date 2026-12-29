@@ -53,7 +53,13 @@ public record SettingsDto(
     string? City, string? AddressLine, string? MapUrl, bool IsListed,
     bool CancelApprovalNotifyViaWhatsApp, string? CancelApprovalWhatsAppNumber,
     bool CancelApprovalNotifyViaEmail, string? CancelApprovalEmail, string OwnerEmail,
-    string? Instagram, string? PublicWhatsApp, double? Latitude, double? Longitude);
+    string? Instagram, string? PublicWhatsApp, double? Latitude, double? Longitude,
+    // Tells the app that this server confirms alert contacts with a code (OwnerContactService).
+    bool ContactCodes = true,
+    // The person's own name, from the request the account was opened with; null for one opened without.
+    string? OwnerFirstName = null, string? OwnerFamilyName = null);
+
+public record ContactCodeRequest(string? Phone, string? Email, string? Code = null);
 
 public record UpdateSettingsRequest(
     string? Name, string? Phone, string? Description, string? Language,
@@ -123,6 +129,7 @@ public record AppointmentDetailDto(
     string? RecurringSeriesId = null);
 
 public record CustomerSummary(string Id, string Name, string FamilyName, string Phone);
+public record CustomerListItemDto(string Id, string Name, string FamilyName, string Phone, int Visits, string? LastVisit, string? NextVisit);
 public record ItemSummary(
     string Id, string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price,
     string PhotoMode = "None", List<ItemGalleryPhotoDto>? GalleryPhotos = null, bool IsBookable = true);
@@ -136,7 +143,13 @@ public record DashboardAppointmentDto(
 public record ScheduleResponse(
     List<WorkingHoursDto> WorkingHours,
     List<BreakDto> Breaks,
-    List<BlockedSlotDto> BlockedSlots);
+    List<BlockedSlotDto> BlockedSlots,
+    List<DateHoursDto> DateHours);
+
+// One date's own opening hours.
+public record DateHoursDto(string Date, string StartTime, string EndTime, List<TimeSlot> Breaks);
+// Reason: why it is closed, shown to customers; only read when IsOpen is false.
+public record SetDateRequest(bool IsOpen, string? StartTime = null, string? EndTime = null, List<TimeSlot>? Breaks = null, string? Reason = null);
 
 public record PublicBusinessDto(
     string Slug, string Name, string? Description, string? Logo,
@@ -145,16 +158,25 @@ public record PublicBusinessDto(
     string? City, string? AddressLine, string? MapUrl, int RatingCount, double RatingAverage,
     List<string> OpenDates, List<OpeningDayDto> OpeningHours, bool AcceptsBookings,
     string? BusinessTypeKey = null, int FollowerCount = 0,
-    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0);
+    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0,
+    bool TakesMessages = true);
 
 public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false);
 // Null leaves a value as it is; an empty caption removes it.
 public record UpdatePostRequest(string? Caption, bool? Pinned);
 
 // Where the customer is, for BusinessesController.Near. In the body, not the address, so it stays out of logs.
-public record NearRequest(double Lat, double Lng);
+public record NearRequest(double Lat, double Lng, string? BusinessTypeKey = null);
 // Approximate: measured to the middle of the business's city.
 public record NearBusinessDto(BusinessSearchResultDto Business, double Km, bool Approximate);
+
+// Lat/Lng is the middle of the map and Km how far it reaches; From is where the customer is, when known.
+public record MapRequest(double Lat, double Lng, double Km, double? FromLat = null, double? FromLng = null,
+    string? BusinessTypeKey = null, string? Query = null, string? Lang = null, bool Mine = false, string? City = null, bool InView = false);
+// Lat/Lng are missing for a business whose place is not known; it can still be found by name.
+public record MapBusinessDto(BusinessSearchResultDto Business, double? Lat, double? Lng, bool Approximate, double? Km);
+public record MapPlaceDto(string Name, double Lat, double Lng);
+public record MapAnswerDto(List<MapBusinessDto> Items, List<MapPlaceDto> Places, MapPlaceDto? Here);
 
 // One storefront opening-hours row; null times = closed that day.
 public record OpeningDayDto(string Date, int DayOfWeek, string? StartTime, string? EndTime);
@@ -167,7 +189,7 @@ public record BusinessSearchResultDto(
 
 public record CustomerAppointmentDto(
     string Id, string BusinessSlug, string BusinessName, string Date, string StartTime, string EndTime,
-    string? Notes, string Status, string CancelToken, ItemSummary Item, string? PhotoUrl);
+    string? Notes, string Status, string CancelToken, ItemSummary Item, string? PhotoUrl, DateTime CreatedAt, bool TakesMessages = true);
 
 public record UpdateAppointmentPhotoRequest(string? GalleryPhotoId, string? CustomerPhotoUrl);
 

@@ -6,7 +6,7 @@ import type { Post } from '../customer/data'
 import Icon from '../icons'
 import { PostGrid, PostView } from '../shared/Posts'
 import { tr } from '../strings'
-import { Area, LoadFailed, Loading, Row, Sheet, toast } from '../ui'
+import { Area, LoadFailed, Loading, Menu, Sheet, toast } from '../ui'
 import { MAX_VIDEO_BYTES, smallerPhoto, videoCover } from './postFile'
 
 export const useOwnPosts = () => useQuery({ queryKey: ['posts', 'own'], queryFn: () => api.get<Post[]>('/admin/posts').then((r) => r.data) })
@@ -17,8 +17,9 @@ export function Posts({ name, logo, lang, adding }: { name: string; logo?: strin
   const { data: posts = [], isLoading, isLoadingError, refetch } = useOwnPosts()
   const [file, setFile] = useState<File | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  const [menu, setMenu] = useState<Post | null>(null)
-  const [step, setStep] = useState<'menu' | 'text' | 'delete'>('menu')
+  const [more, setMore] = useState<{ at: Element; post: Post } | null>(null)
+  const [editing, setEditing] = useState<Post | null>(null)
+  const [step, setStep] = useState<'text' | 'delete'>('text')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
@@ -36,7 +37,7 @@ export function Posts({ name, logo, lang, adding }: { name: string; logo?: strin
       await work()
       if (gone) setOpen(null)
       await refresh()
-      setMenu(null)
+      setEditing(null)
     } catch (err) { toast(apiError(err) ?? tr(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
   const patch = (p: Post, body: { caption?: string; pinned?: boolean }) => void change(() => api.patch(`/admin/posts/${p.id}`, body))
@@ -53,26 +54,24 @@ export function Posts({ name, logo, lang, adding }: { name: string; logo?: strin
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) chosen(f) }} />
       {file && <NewPost file={file} lang={lang} onClose={() => setFile(null)} onDone={() => { setFile(null); toast(tr(lang, 'postDone')); void refresh() }} />}
       {open && <PostView posts={posts} at={open} name={name} logo={logo} lang={lang} onClose={() => setOpen(null)}
-        tools={(p) => <button type="button" className="a-ic" aria-label={tr(lang, 'postMore')} onClick={() => { setStep('menu'); setText(p.caption ?? ''); setMenu(p) }}><Icon n="more" className="a-more" /></button>} />}
-      {menu && (
-        <Sheet title={tr(lang, step === 'delete' ? 'delPost' : step === 'text' ? 'editText' : 'postMore')} onClose={() => { if (!busy) setMenu(null) }}>
-          {step === 'menu' && (
-            <div>
-              <Row icon="edit" title={tr(lang, 'editText')} onClick={() => setStep('text')} />
-              <Row icon="tack" title={tr(lang, menu.pinned ? 'unpinIt' : 'pinIt')} onClick={() => { if (!busy) patch(menu, { pinned: !menu.pinned }) }} />
-              <Row icon="trash" danger title={tr(lang, 'deleteW')} onClick={() => setStep('delete')} />
-            </div>
-          )}
+        tools={(p) => <button type="button" className="a-ic" aria-label={tr(lang, 'postMore')} aria-haspopup="menu" onClick={(e) => setMore({ at: e.currentTarget, post: p })}><Icon n="more" className="a-more" /></button>} />}
+      {more && <Menu at={more.at} label={tr(lang, 'postMore')} onClose={() => setMore(null)} items={[
+        { icon: 'edit', title: tr(lang, 'editText'), onClick: () => { setStep('text'); setText(more.post.caption ?? ''); setEditing(more.post) } },
+        { icon: 'tack', title: tr(lang, more.post.pinned ? 'unpinIt' : 'pinIt'), disabled: busy, onClick: () => patch(more.post, { pinned: !more.post.pinned }) },
+        { icon: 'trash', title: tr(lang, 'deleteW'), danger: true, onClick: () => { setStep('delete'); setEditing(more.post) } },
+      ]} />}
+      {editing && (
+        <Sheet title={tr(lang, step === 'delete' ? 'delPost' : 'editText')} onClose={() => { if (!busy) setEditing(null) }}>
           {step === 'text' && (
             <>
               <Area label={tr(lang, 'captionL')} autoFocus value={text} maxLength={1000} disabled={busy} onChange={(e) => setText(e.target.value)} />
-              <button type="button" className="a-btn lg" disabled={busy} onClick={() => patch(menu, { caption: text })}>{tr(lang, busy ? 'saving' : 'saveChanges')}</button>
+              <button type="button" className="a-btn lg" disabled={busy} onClick={() => patch(editing, { caption: text })}>{tr(lang, busy ? 'saving' : 'saveChanges')}</button>
             </>
           )}
           {step === 'delete' && (
             <>
-              <button type="button" className="a-btn danger" disabled={busy} onClick={() => void change(() => api.delete(`/admin/posts/${menu.id}`), true)}>{tr(lang, 'deleteW')}</button>
-              <button type="button" className="a-btn soft" disabled={busy} onClick={() => setStep('menu')}>{tr(lang, 'back')}</button>
+              <button type="button" className="a-btn danger" disabled={busy} onClick={() => void change(() => api.delete(`/admin/posts/${editing.id}`), true)}>{tr(lang, 'deleteW')}</button>
+              <button type="button" className="a-btn soft" disabled={busy} onClick={() => setEditing(null)}>{tr(lang, 'back')}</button>
             </>
           )}
         </Sheet>

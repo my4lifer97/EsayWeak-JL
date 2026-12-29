@@ -8,7 +8,8 @@ export const SITE_URL = 'https://torlink.esayweek.co.il'
 
 // Facts on one line with dots between. Each keeps its own direction, so a Hebrew city can't pull the
 // number after it to the wrong side in English, nor an English name in Hebrew.
-export const dots = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).map((p) => `\u2068${p}\u2069`).join(' · ')
+// A part made by dots() stays as it is: isolated twice, it would lose its right-to-left order.
+export const dots = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).map((p) => (p!.startsWith('\u2068') ? p : `\u2068${p}\u2069`)).join(' · ')
 
 export const isRtl = (lang: string) => lang === 'AR' || lang === 'HE'
 

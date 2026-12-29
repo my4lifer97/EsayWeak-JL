@@ -223,9 +223,32 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
 - **Near you**: `POST /api/businesses/near` (body, so the position is not in logged addresses; never stored). A business
   without its own point (`Latitude`/`Longitude`, or a map link with coordinates) counts from its city's centre
   (`PlaceFinder`) and is marked approximate. Migration `AddBusinessPage`, `docs/add-business-page.sql`.
+- **Customer lists** (owner, 2026-12-26): my places are ordered by when they were booked, newest first (`useMyPlaces`,
+  `CustomerAppointmentDto.CreatedAt`). `/browse` opens on My businesses (followed); Other businesses is `?tab=other`,
+  both take `near=1`, `type`, `city` (no sorting choice: the owner did not want "Top rated").
+- **Search** (`/account/search`, `customer/Search.tsx`; the one field on both lists opens it): by name, city or kind.
+  No map inside the app (owner, 2026-12-29): Directions opens Google Maps or Waze (`waysTo` in `customer/place.ts`).
+  `POST /api/businesses/map` answers a text, a city or the followed ones (`mine`), from `PlaceFinder` only: nothing is
+  looked up outside. Our server gets the customer's position rounded to ~100 m. A city matches in every spelling
+  (`PlaceFinder.NamesOf`).
+- **Notifications** tab (`shared/Notifications.tsx`, `side`), for both sides: the newest automatic messages.
+  What happened to a booking is only here, never in the chat (owner, 2026-12-27), with its answer buttons (coming, move,
+  cancel, book the freed time, decide, book again). The chat and the Chats list keep only what people wrote and the `talk*`
+  messages (`AppChatService.InChat`), which are not notifications; reading one of the two leaves the other unread.
+  Customer `GET /api/customer/notifications`; owner `GET /api/admin/app-notifications`, only what customers did.
+  `unread-count` says how many are `notices`; they are counted on that tab, not on Chats. The customer's Profile
+  opens from the picture on Home.
+- **Customer Home** order: next booking, Quick book + Businesses, `GET /api/customer/feed` (new posts of followed
+  businesses), my places, near you. No search box there. **Booking** opens on the first day with a free time.
+- **Owner Today**: a new owner sees what is missing (services, hours) first; at most two requests to talk are open.
+- **Owner screens kept short** (owner, 2026-12-26): `owner/Hours.tsx` replaces the website's `SchedulePage` in the app: one
+  line a day (edits the Default preset), days off (a holiday is one row), special hours (`PresetEditorModal` with
+  `words`). `owner/Customers.tsx` (`GET /api/admin/customers`, `appointments?customerId=`) lists who booked, with visits;
+  hidden on a server without the endpoint. `ServicesPage app`: a tap opens a service, one name is enough. `Shared`
+  takes a `title`, and Reviews / Recurring an `empty` view, from the app. A page without photos gets `Cover`.
 - An app `Sheet` is drawn at the end of `.a-app` (portal): inside a sticky bar it lies under the tabs.
 - Look: `app.css` (`.a-*` classes, colour tokens for dark and light), imported before `index.css` so
-  Tailwind utilities win. Schedule, services, recurring, reviews, support, legal and the platform-admin pages
+  Tailwind utilities win. Services, recurring, reviews, support, legal and the platform-admin pages
   are the website's own components inside `.a-legacy`, which only restyles them. A change to them shows in both.
 - No phone-system windows (owner, 2026-12-26): `Pickers.tsx` catches taps on every `<input type="date|time">` and
   `<select>` in the app and opens the app's own sheet, shows its own message for an empty required field, and has
@@ -242,10 +265,15 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   (optionally with the services list), the customer's own end, or a day without a message. The page and the lists carry
   `talk`: `none`, `asked`, `open`. Automatic booking messages and their buttons don't need an open chat. The
   request also goes to the Inquiry email / WhatsApp the owner chose. Migration `AddChatTalks`, `docs/add-chat-talks.sql`.
-- **Automatic chat messages** (`AppChatNotices`): every booking, move, cancellation, cancel request and answer,
+- **Talking on or off** (owner, 2026-12-26): `Business.ChatbotInquiryEnabled`, the same switch as WhatsApp questions, off until
+  the owner turns it on (`owner/Settings.tsx` `ChatSettings`). Off: nobody can ask (`mayAsk`, `takesMessages`), open chats end
+  (`CloseAllAsync`), booking messages go on. No suggested replies above the message box. `InquiryNotifyViaWhatsApp` and
+  `CancelApprovalNotifyViaWhatsApp` reach the owner's private WhatsApp also when they use the app (`AddOwnerWhatsApp`: from
+  the business's linked number, else the platform's).
+- **Automatic messages** (`AppChatNotices`): every booking, move, cancellation, cancel request and answer,
   reminder and freed waitlist time is one `AppChatMessage` with a `Kind`. Both sides read the same row, each in
   its own words (`AppChatNotices.Texts`, `push.*` / `chat.*` in `I18nService`) and language (`X-Lang`); the
-  server says which buttons still apply (`notice.actions`) and only the newest message of a booking has them.
+  server says which buttons still apply (`actions`) and only the newest message of a booking has them.
   A new kind of customer/owner message goes there too, not only to WhatsApp.
 - **App or WhatsApp**: someone who loaded their chats in the last 30 days (`CustomerAccount.AppSeenAt`,
   `Business.AppSeenAt`) is told in the app and gets no WhatsApp; everyone else still does when a number is
@@ -259,6 +287,11 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   notifications, because the plugin crashes Android on register.
 - **Sign-in codes by SMS**: `SendySmsSender` (`Sendy:ApiKey`, `Sendy:From`) or `TwilioOtpSender`; used when no
   WhatsApp number could send. Without either, codes can't be delivered.
+- **Alert contacts are confirmed with a code** (`OwnerContactService`, `POST /api/admin/contact-codes` and `/verify`,
+  `components/admin/ContactCode.tsx` on the website and in the app): `PATCH /admin/settings` refuses a new Inquiry or
+  CancelApproval phone/email without one. The proof is a consumed `BusinessEmailOtp` row under a `contact:` key, so no
+  table was added. Contacts saved earlier and the account's email need none. Changing the business phone doesn't move
+  alerts that fell back to it: they stay on the old number, or go to email when there was none.
 
 ### Back navigation (customer pages)
 `frontend/src/components/BackButton.tsx` — browser-history back (`navigate(-1)`), not a fixed

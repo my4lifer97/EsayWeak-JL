@@ -12,16 +12,16 @@ import { dots } from '../util'
 import { typeLabel, useBusiness, useMyPlaces, useTypes, type BusinessResult, type MyPlace } from './data'
 import { Nothing } from './parts'
 
-// Quick book: tap one of my businesses, tap the service, then only the day and hour are left.
+// Quick book: the business I booked with last is already open, so tap the service and only the day and hour are left.
 export default function Quick() {
   const { language: lang } = useCustomerAuth()
   // The open business stays in the address, so Back from the times returns to it.
   const [params, setParams] = useSearchParams()
-  const open = params.get('b') ?? ''
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   useEffect(() => { const timer = setTimeout(() => setQuery(text.trim()), 300); return () => clearTimeout(timer) }, [text])
   const mine = useMyPlaces()
+  const open = params.get('b') ?? mine.places[0]?.slug
   const { data: types } = useTypes()
   const search = useQuery({
     queryKey: ['business-search', 'quick', query],
@@ -31,7 +31,7 @@ export default function Quick() {
   const has = (name: string) => name.toLowerCase().includes(text.trim().toLowerCase())
   const list = mine.places.filter((p) => has(p.name))
   const others = text.trim() ? (search.data ?? []).filter((b) => !mine.places.some((p) => p.slug === b.slug)) : []
-  const toggle = (slug: string) => setParams(open === slug ? {} : { b: slug }, { replace: true })
+  const toggle = (slug: string) => setParams({ b: open === slug ? '' : slug }, { replace: true })
   const row = (p: MyPlace, sub: string) => <Pick key={p.slug} p={p} sub={sub} open={open === p.slug} lang={lang} onToggle={() => toggle(p.slug)} />
 
   return (

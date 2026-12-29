@@ -17,13 +17,21 @@ export async function openExternal(url: string): Promise<void> {
   }
 }
 
+// Opens a link in the phone's own app for it (Google Maps, Waze), or in the browser when it isn't
+// installed. openExternal shows a web page over the app even when the phone has the app.
+export function openInItsApp(url: string): void {
+  // Capacitor hands an address of another site to the phone; the page itself stays where it is.
+  if (isNativeApp()) window.location.href = url
+  else window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 // Wires the app shell once, at startup (main.tsx). Does nothing on the website.
 //  - Android back button: close an open sheet, else back in history, or leave the app on the first screen.
 //  - Links: a link to another site (maps, photos on the API host, wa.me) or with target="_blank"
 //    can't open a new tab inside the app's WebView, so it goes to openExternal; a target="_blank"
 //    link to one of our own pages (terms, privacy) opens in place instead.
 //  - The "native-app" class on <html> lets CSS keep content clear of the status bar.
-export async function setUpNativeApp(navigate: (path: string) => void): Promise<void> {
+export async function setUpNativeApp(navigate: (path: string) => void, onResume?: () => void): Promise<void> {
   if (!isNativeApp()) return
   document.documentElement.classList.add('native-app')
   // On iPhone, env(safe-area-inset-*) only has values with viewport-fit=cover; the website's tag stays
@@ -35,6 +43,7 @@ export async function setUpNativeApp(navigate: (path: string) => void): Promise<
   }
 
   const { App } = await import('@capacitor/app')
+  if (onResume) await App.addListener('resume', onResume)
   await App.addListener('backButton', ({ canGoBack }) => {
     // An open sheet takes it first (app/ui.tsx).
     if (!window.dispatchEvent(new Event('app-back', { cancelable: true }))) return

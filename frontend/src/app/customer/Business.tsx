@@ -9,11 +9,11 @@ import Icon from '../icons'
 import { PostGrid, PostView } from '../shared/Posts'
 import { tr } from '../strings'
 import { dots } from '../util'
-import { Head, LoadFailed, Loading, useBack } from '../ui'
+import { Head, LoadFailed, Loading, Menu, useBack } from '../ui'
 import { typeLabel, useBookings, useBusiness, usePosts, useTypes, isOpen, type Appointment, type Business as BusinessInfo, type Item } from './data'
 import { Visit } from './Bookings'
 import { Nothing, useFollow } from './parts'
-import { hasPlace, openMap } from './place'
+import { hasPlace, waysTo } from './place'
 import { Front, Offers } from './Storefront'
 
 export const meta = (i: Pick<Item, 'durationMinutes' | 'price'>, lang: string) =>
@@ -28,6 +28,15 @@ export default function Business() {
   const { data: b, isLoading, error, refetch } = useBusiness(slug)
   const { data: types } = useTypes()
   const { toggle, busy } = useFollow()
+  const navigate = useNavigate()
+  // The Book button stays at hand once the one at the top has been scrolled away.
+  const acts = useRef<HTMLDivElement>(null)
+  const [low, setLow] = useState(false)
+  useEffect(() => {
+    const seen = () => setLow((acts.current?.getBoundingClientRect().bottom ?? 999) < 70)
+    window.addEventListener('scroll', seen, { passive: true })
+    return () => window.removeEventListener('scroll', seen)
+  }, [])
   const reviews = useRef<HTMLDivElement>(null)
   useEffect(() => { if (b && hash === '#reviews') reviews.current?.scrollIntoView?.() }, [b, hash])
 
@@ -36,13 +45,13 @@ export default function Business() {
     return (
       <div className="a-screen">
         <Head lang={lang} back="/browse" />
-        {isLoading ? <Loading lang={lang} /> : missing ? <p className="a-mu text-center py-10">{tr(lang, 'noBusinessesMatch')}</p> : <LoadFailed lang={lang} onRetry={() => void refetch()} />}
+        {isLoading ? <Loading lang={lang} /> : missing ? <Nothing icon="shop" title={tr(lang, 'noBiz')} action={<button type="button" className="a-btn" onClick={() => navigate('/browse?tab=other')}>{tr(lang, 'findPlace')}</button>} /> : <LoadFailed lang={lang} onRetry={() => void refetch()} />}
       </div>
     )
   }
 
   const tabs = [
-    ...(b.postCount === undefined ? [] : [['posts', 'grid', 'tabPosts'] as const]),
+    ...(!b.postCount ? [] : [['posts', 'grid', 'tabPosts'] as const]),
     ['services', 'tag', 'services'] as const,
     ...(isAuthenticated ? [['visits', 'cal', 'tabVisits'] as const] : []),
     ['info', 'info', 'tabInfo'] as const,
@@ -53,10 +62,10 @@ export default function Business() {
   const books = b.acceptsBookings !== false && b.items.some((i) => i.isBookable)
 
   return (
-    <div className="a-screen">
+    <div className={`a-screen ${books ? 'barred' : ''}`}>
       <Head lang={lang} back={back} title={b.name} />
       <Front b={b} lang={lang} sub={dots(typeLabel(types, b.businessTypeKey, lang), b.city)} books={books} busy={busy}
-        onFollow={() => void toggle(b.slug, b.isFollowed)} onPosts={() => show('posts')} onReviews={() => show('info')} />
+        onFollow={() => void toggle(b.slug, b.isFollowed)} onPosts={() => show('posts')} onReviews={() => show('info')} acts={acts} />
       <div className="a-tabs" role="tablist" aria-label={b.name}>
         {tabs.map(([k, icon, label]) => (
           <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls="tab-body" onClick={() => show(k)}><Icon n={icon} s={21} />{tr(lang, label)}</button>
@@ -76,6 +85,7 @@ export default function Business() {
           </>
         )}
       </div>
+      {books && low && <div className="a-bar"><button type="button" className="a-btn lg" onClick={() => navigate(`/${b.slug}/book`)}><Icon n="cal" s={20} />{tr(lang, 'bookBtn')}</button></div>}
     </div>
   )
 }
@@ -83,7 +93,9 @@ export default function Business() {
 function Posts({ b, lang, books }: { b: BusinessInfo; lang: string; books: boolean }) {
   const navigate = useNavigate()
   const { data = [], isLoading, isLoadingError, refetch } = usePosts(b.slug, !!b.postCount)
-  const [open, setOpen] = useState<string | null>(null)
+  // From the new posts on Home: that one opens right away.
+  const [params] = useSearchParams()
+  const [open, setOpen] = useState<string | null>(params.get('post'))
   if (isLoading) return <Loading lang={lang} />
   if (isLoadingError) return <LoadFailed lang={lang} onRetry={() => void refetch()} />
   if (data.length === 0) return <Nothing icon="cam" title={tr(lang, 'noPosts')} sub={tr(lang, 'noPostsC')} />
@@ -135,12 +147,16 @@ export function Hours({ b, lang }: { b: BusinessInfo; lang: string }) {
 }
 
 export function Place({ b, lang }: { b: BusinessInfo; lang: string }) {
+  const [ways, setWays] = useState<Element | null>(null)
   if (!hasPlace(b)) return null
   return (
-    <button type="button" className="a-card flex items-center gap-3" onClick={() => openMap(b)}>
+    <>
+    <button type="button" className="a-card flex items-center gap-3" aria-haspopup="menu" onClick={(e) => setWays(e.currentTarget)}>
       <Icon n="pin" className="a-ac" />
       <span className="flex-1 min-w-0"><bdi className="block wrap-anywhere">{[b.addressLine, b.city].filter(Boolean).join(', ') || tr(lang, 'viewOnMap')}</bdi><span className="a-mu">{tr(lang, 'directions')}</span></span>
       <Icon n="next" s={18} flip className="opacity-60" />
     </button>
+    {ways && <Menu at={ways} label={tr(lang, 'directions')} onClose={() => setWays(null)} items={waysTo(b)} />}
+    </>
   )
 }

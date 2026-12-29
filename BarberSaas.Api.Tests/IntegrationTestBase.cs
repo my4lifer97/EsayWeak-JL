@@ -95,6 +95,16 @@ public abstract class IntegrationTestBase : IDisposable
         Factory.Dispose();
         GC.SuppressFinalize(this);
     }
+
+    // Puts an alert phone or email of the signed-in owner in the state of a typed code, without
+    // sending one (ContactCodeTests covers the real way).
+    protected async Task ConfirmContact(string? phone = null, string? email = null)
+    {
+        var me = (await Client.GetFromJsonAsync<SettingsDto>("/api/admin/settings"))!.Id;
+        using var db = Db();
+        db.BusinessEmailOtps.Add(new() { Email = $"contact:{me}:{OwnerContactService.Clean(phone ?? email, email is not null)}", Consumed = true });
+        await db.SaveChangesAsync();
+    }
 }
 
 public record WhatsAppLoginResult(string Token, string CustomerId, string Name, string FamilyName, string Phone, string BusinessSlug, string ItemId);

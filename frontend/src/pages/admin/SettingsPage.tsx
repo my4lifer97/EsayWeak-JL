@@ -7,6 +7,7 @@ import { ar, he, enUS } from 'date-fns/locale'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { t } from '../../lib/i18n'
+import ContactCode from '../../components/admin/ContactCode'
 import { mediaUrl } from '../../lib/media'
 import ThemeToggle from '../../components/ThemeToggle'
 import { useTheme } from '../../lib/theme'
@@ -24,6 +25,7 @@ type BusinessSettings = {
   cancelApprovalNotifyViaEmail: boolean
   cancelApprovalEmail: string | null
   ownerEmail: string
+  contactCodes?: boolean; inquiryWhatsAppNumber?: string | null; inquiryEmail?: string | null
   city: string | null
   addressLine: string | null
   mapUrl: string | null
@@ -176,7 +178,9 @@ export default function SettingsPage() {
       setLang(form.language)
       updateUserName(form.name)
       setSaved(true); setTimeout(() => setSaved(false), 2000)
-      queryClient.invalidateQueries({ queryKey: ['settings'] })
+      await queryClient.invalidateQueries({ queryKey: ['settings'] })
+      // With a new business phone the server keeps the alerts on the old number, so the form is read again.
+      if (form.phone !== (business?.phone ?? '')) setInitializedFor(null)
     } catch (err) {
       const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error
       setError(msg || t(lang, 'failedToSave'))
@@ -427,6 +431,10 @@ export default function SettingsPage() {
                       onChange={(e) => setCancelApprovalWhatsAppNumber(e.target.value)}
                       placeholder={form.phone || t(lang, 'inquiryWhatsAppNumberPlaceholder')}
                       className="w-full bg-cream border border-line rounded-lg px-3 py-2.5 text-ink placeholder-muted focus:outline-none focus:ring-2 focus:ring-coral" />
+                    {business?.contactCodes && (
+                      <ContactCode lang={lang} kind="phone" value={cancelApprovalWhatsAppNumber || business.phone}
+                        known={[business.cancelApprovalWhatsAppNumber, business.inquiryWhatsAppNumber, business.cancelApprovalNotifyViaWhatsApp && !business.cancelApprovalWhatsAppNumber ? business.phone : null]} />
+                    )}
                     {!business?.whatsAppNumber && (
                       <p className="text-amber-700 dark:text-amber-400 text-xs">{t(lang, 'cancelApprovalNeedsBotNumber')}</p>
                     )}
@@ -443,6 +451,9 @@ export default function SettingsPage() {
                     onChange={(e) => setCancelApprovalEmail(e.target.value)}
                     placeholder={business?.ownerEmail || t(lang, 'inquiryEmailPlaceholder')}
                     className="w-full bg-cream border border-line rounded-lg px-3 py-2.5 text-ink placeholder-muted focus:outline-none focus:ring-2 focus:ring-coral" />
+                )}
+                {cancelApprovalNotifyViaEmail && business?.contactCodes && (
+                  <ContactCode lang={lang} kind="email" value={cancelApprovalEmail} known={[business.cancelApprovalEmail, business.inquiryEmail, business.ownerEmail]} />
                 )}
                 <p className="text-muted text-xs">{t(lang, 'cancelApprovalContactHint')}</p>
                 {!cancelApprovalNotifyViaWhatsApp && !cancelApprovalNotifyViaEmail && (

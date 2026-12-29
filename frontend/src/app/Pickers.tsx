@@ -1,21 +1,23 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { addMonths, format, getDaysInMonth, isValid, parseISO, startOfMonth } from 'date-fns'
+import { useEffect, useState, type ReactNode } from 'react'
+import { addMonths, format, getDaysInMonth, isValid, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { dateLocale } from '../lib/dateLocale'
-import { openExternal } from '../lib/native'
-import Icon, { type IconName } from './icons'
+import { openInItsApp } from '../lib/native'
+import Icon from './icons'
 import { tr, type AnyKey } from './strings'
-import { Row, Sheet, toast } from './ui'
+import { Menu, Pop, toast, type MenuItem } from './ui'
 
 // The app's own date, time, list and share windows, in place of the phone's. Pages keep their
 // ordinary <input type="date">, <input type="time"> and <select> (most are shared with the website,
-// which keeps the browser's own); inside the app a tap on one opens a sheet here instead.
+// which keeps the browser's own); inside the app a tap on one opens a small card or menu
+// beside it instead.
 
 type Field = HTMLInputElement | HTMLSelectElement
-type Open = { kind: 'date'; el: HTMLInputElement; title?: string } | { kind: 'time'; el: HTMLInputElement; title?: string } | { kind: 'list'; el: HTMLSelectElement; title?: string } | { kind: 'share'; url: string; title: string }
+type Open = { kind: 'date'; el: HTMLInputElement; title?: string } | { kind: 'time'; el: HTMLInputElement; title?: string } | { kind: 'list'; el: HTMLSelectElement; title?: string } | { kind: 'share'; el: Element; url: string; title: string }
 
 const FIELDS = 'input[type="date"], input[type="time"]'
 const SHARE = 'app-share'
-export const shareLink = (url: string, title: string) => window.dispatchEvent(new CustomEvent(SHARE, { detail: { url, title } }))
+// el: the button, which the ways to share come out of.
+export const shareLink = (el: Element, url: string, title: string) => window.dispatchEvent(new CustomEvent(SHARE, { detail: { el, url, title } }))
 
 function fieldOf(target: EventTarget | null): Field | null {
   if (!(target instanceof Element)) return null
@@ -97,7 +99,7 @@ export default function Pickers({ lang }: { lang: string }) {
       el.scrollIntoView({ block: 'center' })
     }
     const fixed = (e: Event) => (e.target as Element).removeAttribute?.('aria-invalid')
-    const share = (e: Event) => setOpen({ kind: 'share', ...(e as CustomEvent<{ url: string; title: string }>).detail })
+    const share = (e: Event) => setOpen({ kind: 'share', ...(e as CustomEvent<{ el: Element; url: string; title: string }>).detail })
 
     document.addEventListener('mousedown', press, true)
     document.addEventListener('click', click, true)
@@ -120,7 +122,7 @@ export default function Pickers({ lang }: { lang: string }) {
   useEffect(() => {
     const onBack = (e: Event) => {
       const dialog = [...document.querySelectorAll('.a-app .fixed.inset-0')].at(-1)
-      if (!dialog || document.querySelector('.a-sheet')) return
+      if (!dialog || document.querySelector('.a-sheet, .a-pop')) return
       e.preventDefault()
       const x = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === '✕')
       if (x) x.click()
@@ -142,30 +144,40 @@ export default function Pickers({ lang }: { lang: string }) {
   const close = () => { setOpen(null); if (open.kind !== 'share') open.el.focus({ preventScroll: true }) }
   const pick = (value: string) => { if (open.kind !== 'share' && open.el.isConnected) setValue(open.el, value); close() }
 
-  let title = open.title, body: ReactNode
-  if (open.kind === 'date') { title ??= tr(lang, 'pickDate'); body = <DatePick lang={lang} el={open.el} onPick={pick} /> }
-  else if (open.kind === 'time') { title ??= tr(lang, 'pickTime'); body = <TimePick lang={lang} value={open.el.value} onPick={pick} /> }
-  else if (open.kind === 'list') { title ??= tr(lang, 'pickAny'); body = <ListPick el={open.el} title={title} onPick={pick} /> }
-  else { title = tr(lang, 'shareLink'); body = <Share lang={lang} url={open.url} title={open.title} onDone={close} /> }
-  return <Sheet over title={title} onClose={close}>{body}</Sheet>
+  if (open.kind === 'list') return <Menu over at={open.el} label={open.title ?? tr(lang, 'pickAny')} onClose={close} items={listItems(open.el, pick)} />
+  if (open.kind === 'share') return <Menu over at={open.el} label={tr(lang, 'shareLink')} onClose={close} items={shareItems(lang, open.url, open.title)} />
+  const date = open.kind === 'date'
+  const title = open.title ?? tr(lang, date ? 'pickDate' : 'pickTime')
+  return (
+    <Pop over wide at={open.el} label={title} onClose={close}>
+      {date ? <DatePick lang={lang} value={open.el.value} min={open.el.min} max={open.el.max} canClear={!open.el.required} onPick={pick} /> : <TimePick lang={lang} value={open.el.value} onPick={pick} />}
+    </Pop>
+  )
 }
 
-function DatePick({ lang, el, onPick }: { lang: string; el: HTMLInputElement; onPick: (v: string) => void }) {
+type DatePickProps = {
+  lang: string; value: string; min?: string; max?: string; canClear?: boolean; onPick: (v: string) => void
+  // For the owner's calendar: the chosen day's whole week is marked, and so are the days with bookings.
+  week?: boolean; marked?: Set<string>; onMonth?: (first: Date) => void; children?: ReactNode
+}
+
+export function DatePick({ lang, value, min = '', max = '', canClear, onPick, week, marked, onMonth, children }: DatePickProps) {
   const today = format(new Date(), 'yyyy-MM-dd')
-  const { value, min, max } = el
   const [month, setMonth] = useState(() => {
     const at = parseISO(value || (min > today ? min : today))
     return startOfMonth(isValid(at) ? at : new Date())
   })
+  const go = (by: number) => { const to = addMonths(month, by); setMonth(to); onMonth?.(to) }
+  const chosenWeek = week && value ? format(startOfWeek(parseISO(value)), 'yyyy-MM-dd') : ''
   const locale = dateLocale(lang)
   const ym = format(month, 'yyyy-MM')
   const allowed = (d: string) => (!min || d >= min) && (!max || d <= max)
   return (
     <>
       <div className="flex items-center">
-        <button type="button" className="a-ic -ms-3" aria-label={tr(lang, 'monthBefore')} disabled={!!min && ym <= min.slice(0, 7)} onClick={() => setMonth(addMonths(month, -1))}><Icon n="back" flip /></button>
+        <button type="button" className="a-ic -ms-3" aria-label={tr(lang, 'monthBefore')} disabled={!!min && ym <= min.slice(0, 7)} onClick={() => go(-1)}><Icon n="back" flip /></button>
         <p className="flex-1 text-center font-semibold text-[17px]" aria-live="polite">{format(month, 'LLLL yyyy', { locale })}</p>
-        <button type="button" className="a-ic -me-3" aria-label={tr(lang, 'monthAfter')} disabled={!!max && ym >= max.slice(0, 7)} onClick={() => setMonth(addMonths(month, 1))}><Icon n="next" flip /></button>
+        <button type="button" className="a-ic -me-3" aria-label={tr(lang, 'monthAfter')} disabled={!!max && ym >= max.slice(0, 7)} onClick={() => go(1)}><Icon n="next" flip /></button>
       </div>
       <div className="a-cal">
         {/* 4 January 2026 was a Sunday. */}
@@ -174,14 +186,15 @@ function DatePick({ lang, el, onPick }: { lang: string; el: HTMLInputElement; on
           const day = `${ym}-${String(i + 1).padStart(2, '0')}`
           return (
             <button key={day} type="button" style={i === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined} disabled={!allowed(day)}
-              className={`${day === value ? 'on' : ''} ${day === today ? 'now' : ''}`} aria-pressed={day === value} aria-current={day === today ? 'date' : undefined}
-              aria-label={format(parseISO(day), 'd MMMM yyyy', { locale })} onClick={() => onPick(day)}>{i + 1}</button>
+              className={`${day === value ? 'on' : ''} ${day === today ? 'now' : ''} ${chosenWeek && format(startOfWeek(parseISO(day)), 'yyyy-MM-dd') === chosenWeek ? 'wk' : ''}`} aria-pressed={day === value} aria-current={day === today ? 'date' : undefined}
+              aria-label={format(parseISO(day), 'd MMMM yyyy', { locale })} onClick={() => onPick(day)}>{i + 1}{marked?.has(day) && <i />}</button>
           )
         })}
       </div>
       <div className="flex gap-3">
-        {value && !el.required && <button type="button" className="a-btn soft flex-1" onClick={() => onPick('')}>{tr(lang, 'clearIt')}</button>}
+        {value && canClear && <button type="button" className="a-btn soft flex-1" onClick={() => onPick('')}>{tr(lang, 'clearIt')}</button>}
         {allowed(today) && <button type="button" className="a-btn soft flex-1" onClick={() => onPick(today)}>{tr(lang, 'today')}</button>}
+        {children}
       </div>
     </>
   )
@@ -218,41 +231,21 @@ function TimePick({ lang, value, onPick }: { lang: string; value: string; onPick
   )
 }
 
-function ListPick({ el, title, onPick }: { el: HTMLSelectElement; title: string; onPick: (v: string) => void }) {
+function listItems(el: HTMLSelectElement, pick: (v: string) => void): MenuItem[] {
   // A page's "choose…" line is a prompt, not a choice; once something is chosen it can undo it.
-  const options = [...el.options].filter((o) => !(o.value === '' && (el.required || /^[—-]?$/.test(o.text.trim()) || (o.selected && 'prompt' in o.dataset))))
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => { box.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'nearest' }) }, [])
-  return (
-    <div ref={box} role="radiogroup" aria-label={title} className="a-options">
-      {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.selected} disabled={o.disabled} onClick={() => onPick(o.value)}>
-          <span className="flex-1 min-w-0 wrap-anywhere"><bdi>{o.text}</bdi></span>
-          {o.selected && <Icon n="check" />}
-        </button>
-      ))}
-    </div>
-  )
+  return [...el.options].filter((o) => !(o.value === '' && (el.required || /^[—-]?$/.test(o.text.trim()) || (o.selected && 'prompt' in o.dataset))))
+    .map((o) => ({ key: o.value, title: <bdi>{o.text}</bdi>, on: o.selected, disabled: o.disabled, onClick: () => pick(o.value) }))
 }
 
-function Share({ lang, url, title, onDone }: { lang: string; url: string; title: string; onDone: () => void }) {
+function shareItems(lang: string, url: string, title: string): MenuItem[] {
   const text = encodeURIComponent(`${title}\n${url}`), link = encodeURIComponent(url)
-  const go = (to: string) => () => { onDone(); if (to.startsWith('http')) void openExternal(to); else window.location.href = to }
-  async function copy() {
-    onDone()
-    try { await navigator.clipboard.writeText(url); toast(tr(lang, 'copied')) } catch { toast(url) }
-  }
-  const ways: [IconName, string, () => void][] = [
-    ['doc', tr(lang, 'copyLink'), () => void copy()],
-    ['chat', 'WhatsApp', go(`https://wa.me/?text=${text}`)],
-    ['phone', tr(lang, 'viaSms'), go(`sms:?body=${text}`)],
-    ['mail', tr(lang, 'viaMail'), go(`mailto:?subject=${encodeURIComponent(title)}&body=${link}`)],
-    ['globe', 'Facebook', go(`https://www.facebook.com/sharer/sharer.php?u=${link}`)],
+  const go = (to: string) => () => { if (to.startsWith('http')) openInItsApp(to); else window.location.href = to }
+  async function copy() { try { await navigator.clipboard.writeText(url); toast(tr(lang, 'copied')) } catch { toast(url) } }
+  return [
+    { icon: 'doc', title: tr(lang, 'copyLink'), onClick: () => void copy() },
+    { icon: 'chat', title: 'WhatsApp', onClick: go(`https://wa.me/?text=${text}`) },
+    { icon: 'phone', title: tr(lang, 'viaSms'), onClick: go(`sms:?body=${text}`) },
+    { icon: 'mail', title: tr(lang, 'viaMail'), onClick: go(`mailto:?subject=${encodeURIComponent(title)}&body=${link}`) },
+    { icon: 'globe', title: 'Facebook', onClick: go(`https://www.facebook.com/sharer/sharer.php?u=${link}`) },
   ]
-  return (
-    <>
-      <p className="a-mu wrap-anywhere" dir="ltr">{url.replace(/^https?:\/\//, '')}</p>
-      <div>{ways.map(([icon, name, onClick]) => <Row key={name} icon={icon} title={name} onClick={onClick} />)}</div>
-    </>
-  )
 }

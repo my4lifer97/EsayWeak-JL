@@ -16,25 +16,30 @@ import Book from './customer/Book'
 import { Booking, Bookings, DeleteAccount, Following, Thread } from './customer/Bookings'
 import Business from './customer/Business'
 import Login from './customer/Login'
+import Notifications from './shared/Notifications'
 import Quick from './customer/Quick'
 import { Chats, Find, Home, Me } from './customer/Tabs'
 import { Appointment, Appointments } from './owner/Appointments'
 import { OwnerLogin, RequestAccount } from './owner/Auth'
 import Calendar from './owner/Calendar'
 import { OwnerChats, OwnerThread } from './owner/Chats'
+import { CustomerCard, Customers } from './owner/Customers'
+import Hours from './owner/Hours'
 import Hub from './owner/Hub'
-import { AlertSettings, BookingSettings, InfoSettings, PlanSettings, SettingsMenu } from './owner/Settings'
+import { AlertSettings, BookingSettings, ChatSettings, InfoSettings, PlanSettings, SettingsMenu } from './owner/Settings'
 import Today from './owner/Today'
-import { openTappedPush } from './push'
+import { PushBanner } from './PushBanner'
+import { listenForPush } from './push'
 import { CustomerOnly, Frame, OwnerOnly, ScrollTop, Shared, Tabs } from './shell'
+import Search from './customer/Search'
 import Start from './Start'
+import { NoReviews, NoSeries } from './owner/Empty'
 import { ToastHost } from './ui'
 
 // Shared with the website, shown in the app's colours (app.css, .a-legacy).
 const ForgotPassword = lazyPage(() => import('../pages/admin/ForgotPasswordPage'))
 const SetPassword = lazyPage(() => import('../pages/admin/SetPasswordPage'))
 const Recurring = lazyPage(() => import('../pages/admin/RecurringAppointmentsPage'))
-const Schedule = lazyPage(() => import('../pages/admin/SchedulePage'))
 const Services = lazyPage(() => import('../pages/admin/ServicesPage'))
 const Reviews = lazyPage(() => import('../pages/admin/ReviewsPage'))
 const Support = lazyPage(() => import('../pages/admin/SupportPage'))
@@ -66,7 +71,7 @@ const queryClient = new QueryClient({
 // The app uses the website's own addresses, so links in shared code and in messages lead to the
 // matching app screen. New screens sit under /account and /admin, which no business can be named.
 export const routes = createRoutesFromElements(
-  <Route errorElement={<RouteErrorPage />} element={<><DocumentLanguage /><ScrollTop /><ImpersonationBanner /><ToastHost /><Suspense fallback={null}><Outlet /></Suspense></>}>
+  <Route errorElement={<RouteErrorPage />} element={<><DocumentLanguage /><ScrollTop /><ImpersonationBanner /><ToastHost /><PushBanner /><Suspense fallback={null}><Outlet /></Suspense></>}>
     <Route path="/" element={<Start />} />
 
     <Route element={<Frame side="customer" />}>
@@ -77,10 +82,12 @@ export const routes = createRoutesFromElements(
           <Route path="/account/bookings" element={<Bookings />} />
           <Route path="/browse" element={<Find />} />
           <Route path="/account/chats" element={<Chats />} />
-          <Route path="/account/me" element={<Me />} />
+          <Route path="/account/notifications" element={<Notifications side="customer" />} />
         </Route>
         <Route path="/account/bookings/:id" element={<Booking />} />
+        <Route path="/account/me" element={<Me />} />
         <Route path="/account/quick" element={<Quick />} />
+        <Route path="/account/search" element={<Search />} />
         <Route path="/account/following" element={<Following />} />
         <Route path="/account/chats/:slug" element={<Thread />} />
         <Route path="/:slug/book" element={<Book />} />
@@ -107,6 +114,7 @@ export const routes = createRoutesFromElements(
           <Route path="/admin/dashboard" element={<Today />} />
           <Route path="/admin/calendar" element={<Calendar />} />
           <Route path="/admin/chats" element={<OwnerChats />} />
+          <Route path="/admin/notifications" element={<Notifications side="owner" />} />
           <Route path="/admin/business" element={<Hub />} />
         </Route>
         <Route path="/admin/appointments" element={<Appointments />} />
@@ -117,14 +125,15 @@ export const routes = createRoutesFromElements(
         <Route path="/admin/settings/info" element={<InfoSettings />} />
         <Route path="/admin/settings/booking" element={<BookingSettings />} />
         <Route path="/admin/settings/alerts" element={<AlertSettings />} />
+        <Route path="/admin/settings/chat" element={<ChatSettings />} />
         <Route path="/admin/settings/plan" element={<PlanSettings />} />
-        <Route element={<Shared side="owner" back="/admin/business" />}>
-          <Route path="/admin/recurring" element={<Recurring />} />
-          <Route path="/admin/schedule" element={<Schedule />} />
-          <Route path="/admin/services" element={<Services />} />
-          <Route path="/admin/reviews" element={<Reviews />} />
-          <Route path="/admin/support" element={<Support />} />
-        </Route>
+        <Route path="/admin/schedule" element={<Hours />} />
+        <Route path="/admin/customers" element={<Customers />} />
+        <Route path="/admin/customers/:id" element={<CustomerCard />} />
+        <Route element={<Shared side="owner" back="/admin/business" title="calLegendRecurring" />}><Route path="/admin/recurring" element={<Recurring empty={(add) => <NoSeries onAdd={add} />} />} /></Route>
+        <Route element={<Shared side="owner" back="/admin/business" title="services" />}><Route path="/admin/services" element={<Services app />} /></Route>
+        <Route element={<Shared side="owner" back="/admin/business" title="reviews" />}><Route path="/admin/reviews" element={<Reviews empty={<NoReviews />} />} /></Route>
+        <Route element={<Shared side="owner" back="/admin/business" title="navSupport" />}><Route path="/admin/support" element={<Support />} /></Route>
       </Route>
     </Route>
 
@@ -146,8 +155,12 @@ export const routes = createRoutesFromElements(
 )
 
 const router = createBrowserRouter(routes)
-void setUpNativeApp((path) => void router.navigate(path))
-void openTappedPush((path) => void router.navigate(path)).catch(() => {})
+// What is on the screen is read again when a notification arrives and when the app is opened again.
+// Not settings, hours and services: an owner may be in the middle of changing them.
+const LIVE = ['appointments', 'my-bookings', 'app-chats', 'app-chat', 'notifications', 'owner-customers', 'feed', 'book-day']
+const refresh = () => { for (const key of LIVE) void queryClient.invalidateQueries({ queryKey: [key] }) }
+void setUpNativeApp((path) => void router.navigate(path), refresh)
+void listenForPush((path) => void router.navigate(path), refresh).catch(() => {})
 
 // The phone's own clock and battery icons stay readable on the app's background.
 function BarStyle() {

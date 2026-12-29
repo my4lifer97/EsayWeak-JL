@@ -45,6 +45,7 @@ public class CustomerCancellationApprovalTests : IntegrationTestBase
         await Client.PostAsJsonAsync("/api/admin/schedule",
             new List<WorkingHoursDto> { new(null, (int)date.DayOfWeek, "09:00", "18:00", true) });
 
+        if (setOwnerPhone) await ConfirmContact(phone: "+15559990000");
         var settingsResp = await Client.PatchAsJsonAsync("/api/admin/settings", new UpdateSettingsRequest(
             null, setOwnerPhone ? "+15559990000" : null, null, null,
             null, null, WaitlistEnabled: false, RequireApprovalOnCustomerCancel: requireApproval));
@@ -295,6 +296,8 @@ public class CustomerCancellationApprovalTests : IntegrationTestBase
     private async Task SetApprovalChannels(string token, bool viaWhatsApp, string? whatsAppNumber, bool viaEmail, string? email, string? language = null)
     {
         Authorize(Client, token);
+        if (whatsAppNumber is not null) await ConfirmContact(phone: whatsAppNumber);
+        if (email is not null) await ConfirmContact(email: email);
         var resp = await Client.PatchAsJsonAsync("/api/admin/settings", new
         {
             language,

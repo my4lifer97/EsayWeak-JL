@@ -220,7 +220,7 @@ export default function SchedulePage() {
   return (
     <div>
       {confirmDialog}
-      <h1 className="text-2xl font-bold text-ink mb-6">{t(lang, 'schedule')}</h1>
+      <h1 className="text-2xl font-bold text-ink mb-6">{t(lang, import.meta.env.MODE === 'app' ? 'workingHours' : 'schedule')}</h1>
       {notice && (
         <div role="status" className="fixed bottom-6 inset-x-4 sm:inset-x-auto sm:end-6 z-50 bg-emerald-600 text-white text-sm font-medium rounded-lg px-4 py-3 shadow-lg">
           {notice}
@@ -280,6 +280,13 @@ export default function SchedulePage() {
               )
             })}
           </div>
+
+          {presets.some((p) => p.isDefault) && (
+            <button onClick={() => setModalPreset(presets.find((p) => p.isDefault)!)}
+              className="mt-4 w-full bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
+              {t(lang, 'changeHours')}
+            </button>
+          )}
 
           <div className="border-t border-line my-6" />
 
@@ -352,12 +359,12 @@ export default function SchedulePage() {
             {t(lang, 'blockRangeToggle')}
           </label>
           <div className="flex flex-wrap items-center gap-3">
-            <input type="date" value={newBlocked.date} onChange={(e) => setNewBlocked((p) => ({ ...p, date: e.target.value }))}
+            <input type="date" aria-label={t(lang, 'date')} value={newBlocked.date} onChange={(e) => setNewBlocked((p) => ({ ...p, date: e.target.value }))}
               className="bg-cream border border-line rounded-lg px-3 py-2 text-ink text-sm focus:outline-none" />
             {blockRangeMode && (
               <>
                 <span className="text-muted text-sm">{t(lang, 'throughDate')}</span>
-                <input type="date" value={rangeEndDate} onChange={(e) => setRangeEndDate(e.target.value)}
+                <input type="date" aria-label={t(lang, 'throughDate')} value={rangeEndDate} onChange={(e) => setRangeEndDate(e.target.value)}
                   className="bg-cream border border-line rounded-lg px-3 py-2 text-ink text-sm focus:outline-none" />
               </>
             )}

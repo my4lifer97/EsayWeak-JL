@@ -112,6 +112,8 @@ else if (!string.IsNullOrEmpty(builder.Configuration["Twilio:FromNumber"]))
     builder.Services.AddScoped<IOtpSender, TwilioOtpSender>();
 else
     builder.Services.AddScoped<IOtpSender, DevOtpSender>();
+builder.Services.AddScoped<PhoneCodeSender>();
+builder.Services.AddScoped<OwnerContactService>();
 builder.Services.AddScoped<WaitlistService>();
 // Off in the integration tests (TestWebApplicationFactory) so a timer tick can't send on its own
 // mid-test; they call WaitlistService.AdvanceQueues through the cron endpoint instead.

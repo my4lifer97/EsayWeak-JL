@@ -97,12 +97,37 @@ export function BusinessTile({ b, n, lang, far }: { b: BusinessResult; n: number
           {b.description && !far && <span className="block a-mu truncate a-line" dir="auto">{b.description}</span>}
           <span className="flex items-center gap-1 mt-1.5 text-sm min-h-[20px]">
             {b.ratingCount > 0 && <><Icon n="star" s={15} className="a-star" /><b className="font-semibold">{b.ratingAverage.toFixed(1)}</b><span className="text-muted">({b.ratingCount})</span></>}
-            {b.followerCount > 0 && <span className="text-muted">{b.followerCount} {tr(lang, 'followerCountSuffix')}</span>}
+            {b.followerCount > 0 && <span className="text-muted">{b.followerCount} {tr(lang, b.followerCount === 1 ? 'follower1' : 'followerCountSuffix')}</span>}
           </span>
         </span>
       </button>
       <HeartBtn on={b.isFollowed} busy={busy} lang={lang} onClick={() => void toggle(b.slug, b.isFollowed)} />
     </div>
+  )
+}
+
+// A business in a list: every row the same height and order, so the eye runs down the names.
+export function BusinessLine({ b, lang, far }: { b: BusinessResult; lang: string; far?: string }) {
+  const navigate = useNavigate()
+  const { data: types } = useTypes()
+  const { toggle, busy } = useFollow()
+  return (
+    <li>
+      <button type="button" className="go" onClick={() => navigate(`/${b.slug}`)}>
+        <Avatar name={b.name} url={b.logo} s={54} />
+        <span className="flex-1 min-w-0">
+          <b><bdi>{b.name}</bdi></b>
+          <span className="block a-mu truncate">{dots(typeLabel(types, b.businessTypeKey, lang), b.city)}</span>
+          {(far || b.ratingCount > 0) && (
+            <span className="flex items-center gap-3 mt-0.5 text-sm">
+              {far && <span className="flex items-center gap-1 font-semibold a-ac"><Icon n="pin" s={15} /><bdi>{far}</bdi></span>}
+              {b.ratingCount > 0 && <span className="flex items-center gap-1"><Icon n="star" s={15} className="a-star" /><b className="font-semibold">{b.ratingAverage.toFixed(1)}</b><span className="text-muted">({b.ratingCount})</span></span>}
+            </span>
+          )}
+        </span>
+      </button>
+      <HeartBtn on={b.isFollowed} busy={busy} lang={lang} onClick={() => void toggle(b.slug, b.isFollowed)} />
+    </li>
   )
 }
 

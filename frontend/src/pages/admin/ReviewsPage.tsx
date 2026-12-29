@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { dateLocale } from '../../lib/dateLocale'
@@ -14,7 +14,8 @@ type AdminReview = {
   ownerReply: string | null; ownerRepliedAt: string | null
 }
 
-export default function ReviewsPage() {
+// The phone app gives its own `empty` view.
+export default function ReviewsPage({ empty }: { empty?: ReactNode }) {
   const queryClient = useQueryClient()
   const { language: lang } = useAuth()
   const [replyingId, setReplyingId] = useState<string | null>(null)
@@ -59,7 +60,7 @@ export default function ReviewsPage() {
 
       {isLoading ? (
         <div className="text-muted py-12 text-center">{t(lang, 'loading')}</div>
-      ) : reviews.length === 0 ? (
+      ) : reviews.length === 0 ? empty ?? (
         <div className="text-muted py-12 text-center">{t(lang, 'noReviews')}</div>
       ) : (
         <div className="space-y-3">

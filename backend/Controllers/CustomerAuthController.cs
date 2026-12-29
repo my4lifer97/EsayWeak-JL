@@ -14,7 +14,7 @@ namespace BarberSaas.Api.Controllers;
 // customer already messaged us on WhatsApp") has a normal sign-in of its own.
 [ApiController]
 [Route("api/customer/auth")]
-public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, WhatsAppBookingTokenService bookingTokens, IOtpSender otpSender, IWhatsAppSender whatsApp, IWhatsAppBridgeClient bridge, IWebHostEnvironment env, IConfiguration config, ILogger<CustomerAuthController> log) : ControllerBase
+public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, WhatsAppBookingTokenService bookingTokens, PhoneCodeSender codes, IWebHostEnvironment env, IConfiguration config) : ControllerBase
 {
     private const int OtpCooldownSeconds = 45;
     private const int OtpMaxPerHour = 5;
@@ -91,45 +91,16 @@ public class CustomerAuthController(AppDbContext db, CustomerJwtService jwt, Wha
         return Ok(new { isNewCustomer = isNew, devOtp, channel = sent?.Channel, businessName = sent?.From });
     }
 
-    // Tries, in order: the business's own WhatsApp bot, the platform's WhatsApp number
-    // (PlatformWhatsApp), then SMS when a provider is set (Sendy:ApiKey or Twilio:FromNumber). Returns the
-    // channel and the sender name the customer will see, or null when every one failed.
-    private async Task<(string Channel, string? From)?> SendCodeAsync(string phone, string code, Business? business)
+    private Task<(string Channel, string? From)?> SendCodeAsync(string phone, string code, Business? business)
     {
         var lang = Request.Headers["X-Lang"].ToString().ToUpperInvariant();
         if (lang is not ("EN" or "AR" or "HE")) lang = business?.Language.ToString() ?? "HE";
-        string Text(string from, string key = "whatsapp.loginCode") => I18nService.T(lang, key, new()
+        return codes.SendAsync(phone, business, (from, sms) => I18nService.T(lang, sms ? "sms.loginCode" : "whatsapp.loginCode", new()
         {
             ["businessName"] = from,
             ["code"] = code,
             ["minutes"] = OtpExpiryMinutes.ToString(),
-        });
-
-        if (business is not null)
-        {
-            try
-            {
-                await whatsApp.SendAsync(business, phone, Text(business.Name));
-                return ("whatsapp", business.Name);
-            }
-            catch (Exception ex) { log.LogWarning(ex, "Login code: business {BusinessId} bot could not send", business.Id); }
-        }
-        try
-        {
-            await bridge.SendAsync(PlatformWhatsApp.SessionId, PhoneNormalizer.ToE164(phone), Text(Brand.Name));
-            return ("whatsapp", Brand.Name);
-        }
-        catch (Exception ex) { log.LogWarning(ex, "Login code: the platform WhatsApp number could not send"); }
-        if (otpSender is not DevOtpSender)
-        {
-            try
-            {
-                await otpSender.SendAsync(phone, Text(Brand.Name, "sms.loginCode"));
-                return ("sms", null);
-            }
-            catch (Exception ex) { log.LogWarning(ex, "Login code: SMS send failed"); }
-        }
-        return null;
+        }));
     }
 
     [HttpPost("verify")]

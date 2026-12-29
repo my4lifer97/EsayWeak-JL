@@ -7,7 +7,7 @@ import { api } from '../../lib/api'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { t, itemName, type TKey } from '../../lib/i18n'
 import { mediaUrl } from '../../lib/media'
-import { presetForDate } from '../../lib/effectiveSchedule'
+import { ownHours, presetForDate, type DateHours } from '../../lib/effectiveSchedule'
 import type { PresetSchedule, SchedulePreset } from './PresetEditorModal'
 import CancelOptionsModal from './CancelOptionsModal'
 import RescheduleModal from './RescheduleModal'
@@ -28,7 +28,7 @@ type Appointment = {
 type WorkingHour = { dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }
 type Break = { id: string; dayOfWeek: number; startTime: string; endTime: string }
 type BlockedSlot = { id: string; date: string; startTime: string | null; endTime: string | null; reason: string | null }
-type Schedule = { workingHours: WorkingHour[]; breaks: Break[]; blockedSlots: BlockedSlot[] }
+type Schedule = { workingHours: WorkingHour[]; breaks: Break[]; blockedSlots: BlockedSlot[]; dateHours?: DateHours[] }
 
 // What the owner clicked on when it isn't an appointment -- drives the info popup.
 type ScheduleSelection =
@@ -152,17 +152,18 @@ export default function WeeklyCalendar({
 
   function dayInfo(day: Date) {
     const dayStr = format(day, 'yyyy-MM-dd')
-    const match = presetForDate(dayStr, scheduledChange, presets)
-    const hours = match
+    const own = ownHours(dayStr, schedule?.dateHours)
+    const match = own ? null : presetForDate(dayStr, scheduledChange, presets)
+    const hours = own ?? (match
       ? match.preset.days.find((h) => h.dayOfWeek === day.getDay())
-      : schedule?.workingHours.find((h) => h.dayOfWeek === day.getDay())
+      : schedule?.workingHours.find((h) => h.dayOfWeek === day.getDay()))
     // Only call a day closed once the schedule has loaded and has hours configured --
     // otherwise every column would flash grey while the request is in flight.
     const closed = !!schedule && schedule.workingHours.length > 0 && (!hours || !hours.isActive)
     const blockedToday = schedule?.blockedSlots.filter((b) => b.date.slice(0, 10) === dayStr) ?? []
     const fullDayBlock = blockedToday.find((b) => !b.startTime)
     const partialBlocks = blockedToday.filter((b) => b.startTime && b.endTime)
-    const breaks: Break[] = match
+    const breaks: Break[] = own ? own.breaks.map((b, i) => ({ ...b, id: `${dayStr}-${i}`, dayOfWeek: day.getDay() })) : match
       ? match.preset.breaks.filter((b) => b.dayOfWeek === day.getDay()).map((b, i) => ({ ...b, id: `${match.preset.id}-${i}` }))
       : schedule?.breaks.filter((b) => b.dayOfWeek === day.getDay()) ?? []
     // Name of the scheduled preset covering this date (not the Default it reverts to afterward).

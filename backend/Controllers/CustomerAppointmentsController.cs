@@ -53,7 +53,7 @@ public class CustomerAppointmentsController(
             a.Notes, AppointmentStatusHelper.CustomerFacingStatus(a.Status, a.PendingCancellationApproval, a.Date, a.EndTime), a.CancelToken,
             new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price,
                 a.Item.PhotoMode.ToString(), a.Item.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList()),
-            a.PhotoUrl));
+            a.PhotoUrl, a.CreatedAt, a.Business.ChatbotInquiryEnabled));
 
         return Ok(dtos.OrderBy(d => d.Status == "CONFIRMED" ? 0 : 1));
     }

@@ -54,12 +54,12 @@ describe("the app's own windows", () => {
   it('picks from a list, and Escape leaves it as it was', async () => {
     render(<Page />)
     await userEvent.click(screen.getByLabelText('City'))
-    expect(screen.getByRole('radio', { name: 'Nazareth' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('radio', { name: 'Haifa' }))
+    expect(screen.getByRole('menuitemradio', { name: 'Nazareth' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Haifa' }))
     expect(screen.getByLabelText('City')).toHaveValue('h')
     await userEvent.click(screen.getByLabelText('City'))
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
     expect(screen.getByLabelText('City')).toHaveValue('h')
   })
 

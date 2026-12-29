@@ -15,12 +15,13 @@ type GalleryPhoto = { id: string; url: string }
 export type Appointment = {
   id: string; businessSlug: string; businessName: string
   date: string; startTime: string; endTime: string
-  notes: string | null; status: string; cancelToken: string
+  notes: string | null; status: string; cancelToken: string; takesMessages?: boolean
   item: {
     id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null
     photoMode?: 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'; galleryPhotos?: GalleryPhoto[] | null
   }
   photoUrl: string | null
+  createdAt?: string // when it was booked; missing from an older server
 }
 
 type Slot = { start: string; end: string }

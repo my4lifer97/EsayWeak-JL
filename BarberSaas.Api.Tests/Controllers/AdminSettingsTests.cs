@@ -118,6 +118,7 @@ public class AdminSettingsTests : IntegrationTestBase
         var token = await RegisterAndLoginBusiness("settings-messages@example.com", "settings-messages-shop");
         Authorize(Client, token);
 
+        await ConfirmContact(phone: "050-123-4567");
         var ok = await Client.PatchAsJsonAsync("/api/admin/settings", new { chatbotWelcomeMessageEn = "   ", chatbotDefaultLanguage = "AR", inquiryWhatsAppNumber = "050-123-4567" });
         Assert.Equal(System.Net.HttpStatusCode.OK, ok.StatusCode);
         var settings = await Client.GetFromJsonAsync<SettingsDto>("/api/admin/settings");

@@ -18,13 +18,13 @@ const services = [
   { id: 'svc-1', nameEn: 'Haircut', nameAr: 'قصة شعر', nameHe: 'תספורת', durationMinutes: 30, price: 50, isActive: true, isBookable: true, photoMode: 'None', galleryPhotos: [] },
 ]
 
-function renderPage() {
+function renderPage(app = false, path = '/admin/services') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // A data router, since the page uses useBlocker (unsaved-changes guard).
   const router = createMemoryRouter([
-    { path: '/admin/services', element: <><Link to="/admin/dashboard">Dashboard</Link><ServicesPage /></> },
+    { path: '/admin/services', element: <><Link to="/admin/dashboard">Dashboard</Link><ServicesPage app={app} /></> },
     { path: '/admin/dashboard', element: <div>Dashboard page</div> },
-  ], { initialEntries: ['/admin/services'] })
+  ], { initialEntries: [path] })
   return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -87,6 +87,22 @@ describe('ServicesPage', () => {
     await userEvent.click(screen.getByText('Save Service'))
 
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/items/svc-1', expect.objectContaining({ price: 60 })))
+  })
+
+  it('in the phone app needs one name only, and opens a service from its link', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: services })
+    vi.mocked(api.post).mockResolvedValue({ data: {} })
+    vi.mocked(api.patch).mockResolvedValue({ data: {} })
+    renderPage(true, '/admin/services?edit=svc-1')
+
+    expect((await screen.findByLabelText('Name (English)') as HTMLInputElement).value).toBe('Haircut')
+    await userEvent.click(screen.getByText('Save Service'))
+    await waitFor(() => expect(screen.queryByText('Save Service')).toBeNull())
+
+    await userEvent.click(screen.getByText('+ Add Service'))
+    await userEvent.type(screen.getByLabelText('Name (English)'), 'Shave')
+    await userEvent.click(screen.getByText('Save Service'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/items', expect.objectContaining({ nameEn: 'Shave', nameAr: 'Shave', nameHe: 'Shave' })))
   })
 
   it('deletes a service after confirmation', async () => {

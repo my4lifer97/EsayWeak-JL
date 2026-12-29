@@ -1,5 +1,6 @@
 import { api } from '../../lib/api'
 import { t } from '../../lib/i18n'
+import { formatIsoDate } from '../../lib/dateLocale'
 
 // An upcoming appointment that a schedule change (a blocked date, or a preset that closes a day)
 // would leave outside the opening hours -- from the backend's schedule/*/conflicts previews.
@@ -18,7 +19,7 @@ const MaxListed = 8
 export async function confirmScheduleConflicts(ask: Ask, lang: string, conflicts: ScheduleConflict[]) {
   if (conflicts.length === 0) return { proceed: true, cancel: false }
   let cancel = true
-  const lines = conflicts.slice(0, MaxListed).map((c) => `• ${c.date} ${c.startTime}–${c.endTime} · ${c.customerName}`)
+  const lines = conflicts.slice(0, MaxListed).map((c) => `• ${formatIsoDate(c.date, lang)} ${c.startTime}–${c.endTime} · ${c.customerName}`)
   if (conflicts.length > MaxListed) lines.push(t(lang, 'andMoreCount').replace('{count}', String(conflicts.length - MaxListed)))
   const proceed = await ask(`${t(lang, 'scheduleConflictsIntro').replace('{count}', String(conflicts.length))}\n${lines.join('\n')}`, {
     yesLabel: t(lang, 'saveAnyway'), noLabel: t(lang, 'goBack'), danger: false,

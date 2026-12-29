@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using BarberSaas.Api.DTOs;
 
 namespace BarberSaas.Api.Services;
 
@@ -43,6 +44,49 @@ public static partial class PlaceFinder
 
     public static (double Lat, double Lng)? OfCity(string? city) =>
         city is not null && ByName.TryGetValue(Key(city), out var at) ? at : null;
+
+    // The closest town on the list, for telling a customer in words where they are. Null when none is near.
+    public static MapPlaceDto? Nearest(double lat, double lng, string? lang)
+    {
+        var (names, cityLat, cityLng) = Cities.MinBy(c => Km(lat, lng, c.Lat, c.Lng));
+        return Km(lat, lng, cityLat, cityLng) <= 15 ? new(NameIn(names, lang), cityLat, cityLng) : null;
+    }
+
+    // Towns whose name, in any of the languages, begins with what was typed.
+    public static List<MapPlaceDto> Search(string text, string? lang)
+    {
+        var key = Key(text);
+        return key.Length < 2 ? [] : Cities.Where(c => c.Names.Split('|').Any(n => Key(n).StartsWith(key)))
+            .Select(c => new MapPlaceDto(NameIn(c.Names, lang), c.Lat, c.Lng)).Take(4).ToList();
+    }
+
+    // Every name of the towns that begin with what was typed, so "Hai" also finds those who wrote "חיפה".
+    public static string[] NamesFrom(string text)
+    {
+        var key = Key(text);
+        return key.Length < 2 ? [] : [.. Cities.Select(c => c.Names.Split('|')).Where(all => all.Any(n => Key(n).StartsWith(key))).SelectMany(all => all).Select(n => n.ToLowerInvariant())];
+    }
+
+    // Every way that town's name is written, in lower case; only the given one when it isn't on the list.
+    // The city is free text, so a business in "Haifa" and one in "חיפה" are in the same place.
+    public static string[] NamesOf(string city)
+    {
+        var key = Key(city);
+        var same = Cities.FirstOrDefault(c => key != "" && c.Names.Split('|').Any(n => Key(n) == key)).Names?.Split('|') ?? [];
+        return [.. same.Append(city.Trim()).Select(n => n.ToLowerInvariant()).Distinct()];
+    }
+
+    // The first of a town's names in the letters of that language.
+    private static string NameIn(string names, string? lang)
+    {
+        var all = names.Split('|');
+        return lang?.ToUpperInvariant() switch
+        {
+            "HE" => all.FirstOrDefault(n => n.Any(c => c is >= '\u05D0' and <= '\u05EA')),
+            "AR" => all.FirstOrDefault(n => n.Any(c => c is >= '\u0621' and <= '\u064A')),
+            _ => null,
+        } ?? all[0];
+    }
 
     // Letters only: "Tel-Aviv", "tel aviv" and "תל־אביב" are one place, and so are "מג'ד" and "מגד".
     private static string Key(string name) => new(name.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());

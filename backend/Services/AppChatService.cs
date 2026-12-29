@@ -8,7 +8,8 @@ namespace BarberSaas.Api.Services;
 public record AppChatAttachmentDto(string Id, string FileName, string ContentType);
 public record AppChatMessageDto(string Id, bool FromOwner, string Text, bool IsRead, DateTime CreatedAt, AppChatAttachmentDto? Attachment, AppChatNoticeDto? Notice = null);
 // Talk: "none", "asked" (the owner hasn't answered the request) or "open" (both can write).
-public record AppChatPageDto(List<AppChatMessageDto> Messages, bool HasOlder, string Talk);
+// MayAsk: false when the owner doesn't take requests to talk (Business.ChatbotInquiryEnabled).
+public record AppChatPageDto(List<AppChatMessageDto> Messages, bool HasOlder, string Talk, bool MayAsk);
 
 // The mobile app's direct chat (AppChatMessage), shared by the customer's and the owner's
 // controllers so both sides read, send and mark read by the same rules.
@@ -21,11 +22,16 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     public IQueryable<AppChatMessage> Conversation(string businessId, string customerAccountId) =>
         db.AppChatMessages.Where(m => m.BusinessId == businessId && m.CustomerAccountId == customerAccountId);
 
+    // What the chat shows: what people wrote, and who asked to talk or ended the chat. What happened
+    // to a booking is only on Notifications.
+    public static IQueryable<AppChatMessage> InChat(IQueryable<AppChatMessage> messages) =>
+        messages.Where(m => m.Kind == null || AppChatNotices.Talks.Contains(m.Kind));
+
     // The latest PageSize messages, oldest first, or the PageSize before `before` (a message id).
     // Null when `before` isn't a message of this conversation.
     public async Task<AppChatPageDto?> GetPageAsync(string businessId, string customerAccountId, string? before, bool forOwner, string lang)
     {
-        var query = Conversation(businessId, customerAccountId);
+        var query = InChat(Conversation(businessId, customerAccountId));
         if (!string.IsNullOrEmpty(before))
         {
             var cursor = await query.Where(m => m.Id == before).Select(m => new { m.CreatedAt, m.Id }).FirstOrDefaultAsync();
@@ -49,12 +55,15 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
             rows.Select(r => new AppChatNotices.Source(r.Message.Id, businessId, customerAccountId, r.Kind, r.AppointmentId, r.Details)).ToList(), forOwner, lang);
         return new AppChatPageDto(rows.Select(r => notices.TryGetValue(r.Message.Id, out var n)
             ? r.Message with { Text = n.Text, Notice = n.Notice } : r.Message).ToList(), hasOlder,
-            await TalkAsync(businessId, customerAccountId));
+            await TalkAsync(businessId, customerAccountId), await MayAskAsync(businessId));
     }
 
     // ─── Asking to talk ─────────────────────────────────────────────────────
 
     private const int AsksPerHour = 5;
+
+    // One switch for the app's chat and for asking the owner a question on WhatsApp.
+    private Task<bool> MayAskAsync(string businessId) => db.Businesses.AnyAsync(b => b.Id == businessId && b.ChatbotInquiryEnabled);
 
     public static string TalkState(AppChatTalk? talk) =>
         talk is null ? "none" : talk.OpenUntil is null ? "asked" : talk.OpenUntil > DateTime.UtcNow ? "open" : "none";
@@ -72,6 +81,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     public async Task<(int Status, string Error)?> AskAsync(string businessId, string customerAccountId)
     {
         if (await TalkAsync(businessId, customerAccountId) != "none") return null;
+        if (!await MayAskAsync(businessId)) return (409, "This business doesn't take messages in the app");
         if (!quota.TryTake($"app-talk|{businessId}|{customerAccountId}", AsksPerHour, TimeSpan.FromHours(1)).Allowed)
             return (429, "You've asked a few times already. Please try again later.");
 
@@ -116,6 +126,19 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         return null;
     }
 
+    // The owner switched talking off: open chats end and requests are declined.
+    public async Task CloseAllAsync(string businessId)
+    {
+        foreach (var talk in await db.AppChatTalks.AsNoTracking().Where(t => t.BusinessId == businessId).ToListAsync())
+        {
+            var state = TalkState(talk);
+            await Talk(businessId, talk.CustomerAccountId).ExecuteDeleteAsync();
+            if (state == "none") continue;
+            await NoticeAsync(state == "open" ? "talkEnded" : "talkDeclined", fromOwner: true, businessId, talk.CustomerAccountId);
+            await MarkReadAsync(businessId, talk.CustomerAccountId, byOwner: true);
+        }
+    }
+
     private void AddNotice(string kind, bool fromOwner, string businessId, string customerAccountId) =>
         db.AppChatMessages.Add(new AppChatMessage { BusinessId = businessId, CustomerAccountId = customerAccountId, FromOwner = fromOwner, Kind = kind });
 
@@ -145,12 +168,51 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         if (business.InquiryNotifyViaEmail && !string.IsNullOrWhiteSpace(emailTo))
             outbox.AddOwnerEmail(emailTo, $"{Title(ownLang)} — {business.Name}", $"{Text(ownLang)}\n{from.Phone}", $"email about a request to talk for business {businessId}");
         var whatsAppTo = string.IsNullOrWhiteSpace(business.InquiryWhatsAppNumber) ? business.Phone : business.InquiryWhatsAppNumber;
-        if (business.InquiryNotifyViaWhatsApp && !AppChatNotices.UsesApp(business.AppSeenAt)
-            && !string.IsNullOrWhiteSpace(business.WhatsAppNumber) && !string.IsNullOrWhiteSpace(whatsAppTo))
-            outbox.AddWhatsApp(business, whatsAppTo, $"{Text(ownLang)}\n{from.Phone}", $"WhatsApp about a request to talk for business {businessId}");
+        if (business.InquiryNotifyViaWhatsApp && !string.IsNullOrWhiteSpace(whatsAppTo))
+            outbox.AddOwnerWhatsApp(business, whatsAppTo, $"{Text(ownLang)}\n{from.Phone}", $"WhatsApp about a request to talk for business {businessId}");
     }
 
-    // The latest message of each conversation, automatic ones as this side reads them.
+    private const int NoticesShown = 50;
+
+    // ChatId: how this side names the conversation (business slug, or the customer's account).
+    // Actions: what this side can still do about it (AppChatNoticeDto).
+    public record NoticeDto(string Id, string ChatId, string Name, string? Logo, string Kind, string Title, string Text,
+        DateTime CreatedAt, bool IsNew, string? AppointmentId, string? Url, bool Over, List<string> Actions);
+
+    // What this side is told about bookings, from every conversation; the rest is InChat. A customer also sees
+    // the confirmations of what they did themselves; an owner only what customers did.
+    private IQueryable<AppChatMessage> Notices(string? businessId, string? accountId) => businessId is null
+        ? db.AppChatMessages.Where(m => m.CustomerAccountId == accountId && m.Kind != null && !AppChatNotices.Talks.Contains(m.Kind))
+        : db.AppChatMessages.Where(m => m.BusinessId == businessId && m.Kind != null && !m.FromOwner && !AppChatNotices.Talks.Contains(m.Kind));
+
+    public async Task<List<NoticeDto>> NoticesAsync(string? businessId, string? accountId, string lang)
+    {
+        var forOwner = businessId is not null;
+        var rows = await Notices(businessId, accountId).OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).Take(NoticesShown)
+            .Select(m => new
+            {
+                m.Id, m.BusinessId, m.CustomerAccountId, m.Kind, m.AppointmentId, m.Details, m.CreatedAt, IsNew = m.FromOwner != forOwner && !m.IsRead,
+                m.Business.Slug, Business = m.Business.Name, m.Business.Logo, m.CustomerAccount.Name, m.CustomerAccount.FamilyName,
+            }).ToListAsync();
+        var texts = await AppChatNotices.RenderAsync(db,
+            rows.Select(r => new AppChatNotices.Source(r.Id, r.BusinessId, r.CustomerAccountId, r.Kind, r.AppointmentId, r.Details)).ToList(), forOwner, lang);
+        return rows.Where(r => texts.ContainsKey(r.Id)).Select(r =>
+        {
+            var (text, n) = texts[r.Id];
+            return forOwner
+                ? new NoticeDto(r.Id, r.CustomerAccountId, ActivityDetailExtensions.FullName(r.Name, r.FamilyName), null, n.Kind, n.Title, text, r.CreatedAt, r.IsNew, n.AppointmentId, n.Url, n.Over, n.Actions)
+                : new NoticeDto(r.Id, r.Slug, r.Business, r.Logo, n.Kind, n.Title, text, r.CreatedAt, r.IsNew, n.AppointmentId, n.Url, n.Over, n.Actions);
+        }).ToList();
+    }
+
+    public Task<int> CountNewNoticesAsync(string? businessId, string? accountId) =>
+        Notices(businessId, accountId).CountAsync(m => m.FromOwner != (businessId != null) && !m.IsRead);
+
+    public Task<int> MarkNoticesReadAsync(string? businessId, string? accountId) =>
+        Notices(businessId, accountId).Where(m => m.FromOwner != (businessId != null) && !m.IsRead)
+            .ExecuteUpdateAsync(u => u.SetProperty(m => m.IsRead, true));
+
+    // The latest message of each conversation, as this side reads it. `mine`: only messages InChat.
     public async Task<List<LastMessage>> LastAsync(IQueryable<AppChatMessage> mine, bool forOwner, string lang)
     {
         var rows = await mine.GroupBy(m => new { m.BusinessId, m.CustomerAccountId })
@@ -165,9 +227,9 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
 
     public record LastMessage(string BusinessId, string CustomerAccountId, string Text, bool FromOwner, bool HasFile);
 
-    // Marks what the other side wrote as read.
+    // Marks what the other side wrote as read. Notifications stay new until they are seen there.
     public Task<int> MarkReadAsync(string businessId, string customerAccountId, bool byOwner) =>
-        Conversation(businessId, customerAccountId).Where(m => m.FromOwner != byOwner && !m.IsRead)
+        InChat(Conversation(businessId, customerAccountId)).Where(m => m.FromOwner != byOwner && !m.IsRead)
             .ExecuteUpdateAsync(u => u.SetProperty(m => m.IsRead, true));
 
     // Saves a message and returns the error to answer, if any.

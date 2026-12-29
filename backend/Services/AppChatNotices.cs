@@ -13,8 +13,9 @@ public record AppChatDetails(string ItemId, string Date, string Time, string? Ol
 // app screen for "take" and "again".
 public record AppChatNoticeDto(string Kind, string Title, string? AppointmentId, List<string> Actions, string? Url, bool Over);
 
-// Automatic messages in the app's direct chat: everything WhatsApp used to tell customers and
-// owners about a booking. One row is read by both sides, each in its own words and language
+// Automatic messages in the app: everything WhatsApp used to tell customers and owners about a
+// booking. They are shown on Notifications; only the ones about talking (Talks) are in the chat.
+// One row is read by both sides, each in its own words and language
 // (Texts), so the row keeps only the kind and the facts. Written after the request succeeded
 // (NotificationOutbox), whether or not a WhatsApp number is linked.
 public class AppChatNotices(NotificationOutbox outbox)
@@ -50,7 +51,7 @@ public class AppChatNotices(NotificationOutbox outbox)
         ["slotOpen"] = (Push("slotOpen"), Line("chat.offered.title")),
     };
     // About talking, not about a booking (AppChatService): no appointment and no Details.
-    private static readonly HashSet<string> Talks = ["talkAsked", "talkWithdrawn", "talkOpened", "talkDeclined", "talkEnded", "talkEndedServices"];
+    public static readonly string[] Talks = ["talkAsked", "talkWithdrawn", "talkOpened", "talkDeclined", "talkEnded", "talkEndedServices"];
     public static string TalkKey(string kind) => kind == "talkEndedServices" ? "chat.talkEnded" : $"chat.{kind}";
     private static readonly HashSet<string> Ended = ["customerCancelled", "ownerCancelled", "ownerCancelledSeries", "cancelApproved"];
 

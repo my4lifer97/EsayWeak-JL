@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WorkingHours> WorkingHours => Set<WorkingHours>();
     public DbSet<Break> Breaks => Set<Break>();
     public DbSet<BlockedSlot> BlockedSlots => Set<BlockedSlot>();
+    public DbSet<DateHours> DateHours => Set<DateHours>();
     public DbSet<SchedulePreset> SchedulePresets => Set<SchedulePreset>();
     public DbSet<SchedulePresetDay> SchedulePresetDays => Set<SchedulePresetDay>();
     public DbSet<SchedulePresetBreak> SchedulePresetBreaks => Set<SchedulePresetBreak>();
@@ -172,6 +173,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .Property(x => x.Date)
             .HasColumnType("date");
 
+        b.Entity<DateHours>()
+            .Property(x => x.Date)
+            .HasColumnType("date");
+        b.Entity<DateHours>()
+            .HasIndex(x => new { x.BusinessId, x.Date }).IsUnique();
         b.Entity<PresetSchedule>()
             .Property(x => x.StartDate)
             .HasColumnType("date");
@@ -274,6 +280,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<BlockedSlot>()
             .HasOne(x => x.Business).WithMany(x => x.BlockedSlots)
+            .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<DateHours>()
+            .HasOne(x => x.Business).WithMany(x => x.DateHours)
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<SchedulePreset>()
             .HasOne(x => x.Business).WithMany(x => x.SchedulePresets)

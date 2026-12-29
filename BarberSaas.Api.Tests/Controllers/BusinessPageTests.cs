@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using BarberSaas.Api.Controllers;
+using BarberSaas.Api.Data;
 using BarberSaas.Api.DTOs;
 using BarberSaas.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace BarberSaas.Api.Tests.Controllers;
@@ -71,6 +74,29 @@ public class BusinessPageTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(video.Url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(video.CoverUrl)).StatusCode);
         await Send(HttpMethod.Delete, $"/api/admin/posts/{posts[1].Id}", token);
+    }
+
+    [Fact]
+    public async Task Feed_has_the_new_posts_of_followed_businesses_only()
+    {
+        var mine = await SeedShop("feed-a");
+        var other = await SeedShop("feed-b");
+        foreach (var token in new[] { mine, other }) await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", caption: "News"));
+        var customer = await LoginCustomerViaWhatsAppAsync("+972501250077", "Dana", "Levi");
+        async Task<List<PostsController.FeedPostDto>> Feed() => (await (await Send(HttpMethod.Get, "/api/customer/feed", customer.Token)).Content.ReadFromJsonAsync<List<PostsController.FeedPostDto>>())!;
+        Assert.Empty(await Feed());
+        Assert.True((await Send(HttpMethod.Post, "/api/businesses/feed-a/follow", customer.Token)).IsSuccessStatusCode);
+        Assert.Equal(("feed-a", "News"), Assert.Single(await Feed()) is var p ? (p.BusinessSlug, p.Caption) : default);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/customer/feed", mine)).StatusCode);
+
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.BusinessPosts.First(x => x.Business.Slug == "feed-a").CreatedAt = DateTime.UtcNow.AddDays(-61);
+        db.SaveChanges();
+        Assert.Empty(await Feed());
+        foreach (var token in new[] { mine, other })
+            foreach (var post in (await (await Send(HttpMethod.Get, "/api/admin/posts", token)).Content.ReadFromJsonAsync<List<PostDto>>())!)
+                await Send(HttpMethod.Delete, $"/api/admin/posts/{post.Id}", token);
     }
 
     [Fact]
@@ -168,6 +194,43 @@ public class BusinessPageTests : IntegrationTestBase
         Assert.Equal(0, near[0].Km);
         Assert.InRange(near[2].Km, 7, 9);
         Assert.Equal(HttpStatusCode.BadRequest, (await Client.PostAsJsonAsync("/api/businesses/near", new NearRequest(200, 0))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Map_shows_what_is_in_view_and_finds_by_name_everywhere()
+    {
+        await Save(await SeedShop("in-haifa"), new { city = "חיפה" });
+        await Save(await SeedShop("on-point"), new { city = "Haifa", latitude = 32.81, longitude = 35.0 });
+        await Save(await SeedShop("in-eilat"), new { city = "Eilat" });
+        await Save(await SeedShop("no-place"), new { city = "Nowhere" });
+        await Save(await SeedShop("hidden-map"), new { city = "Haifa", isListed = false });
+        async Task<MapAnswerDto> Ask(MapRequest r) => (await (await Client.PostAsJsonAsync("/api/businesses/map", r)).Content.ReadFromJsonAsync<MapAnswerDto>())!;
+
+        var view = await Ask(new MapRequest(32.81, 35.0, 20));
+        Assert.Equal(["on-point", "in-haifa"], view.Items.Select(i => i.Business.Slug));
+        Assert.Equal([false, true], view.Items.Select(i => i.Approximate));
+        Assert.All(view.Items, i => Assert.Null(i.Km));
+        Assert.Null(view.Here);
+
+        var far = await Ask(new MapRequest(32.81, 35.0, 20, 32.81, 35.0, Query: "in-", Lang: "HE"));
+        Assert.Equal(["in-haifa", "in-eilat"], far.Items.Select(i => i.Business.Slug).Where(s => s.StartsWith("in-")));
+        Assert.InRange(far.Items.Single(i => i.Business.Slug == "in-eilat").Km!.Value, 300, 420);
+        Assert.Equal("חיפה", far.Here!.Name);
+
+        // The same words inside one part of the map only; closest to the customer first, not to the middle.
+        Assert.Equal(["in-haifa"], (await Ask(new MapRequest(32.81, 35.0, 20, Query: "in-", InView: true))).Items.Select(i => i.Business.Slug).Where(s => s.StartsWith("in-")));
+        Assert.Equal("in-haifa", (await Ask(new MapRequest(32.81, 35.0, 20, 32.78, 34.98))).Items[0].Business.Slug);
+        Assert.Null((await Ask(new MapRequest(32, 35, 20, Query: "no-place"))).Items.Single().Lat);
+        // A kind of business is looked for everywhere: one whose place is not known is last, not missing.
+        Assert.Equal("no-place", (await Ask(new MapRequest(32.81, 35.0, 20_000))).Items[^1].Business.Slug);
+        var typed = await Ask(new MapRequest(32, 35, 20, Query: "حيف", Lang: "AR"));
+        Assert.Equal("حيفا", typed.Places.Single().Name);
+        Assert.Equal(2, typed.Items.Count);
+        // One town, however its name is written, on the map and in the list.
+        Assert.Equal(2, (await Ask(new MapRequest(32, 35, 1, City: "haifa"))).Items.Count);
+        Assert.Contains("\"total\":2", await Client.GetStringAsync("/api/businesses/search?city=Haifa"));
+        Assert.Empty((await Ask(new MapRequest(32, 35, 20000, Mine: true))).Items);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.PostAsJsonAsync("/api/businesses/map", new MapRequest(200, 0, 5))).StatusCode);
     }
 
     [Theory]

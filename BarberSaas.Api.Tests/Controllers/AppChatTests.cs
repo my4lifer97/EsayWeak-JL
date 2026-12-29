@@ -11,7 +11,7 @@ using Xunit;
 namespace BarberSaas.Api.Tests.Controllers;
 
 // The mobile app's direct chat between a customer and an owner (CustomerAppChatController,
-// OwnerAppChatController). No WhatsApp number is linked in any of these.
+// OwnerAppChatController).
 public class AppChatTests : IntegrationTestBase
 {
     private record RegisterResponse(string? DevCode);
@@ -24,6 +24,8 @@ public class AppChatTests : IntegrationTestBase
         var verify = await Client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, code));
         var token = (await verify.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
         using var db = Db();
+        // Talking is off until the owner turns it on.
+        await db.Businesses.Where(b => b.Slug == slug).ExecuteUpdateAsync(u => u.SetProperty(b => b.ChatbotInquiryEnabled, true));
         return (await db.Businesses.Where(b => b.Slug == slug).Select(b => b.Id).FirstAsync(), token);
     }
 
@@ -344,5 +346,50 @@ public class AppChatTests : IntegrationTestBase
         }
         await Post("/api/customer/chats/talk-mail/talk", c.Token);
         Assert.Contains("Dana Levi", Assert.Single(Factory.OwnerEmail.Sent, m => m.Email == "desk@example.com").Body);
+    }
+
+    [Fact]
+    public async Task SwitchedOff_NobodyCanAsk_AndOpenChatsEnd()
+    {
+        var (businessId, owner) = await SeedOwner("talk-off");
+        var open = await LoginCustomerViaWhatsAppAsync("+972501230025");
+        var waiting = await LoginCustomerViaWhatsAppAsync("+972501230026");
+        await OpenTalk("talk-off", open.CustomerId);
+        await Post("/api/customer/chats/talk-off/talk", waiting.Token);
+
+        Assert.Equal(HttpStatusCode.OK, (await Call(HttpMethod.Patch, "/api/admin/settings", owner, new { chatbotInquiryEnabled = false })).Status);
+
+        Assert.Equal(("none", "none"), await Talk("talk-off", open.CustomerId, open.Token, owner));
+        Assert.Equal(("none", "none"), await Talk("talk-off", waiting.CustomerId, waiting.Token, owner));
+        Assert.Equal("talkEnded", await LastKind("/api/customer/chats/talk-off/messages", open.Token));
+        Assert.Equal("talkDeclined", await LastKind("/api/customer/chats/talk-off/messages", waiting.Token));
+        Assert.Equal(HttpStatusCode.Conflict, (await Call(HttpMethod.Post, "/api/customer/chats/talk-off/talk", waiting.Token)).Status);
+        Assert.False((await Call(HttpMethod.Get, "/api/customer/chats/talk-off/messages", waiting.Token)).Body.GetProperty("mayAsk").GetBoolean());
+        Assert.False((await Client.GetFromJsonAsync<JsonElement>("/api/talk-off/info")).GetProperty("takesMessages").GetBoolean());
+
+        await Call(HttpMethod.Patch, "/api/admin/settings", owner, new { chatbotInquiryEnabled = true });
+        Assert.Equal(HttpStatusCode.OK, (await Call(HttpMethod.Post, "/api/customer/chats/talk-off/talk", waiting.Token)).Status);
+    }
+
+    // An owner in the app who asked for WhatsApp gets it too, on the number they chose.
+    [Theory]
+    [InlineData(null, "platform")]
+    [InlineData("+972501239999", "own")]
+    public async Task ARequest_ReachesTheOwnersPrivateWhatsApp(string? linked, string from)
+    {
+        var slug = $"talk-wa-{from}";
+        var (businessId, _) = await SeedOwner(slug);
+        var c = await LoginCustomerViaWhatsAppAsync(linked is null ? "+972501230027" : "+972501230028", "Dana", "Levi");
+        using (var db = Db())
+        {
+            var b = await db.Businesses.SingleAsync(b => b.Id == businessId);
+            (b.InquiryNotifyViaWhatsApp, b.InquiryWhatsAppNumber, b.WhatsAppNumber, b.AppSeenAt) = (true, "+972501238888", linked, DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        await Post($"/api/customer/chats/{slug}/talk", c.Token);
+        var text = linked is null
+            ? Assert.Single(Factory.WhatsAppBridge.Sent, m => m.ToPhone == "+972501238888" && m.BusinessId == PlatformWhatsApp.SessionId).Message
+            : Assert.Single(Factory.WhatsAppSender.Sent, m => m.Phone == "+972501238888").Message;
+        Assert.Contains("Dana Levi", text);
     }
 }

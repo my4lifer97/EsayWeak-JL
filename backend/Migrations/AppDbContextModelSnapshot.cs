@@ -958,6 +958,38 @@ namespace BarberSaas.Api.Migrations
                     b.ToTable("CustomerOtps");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.DateHours", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Breaks")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EndTime")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StartTime")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("DateHours");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.Follow", b =>
                 {
                     b.Property<string>("Id")
@@ -1885,6 +1917,17 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("CustomerAccount");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.DateHours", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
+                        .WithMany("DateHours")
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.Follow", b =>
                 {
                     b.HasOne("BarberSaas.Api.Models.Business", "Business")
@@ -2194,6 +2237,8 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("Breaks");
 
                     b.Navigation("Customers");
+
+                    b.Navigation("DateHours");
 
                     b.Navigation("Follows");
 

@@ -12,7 +12,7 @@ import { Ticket } from '../customer/parts'
 import { meta } from '../customer/Business'
 import Icon from '../icons'
 import { tr } from '../strings'
-import { Head, LoadFailed, Loading, Row, Sheet, StatusBadge } from '../ui'
+import { Head, LoadFailed, Loading, Pop, Row, StatusBadge } from '../ui'
 import { dayName } from '../util'
 import { fullName, statusOf, useServices, useSettings, type OwnerAppt } from './data'
 import { useMessage } from './parts'
@@ -29,7 +29,8 @@ export function Appointments() {
   const filter = params.get('show') ?? 'upcoming', status = params.get('status') ?? '', type = params.get('type') ?? '', item = params.get('item') ?? ''
   const [text, setText] = useState(params.get('q') ?? '')
   const [search, setSearch] = useState(text)
-  const [sheet, setSheet] = useState<'filters' | 'new' | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [filters, setFilters] = useState<Element | null>(null)
   function put(key: string, value: string) { setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p }, { replace: true }) }
   useEffect(() => {
     const timer = setTimeout(() => { setSearch(text.trim()); put('q', text.trim()) }, 300)
@@ -44,17 +45,20 @@ export function Appointments() {
       .then((r) => ({ items: r.data, total: Number(r.headers['x-total-count']) || r.data.length })),
     getNextPageParam: (last, pages) => { const n = pages.reduce((s, p) => s + p.items.length, 0); return last.items.length && n < last.total ? n : undefined },
     placeholderData: keepPreviousData,
+    // Only the first page: every loaded page is read again each time.
+    refetchInterval: (query) => ((query.state.data?.pages.length ?? 0) > 1 ? false : 10_000),
   })
-  // The backend's "upcoming" starts at midnight; what is already over today isn't upcoming.
-  const rows = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => filter !== 'upcoming' || status || statusOf(a) !== 'COMPLETED')
+  // The backend's "upcoming" starts at midnight; what is already over today isn't upcoming, nor is a
+  // cancelled one, unless it was asked for in the filters.
+  const rows = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((a) => filter !== 'upcoming' || status || statusOf(a) === 'CONFIRMED' || statusOf(a) === 'CANCELLATION_PENDING')
   const filtered = !!(status || type || item)
   return (
     <div className="a-screen">
-      <Head lang={lang} back="/admin/business" title={tr(lang, 'appointments')} right={<button type="button" className="a-ic accent" aria-label={tr(lang, 'newAppointment')} onClick={() => setSheet('new')}><Icon n="plus" /></button>} />
+      <Head lang={lang} back="/admin/business" title={tr(lang, 'appointments')} right={<button type="button" className="a-ic accent" aria-label={tr(lang, 'newAppointment')} onClick={() => setAdding(true)}><Icon n="plus" /></button>} />
       <div className="a-body">
         <div className="flex items-center gap-2">
           <label className="a-search"><Icon n="search" s={20} /><input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={tr(lang, 'searchPlaceholder')} aria-label={tr(lang, 'searchPlaceholder')} /></label>
-          <button type="button" className={`a-ic ${filtered ? 'accent' : '-me-3'}`} aria-label={tr(lang, 'filters')} onClick={() => setSheet('filters')}><Icon n="filter" /></button>
+          <button type="button" className={`a-ic ${filtered ? 'accent' : '-me-3'}`} aria-label={tr(lang, 'filters')} aria-haspopup="dialog" onClick={(e) => setFilters(e.currentTarget)}><Icon n="filter" /></button>
         </div>
         <div className="a-chips">
           {(['upcoming', 'today', 'past', 'all'] as const).map((f) => <button key={f} type="button" className={`a-chip ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => put('show', f)}>{tr(lang, f)}</button>)}
@@ -69,22 +73,22 @@ export function Appointments() {
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-1.5 text-[17px] font-medium wrap-anywhere">{fullName(a.customer)}{a.recurringSeriesId && <Icon n="repeat" s={15} className="a-ac" />}</span>
                   <span className="block a-mu wrap-anywhere">{itemName(a.item, lang)}</span>
+                  <span className="a-state block mt-1.5"><StatusBadge lang={lang} status={statusOf(a)} /></span>
                 </span>
-                <StatusBadge lang={lang} status={statusOf(a)} />
+                <Icon n="next" s={18} flip className="flex-none opacity-60" />
               </button>
             </Fragment>
           ))}
         {list.hasNextPage && <button type="button" className="a-btn soft" disabled={list.isFetching} onClick={() => void list.fetchNextPage()}>{tr(lang, 'loadMore')}</button>}
       </div>
-      {sheet === 'new' && <NewAppointmentModal lang={lang} onClose={() => setSheet(null)} />}
-      {sheet === 'filters' && (
-        <Sheet title={tr(lang, 'filters')} onClose={() => setSheet(null)}>
+      {adding && <NewAppointmentModal lang={lang} onClose={() => setAdding(false)} />}
+      {filters && (
+        <Pop wide at={filters} label={tr(lang, 'filters')} onClose={() => setFilters(null)}>
           <Pick label={tr(lang, 'status')} value={status} onPick={(v) => put('status', v)} options={STATUSES.map(([v, k]) => [v, tr(lang, k)])} />
           <Pick label={tr(lang, 'typeL')} value={type} onPick={(v) => put('type', v)} options={TYPES.map(([v, k]) => [v, tr(lang, k)])} />
           <Pick label={tr(lang, 'service')} value={item} onPick={(v) => put('item', v)} options={[['', tr(lang, 'allServices')], ...services.map((s): [string, string] => [s.id, itemName(s, lang)])]} />
-          <button type="button" className="a-btn lg" onClick={() => setSheet(null)}>{tr(lang, 'doneB')}</button>
           {filtered && <button type="button" className="a-btn link" onClick={() => setParams((p) => { for (const k of ['status', 'type', 'item']) p.delete(k); return p }, { replace: true })}>{tr(lang, 'clearFilters')}</button>}
-        </Sheet>
+        </Pop>
       )}
     </div>
   )

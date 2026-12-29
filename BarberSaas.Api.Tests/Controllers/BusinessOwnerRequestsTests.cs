@@ -235,6 +235,13 @@ public class BusinessOwnerRequestsTests : IntegrationTestBase
         var approved = await approveResp.Content.ReadFromJsonAsync<ApproveBusinessOwnerRequestResponse>();
 
         Assert.Equal("jamelma", approved!.Username);
+
+        // The app greets the person by name, not by the business's name or the username.
+        using (var db = Db()) await db.Businesses.ExecuteUpdateAsync(u => u.SetProperty(b => b.MustChangePassword, false));
+        var login = await (await Client.PostAsJsonAsync("/api/auth/login", new LoginRequest("jamelma", approved.TempPassword))).Content.ReadFromJsonAsync<LoginResponse>();
+        Authorize(Client, login!.Token);
+        var settings = await Client.GetFromJsonAsync<SettingsDto>("/api/admin/settings");
+        Assert.Equal(("Jamel", "Marie"), (settings!.OwnerFirstName, settings.OwnerFamilyName));
     }
 
     [Fact]

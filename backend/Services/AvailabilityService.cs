@@ -108,7 +108,7 @@ public class AvailabilityService(AppDbContext db)
     // date on the other side of a range boundary -- e.g. a customer booking a date inside a
     // not-yet-started holiday range, or a date after a running range ends. Resolve those from the
     // presets directly: inside the range -> the scheduled preset; outside a running range -> the
-    // preset it reverts to (Default); otherwise the live template.
+    // preset it reverts to (Default); otherwise the live template. A date's own hours (DateHours) win over all of them.
     public async Task<EffectiveDay> GetEffectiveDay(string businessId, DateTime date) =>
         (await LoadScheduleContext(businessId)).Resolve(date);
 
@@ -169,15 +169,22 @@ public class AvailabilityService(AppDbContext db)
             .Where(p => presetIds.Contains(p.Id)).ToListAsync();
         var hours = await db.WorkingHours.AsNoTracking().Where(w => w.BusinessId == businessId).ToListAsync();
         var breaks = await db.Breaks.AsNoTracking().Where(b => b.BusinessId == businessId).ToListAsync();
-        return new ScheduleContext(schedule, presets, hours, breaks);
+        var dates = await db.DateHours.AsNoTracking().Where(d => d.BusinessId == businessId).ToListAsync();
+        return new ScheduleContext(schedule, presets, hours, breaks, dates);
     }
 
-    private record ScheduleContext(PresetSchedule? Schedule, List<SchedulePreset> Presets, List<WorkingHours> Hours, List<Break> Breaks)
+    public static List<TimeSlot> ParseBreaks(string breaks) =>
+        breaks.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(b => new TimeSlot(b[..5], b[6..])).ToList();
+
+    private record ScheduleContext(PresetSchedule? Schedule, List<SchedulePreset> Presets, List<WorkingHours> Hours, List<Break> Breaks, List<DateHours> Dates)
     {
         public EffectiveDay Resolve(DateTime date)
         {
             date = date.Date;
             var dayOfWeek = (int)date.DayOfWeek;
+
+            if (Dates.FirstOrDefault(d => d.Date.Date == date) is { } own)
+                return new EffectiveDay(true, own.StartTime, own.EndTime, ParseBreaks(own.Breaks));
 
             string? presetId = null;
             if (Schedule is not null)

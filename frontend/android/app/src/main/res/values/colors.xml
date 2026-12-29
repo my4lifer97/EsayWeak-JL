@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The app's dark background (app.css). -->
-    <color name="systemBars">#121110</color>
-    <color name="notification">#FF9A62</color>
+    <color name="systemBars">#0E1316</color>
+    <color name="notification">#1C6FA3</color>
 </resources>

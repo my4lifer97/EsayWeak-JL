@@ -19,3 +19,10 @@ export function presetForDate(
     : scheduledChange.applied ? presets.find((p) => p.isDefault) : undefined
   return preset ? { preset, inRange } : null
 }
+
+// One date's own hours (the app's calendar sets them); they win over every weekly template.
+export type DateHours = { date: string; startTime: string; endTime: string; breaks: { start: string; end: string }[] }
+export function ownHours(dateStr: string, dates: DateHours[] | undefined) {
+  const own = dates?.find((d) => d.date === dateStr)
+  return own && { startTime: own.startTime, endTime: own.endTime, isActive: true, breaks: own.breaks.map((b) => ({ startTime: b.start, endTime: b.end })) }
+}

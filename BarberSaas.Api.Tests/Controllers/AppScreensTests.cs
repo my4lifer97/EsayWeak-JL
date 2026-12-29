@@ -66,6 +66,50 @@ public class AppScreensTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Customers_CountVisitsAndStayWithTheirOwnBusiness()
+    {
+        var (businessId, owner) = await SeedOwner("app-customers");
+        var (_, otherOwner) = await SeedOwner("app-customers-other");
+        var today = AppClock.Now.Date;
+        string dana;
+        using (var db = Db())
+        {
+            var item = new Item { BusinessId = businessId, NameEn = "Massage", NameAr = "مساج", NameHe = "עיסוי", DurationMinutes = 30, Price = 80 };
+            var customer = new Customer { BusinessId = businessId, Name = "Dana", FamilyName = "Levi", Phone = "+972501240011" };
+            Appointment Booking(int day, AppointmentStatus status, bool carrier = false) => new()
+            {
+                BusinessId = businessId, Customer = customer, Item = item, Status = status, IsWaitlistCarrier = carrier,
+                Date = today.AddDays(day), StartTime = "10:00", EndTime = "10:30",
+            };
+            db.AddRange(Booking(-9, AppointmentStatus.COMPLETED), Booking(-2, AppointmentStatus.CONFIRMED), Booking(-1, AppointmentStatus.CANCELLED),
+                Booking(1, AppointmentStatus.CONFIRMED, carrier: true), Booking(4, AppointmentStatus.CONFIRMED), Booking(8, AppointmentStatus.CONFIRMED));
+            db.Add(new Customer { BusinessId = businessId, Name = "Avi", FamilyName = "Bar", Phone = "+972501240012" });
+            await db.SaveChangesAsync();
+            dana = customer.Id;
+        }
+
+        async Task<JsonElement> List(string url, string token)
+        {
+            var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return await (await Client.SendAsync(req)).Content.ReadFromJsonAsync<JsonElement>();
+        }
+
+        var customers = await List("/api/admin/customers", owner);
+        Assert.Equal(["Dana", "Avi"], customers.EnumerateArray().Select(c => c.GetProperty("name").GetString()));
+        Assert.Equal(2, customers[0].GetProperty("visits").GetInt32());
+        Assert.Equal(today.AddDays(-2).ToString("yyyy-MM-dd"), customers[0].GetProperty("lastVisit").GetString());
+        Assert.Equal(today.AddDays(4).ToString("yyyy-MM-dd"), customers[0].GetProperty("nextVisit").GetString());
+        Assert.Equal(0, customers[1].GetProperty("visits").GetInt32());
+        Assert.Equal(JsonValueKind.Null, customers[1].GetProperty("lastVisit").ValueKind);
+
+        Assert.Equal(5, (await List($"/api/admin/appointments?filter=all&customerId={dana}", owner)).GetArrayLength());
+
+        Assert.Equal(0, (await List("/api/admin/customers", otherOwner)).GetArrayLength());
+        Assert.Equal(0, (await List($"/api/admin/appointments?filter=all&customerId={dana}", otherOwner)).GetArrayLength());
+    }
+
+    [Fact]
     public async Task BusinessInfo_SaysItsTypeAndHowManyFollow()
     {
         var (businessId, _) = await SeedOwner("app-info");
