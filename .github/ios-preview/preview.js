@@ -6,7 +6,12 @@
   if (n === 0) localStorage.clear()
   else Object.assign(localStorage, { theme: n % 2 ? 'dark' : 'light', lang: 'HE', customerLang: 'HE', token: 'x', customerToken: 'x', customerUser: JSON.stringify({ id: 'a', name: 'Adam', familyName: 'Cohen' }), user: JSON.stringify({ id: 'c', name: 'Cedar Barbers', email: 'cedar@example.com', slug: 'cedar', mustChangePassword: false }) })
   if (location.pathname !== TOUR[n]) history.replaceState(null, '', TOUR[n])
-  if (n + 1 < TOUR.length) setTimeout(() => { sessionStorage.tour = n + 1; location.reload() }, 8000)
+  // The build's simulator is slow: move on only some time after the screen has drawn.
+  const drawn = setInterval(() => {
+    if (!document.querySelector('.a-app h1, .a-app h2')) return
+    clearInterval(drawn)
+    if (n + 1 < TOUR.length) setTimeout(() => { sessionStorage.tour = n + 1; location.reload() }, 25000)
+  }, 500)
   const send = XMLHttpRequest.prototype.send, open = XMLHttpRequest.prototype.open
   XMLHttpRequest.prototype.open = function (m, url, ...rest) { this.path = new URL(url, location.href).pathname; return open.call(this, m, url, ...rest) }
   XMLHttpRequest.prototype.send = function (body) {

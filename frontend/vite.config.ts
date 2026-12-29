@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => ({
         handler: (html: string) => html.replace('/src/main.tsx', '/src/app/main.tsx').replace(/\s*<link[^>]*fonts\.g[^>]*>/g, '')
           // The background is right from the first frame, before the app's own code has loaded.
           .replace('</head>', `  <script>document.documentElement.classList.toggle('dark', (localStorage.getItem('theme') || 'dark') === 'dark')</script>
-    <style>html { background: #f5f0ea } html.dark { background: #121110 }</style>
+    <style>html { background: #f5f8fa } html.dark { background: #0e1316 }</style>
   </head>`),
       },
     }] : []),
