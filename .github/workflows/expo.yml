@@ -29,6 +29,8 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: http://localhost:4400
       EXPO_NO_TELEMETRY: '1'
+      # Only the screens whose address matches; empty for all of them.
+      EXPO_PUBLIC_TOUR_ONLY: 'admin/(calendar|schedule|business)'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,6 +48,8 @@ jobs:
           xcrun simctl list devices available | grep iPhone
           id=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          # No "Open in Expo Go?" question when the app is opened by its address.
+          xcrun simctl spawn booted defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->exp' -string host.exp.Exponent
       - name: Pictures
         run: |
           mkdir -p shots
