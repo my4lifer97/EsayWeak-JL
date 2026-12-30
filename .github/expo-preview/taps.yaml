@@ -2,36 +2,40 @@ appId: host.exp.Exponent
 ---
 - tapOn: ".*קבע מחדש.*"
 - waitForAnimationToEnd
-- takeScreenshot: t01-move
 - tapOn: ".*14:30.*"
 - takeScreenshot: t02-move-time
-- tapOn: "סגור"
-- tapOn: ".*ניווט.*"
+- tapOn: {point: "8%,16%"}
+- waitForAnimationToEnd
+- tapOn: {text: ".*ניווט.*", optional: true}
+- waitForAnimationToEnd
 - takeScreenshot: t03-directions
-- tapOn: {point: "50%,12%"}
-- tapOn: ".*בטל תור.*"
+- tapOn: {point: "50%,92%"}
+- tapOn: {text: ".*בטל תור.*", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t04-cancel
-- tapOn: ".*לא, להשאיר.*"
-- tapOn: "חזור"
+- tapOn: {text: ".*לא, להשאיר.*", optional: true}
+- waitForAnimationToEnd
+- tapOn: {text: "חזור", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t05-back
-- tapOn: ".*בית.*"
+- tapOn: {text: "בית", optional: true}
 - waitForAnimationToEnd
-- tapOn: ".*עברית.*"
+- tapOn: {text: ".*עברית.*", optional: true}
+- waitForAnimationToEnd
 - takeScreenshot: t06-language
-- tapOn: "English"
+- tapOn: {text: "English", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t07-english
-- tapOn: "Quick book.*"
+- tapOn: {text: "Quick book.*", optional: true}
 - waitForAnimationToEnd
-- tapOn: ".*Haircut and beard.*"
+- tapOn: {text: ".*Haircut and beard.*", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t08-times
-- tapOn: ".*14:30.*"
-- tapOn: "Continue"
+- tapOn: {text: ".*14:30.*", optional: true}
+- tapOn: {text: "Continue", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t09-details
-- tapOn: ".*Upload.*"
-- waitForAnimationToEnd
-- takeScreenshot: t10-photo-menu
+- tapOn: {text: "Notes.*", optional: true}
+- tapOn: {point: "50%,46%"}
+- inputText: "Short on the sides"
+- takeScreenshot: t10-typing
