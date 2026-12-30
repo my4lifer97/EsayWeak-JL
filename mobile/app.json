@@ -1,42 +1,75 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Torlink",
+    "slug": "torlink",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "icon": "./assets/icon.png",
+    "scheme": "torlink",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0e1316",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.torlink.app",
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": [
+          "comgooglemaps",
+          "waze",
+          "whatsapp",
+          "instagram"
+        ]
+      }
     },
     "android": {
+      "package": "com.torlink.app",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+        "backgroundColor": "#0f3b3f",
+        "foregroundImage": "./assets/icon-front.png"
+      }
     },
     "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "supportsRTL": false
     },
     "plugins": [
       "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-video",
+      "expo-web-browser",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#0e1316",
+          "image": "./assets/splash.png",
+          "imageWidth": 180
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Torlink uses your photos so you can add a picture to a post, a service, a booking or a chat.",
+          "cameraPermission": "Torlink uses the camera so you can take a picture for a post, a service, a booking or a chat.",
+          "microphonePermission": "Torlink records sound when you film a video for a post."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Torlink uses your location to show businesses close to you."
         }
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": false,
+      "reactCompiler": false
     }
   }
 }

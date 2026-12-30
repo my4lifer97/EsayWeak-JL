@@ -9,7 +9,7 @@ import { DateField, Select, TimeField } from '../kit/pickers'
 import CustomerPicker, { type CustomerSelection, type Person } from './CustomerPicker'
 import { fullName, useServices, useSettings } from './data'
 
-type Slot = { start: string; end: string }
+export type Slot = { start: string; end: string }
 
 // "HH:mm" plus minutes, as "HH:mm" (past midnight stays above "23:59", so comparisons still work).
 function addMinutes(time: string, minutes: number) {
@@ -17,7 +17,7 @@ function addMinutes(time: string, minutes: number) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
-function Slots({ lang, slots, loading, slot, onPick }: { lang: string; slots: Slot[]; loading: boolean; slot: Slot | null; onPick: (s: Slot) => void }) {
+export function Slots({ lang, slots, loading, slot, onPick }: { lang: string; slots: Slot[]; loading: boolean; slot: Slot | null; onPick: (s: Slot) => void }) {
   if (loading && !slots.length) return <Quiet c="py-3">{t(lang, 'loadingTimes')}</Quiet>
   if (slots.length === 0) return <Quiet c="py-3">{t(lang, 'noTimes')}</Quiet>
   return <Grid n={4}>{slots.map((s) => <B key={s.start} c="a-slot" on={slot?.start === s.start} onPress={() => onPick(s)}>{ltr(s.start)}</B>)}</Grid>

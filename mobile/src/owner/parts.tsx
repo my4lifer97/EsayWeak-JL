@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { call } from '../lib/native'
 import { B, ltr, Sheet, T, toast, useGo } from '../kit/ui'
+import type { CustomerSelection } from './CustomerPicker'
 import { tr } from '../strings'
 import { SITE_URL } from '../util'
 
@@ -31,3 +32,8 @@ export function MessageBtn({ customer, lang, c }: { customer: { id: string; phon
   const { open, sheet } = useMessage(customer, lang)
   return <><B c={c} onPress={() => void open()}>{tr(lang, 'message')}</B>{sheet}</>
 }
+
+// Who a weekly booking is for when it is started from a chat: taken once by the page that opens.
+let handed: CustomerSelection | null = null
+export const handOver = (who: CustomerSelection) => { handed = who }
+export function takeOver() { const who = handed; handed = null; return who }

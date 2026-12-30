@@ -31,7 +31,7 @@ export default function Start() {
         {sides.map(([icon, title, sub, to], i) => (
           // The language read here carries on to the owner's sign-in.
           <B key={to} c={`a-side ${i === 0 ? 'main' : ''}`} onPress={() => { if (!owner) setOwnerLang(lang); go(to) }}>
-            <V c={`a-sign ${i === 0 ? '' : ''}`} s={{ width: 56, height: 56, flexShrink: 0, ...(i === 0 && { backgroundColor: 'transparent' }) }}><Badge main={i === 0} icon={icon} /></V>
+            <Badge main={i === 0} icon={icon} />
             <View style={{ flex: 1 }}><T c="text-[19px] font-bold">{tr(lang, title)}</T><T c="text-sm leading-snug mt-1">{tr(lang, sub)}</T></View>
             <Icon n="next" s={20} flip />
           </B>
@@ -42,13 +42,13 @@ export default function Start() {
   )
 }
 function Badge({ main, icon }: { main: boolean; icon: 'user' | 'shop' }) {
-  return <V c={main ? 'text-on' : 'a-ac'} s={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', ...(main && { backgroundColor: 'rgba(127,160,180,.25)' }) }}><Icon n={icon} s={28} /></V>
+  return <V c={main ? 'text-on' : 'a-sign'} s={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...(main && { backgroundColor: 'rgba(127,160,180,.25)' }) }}><Icon n={icon} s={28} /></V>
 }
 
 // The website's consent sentence. It stands inside a text, with its links in the colour around them.
-export function Consent({ lang }: { lang: string }) {
+export function Consent({ lang, agree }: { lang: string; agree?: boolean }) {
   const go = useGo()
-  return t(lang, 'consentNotice').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+  return t(lang, agree ? 'consentAgree' : 'consentNotice').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === '{terms}' || part === '{privacy}'
       ? <T key={i} c="underline" role="link" onPress={() => go(`${part === '{terms}' ? '/terms' : '/privacy'}?lang=${lang}`)}>{t(lang, part === '{terms}' ? 'legalTerms' : 'legalPrivacy')}</T>
       : part)
