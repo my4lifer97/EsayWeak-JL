@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { addDays, format } from 'date-fns'
 import { useAuth } from '../lib/auth'
 import { itemName } from '../lib/i18n'
-import { Area, Avatar, B, Body, Field, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, Submit, T, toast, useColors, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
+import { Area, Avatar, B, Body, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
 import { useShare } from '../kit/pickers'
 import { Cover } from '../customer/art'
 import { Tabs, type TabItem } from '../customer/Business'
@@ -13,10 +13,11 @@ import { useFilePick } from '../shared/files'
 import { tr, type AnyKey } from '../strings'
 import { dots, rememberSide } from '../util'
 import { useCustomers, useRange, useSchedule, useServices, useSettings, type Settings } from './data'
+import { InstaField, WhatsField } from './PageLinks'
 import { websiteUrl } from './parts'
+import PlaceFields from './PlaceFields'
 import { Posts, useOwnPosts } from './Posts'
 import { useLogo, useSaveSettings } from './saving'
-import { Spot } from './Settings'
 
 const TAB = 'ownerPageTab'
 const TABS: TabItem[] = [['posts', 'grid', 'tabPosts'], ['services', 'tag', 'services'], ['tools', 'gear', 'tabTools']]
@@ -97,28 +98,22 @@ export default function Hub() {
 // One thing of the page, changed on the spot.
 function EditSheet({ what, s, lang, onClose }: { what: Edit; s: Settings; lang: string; onClose: () => void }) {
   const save = useSaveSettings()
-  const [v, setV] = useState<Partial<Settings>>({}), [busy, setBusy] = useState(false)
+  const [v, setV] = useState<Partial<Settings>>({}), [busy, setBusy] = useState(false), [looking, setLooking] = useState(false)
   const now = { ...s, ...v }
+  const still = busy || looking || Object.keys(v).length === 0
   const title: Record<Edit, string> = { about: tr(lang, 'aboutT'), whats: 'WhatsApp', insta: 'Instagram', place: tr(lang, 'locationT') }
   async function submit() {
-    if (Object.keys(v).length === 0) return
+    if (still) return
     setBusy(true)
     if (await save(v)) { toast(tr(lang, 'savedT')); onClose() } else setBusy(false)
   }
   return (
-    <Sheet title={title[what]} onClose={() => { if (!busy) onClose() }}>
+    <Sheet title={title[what]} onClose={() => { if (!busy) onClose() }} foot={<B c="a-btn lg" disabled={still} onPress={() => void submit()}>{tr(lang, busy ? 'saving' : 'saveChanges')}</B>}>
       <Form lang={lang} onSubmit={() => void submit()}>
         {what === 'about' && <Area label={tr(lang, 'description')} autoFocus value={now.description ?? ''} placeholder={tr(lang, 'descriptionPlaceholder')} onChange={(description) => setV({ description })} />}
-        {what === 'whats' && <Field label={tr(lang, 'waPublic')} hint={tr(lang, 'waPublicH')} kind="tel" ltr autoFocus value={now.publicWhatsApp ?? ''} onChange={(publicWhatsApp) => setV({ publicWhatsApp })} />}
-        {what === 'insta' && <Field label={tr(lang, 'instaName')} ltr autoFocus autoCapitalize="none" autoCorrect={false} spellCheck={false} placeholder="my.business" value={now.instagram ?? ''} onChange={(instagram) => setV({ instagram })} />}
-        {what === 'place' && (
-          <>
-            <Field label={tr(lang, 'city')} value={now.city ?? ''} placeholder={tr(lang, 'cityPlaceholder')} onChange={(city) => setV({ ...v, city })} />
-            <Field label={tr(lang, 'addressLine')} value={now.addressLine ?? ''} onChange={(addressLine) => setV({ ...v, addressLine })} />
-            <Spot set={now.latitude != null} lang={lang} onSet={(at) => setV((x) => ({ ...x, latitude: at?.lat ?? null, longitude: at?.lng ?? null }))} />
-          </>
-        )}
-        <Submit disabled={busy || Object.keys(v).length === 0}>{tr(lang, busy ? 'saving' : 'saveChanges')}</Submit>
+        {what === 'whats' && <WhatsField lang={lang} autoFocus value={now.publicWhatsApp} onChange={(publicWhatsApp) => setV({ publicWhatsApp })} />}
+        {what === 'insta' && <InstaField lang={lang} autoFocus value={now.instagram} onChange={(instagram) => setV({ instagram })} />}
+        {what === 'place' && <PlaceFields v={now} lang={lang} onBusy={setLooking} set={(c) => setV((x) => ({ ...x, ...c }))} />}
       </Form>
     </Sheet>
   )

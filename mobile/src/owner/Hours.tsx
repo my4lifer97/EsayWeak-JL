@@ -6,13 +6,14 @@ import { apiError } from '../lib/apiError'
 import { useAuth } from '../lib/auth'
 import { dateLocale, formatDay } from '../lib/dateLocale'
 import { localToday } from '../lib/localDate'
-import { B, bdi, Body, Err, Field, Form, Grid, H2, Head, Icon, LoadFailed, Loading, Row, Screen, Sheet, Submit, SwitchLine, T, toast, useColors, V } from '../kit/ui'
+import { B, bdi, Body, Err, Field, Form, Grid, H2, Head, Icon, LoadFailed, Loading, Pop, Row, Screen, Sheet, Submit, SwitchLine, T, toast, useColors, V, type At } from '../kit/ui'
 import { DateField, TimeField } from '../kit/pickers'
-import { tr } from '../strings'
+import { tr, type AnyKey } from '../strings'
 import { useSchedule, type Schedule } from './data'
 import { DateSheet, HoursFields, span, useChange, useGuardedSave, usePresets, wrongHours } from './DayHours'
 import SpecialHours from './SpecialHours'
-import type { DayHours, PresetBreak, SchedulePreset } from './types'
+import { isRunning, setSpecialColour, SPECIAL_COLOURS, useSpecialColour, useUsualFrom, type SpecialColour } from './special'
+import type { DayHours, PresetBreak, PresetSchedule, SchedulePreset } from './types'
 
 // Working hours on one short page: tap a day to change it, days off, and other hours for some dates.
 // The week shown is the usual one (the server keeps it as the "Default" preset).
@@ -22,7 +23,7 @@ export const dayTitle = (n: number, lang: string) => format(new Date(2026, 0, 4 
 export const dates = (from: string, to: string, lang: string) => `${formatDay(parseISO(from), lang, 'short')}${to !== from ? ` – ${formatDay(parseISO(to), lang, 'short')}` : ''}`
 
 export default function Hours() {
-  const { language: lang } = useAuth(), C = useColors()
+  const { language: lang, user } = useAuth(), C = useColors(), usualFrom = useUsualFrom(user?.slug)
   const { ask, guarded, refresh, confirmDialog } = useGuardedSave(lang)
   const { data: schedule, isLoading, refetch } = useSchedule()
   const presets = usePresets()
@@ -61,17 +62,10 @@ export default function Hours() {
   return (
     <Screen head={head}>
       <Body>
-        {change && (
-          <V c="a-ask">
-            <T c="a-ac text-sm font-semibold">{tr(lang, change.applied ? 'specNow' : 'specSoon')}</T>
-            <T auto c="mt-0.5 font-semibold">{change.presetName}</T>
-            <T c="a-mu mb-3">{dates(change.startDate, change.endDate, lang)}</T>
-            <B c="a-btn soft" onPress={() => void stopSpecial()}>{tr(lang, 'cancelScheduledChange')}</B>
-          </V>
-        )}
+        {change && <SpecialCard change={change} lang={lang} onOpen={() => { const p = others.find((x) => x.id === change.presetId); if (p) setSpecial(p) }} onStop={() => void stopSpecial()} />}
         <View>
           <H2>{tr(lang, 'weekT')}</H2>
-          <T c="a-mu mt-1 mb-3">{tr(lang, 'weekS')}</T>
+          <T c="a-mu mt-1 mb-3">{tr(lang, 'weekS')}{usualFrom ? `\n${tr(lang, 'usualFrom').replace('{name}', () => bdi(usualFrom))}` : ''}</T>
           <V c="a-card" s={{ paddingVertical: 4 }}>
             {days.map((d, i) => (
               <B key={d.dayOfWeek} c={`a-dayline ${i ? 'a-hr' : ''}`} onPress={() => setDay(d.dayOfWeek)}>
@@ -113,6 +107,44 @@ export default function Hours() {
       {special && <SpecialHours lang={lang} preset={special === 'new' ? null : special} days={days} breaks={usual.breaks} all={presets.data!} change={change} onClose={() => setSpecial(null)} onSaved={refresh} />}
       {confirmDialog}
     </Screen>
+  )
+}
+
+// The special hours that have dates: tapped, they open to be changed. Their colour is also the days' colour in the calendar.
+const COLOURS: [SpecialColour, AnyKey][] = [['violet', 'cViolet'], ['turquoise', 'cTurquoise'], ['green', 'cGreen'], ['pink', 'cPink'], ['orange', 'cOrange']]
+function SpecialCard({ change, lang, onOpen, onStop }: { change: PresetSchedule; lang: string; onOpen: () => void; onStop: () => void }) {
+  const C = useColors(), { name, colour } = useSpecialColour(change.presetId), running = isRunning(change)
+  const [picking, setPicking] = useState<At | null>(null)
+  return (
+    <V c="a-ask gap-3" s={{ boxShadow: `0px 0px 0px 2px ${colour}, ${C.lift}` }}>
+      <B c="flex items-center gap-3 min-h-[44px]" onPress={onOpen}>
+        <V c="flex-1">
+          <V c="flex items-center gap-2">
+            <T c="text-sm font-semibold" ink={colour}>{tr(lang, running ? 'specNow' : 'specSoon')}</T>
+            {running && <V s={{ borderRadius: 10, paddingVertical: 2, paddingHorizontal: 9, backgroundColor: colour }}><T c="text-[13px] font-semibold" ink={C.onAccent}>{tr(lang, 'activeW')}</T></V>}
+          </V>
+          <T auto c="mt-0.5 font-semibold">{change.presetName}</T>
+          <T c="a-mu">{dates(change.startDate, change.endDate, lang)}</T>
+        </V>
+        <Icon n="next" s={18} flip c="opacity-60" />
+      </B>
+      <V c="flex gap-2.5">
+        <B c="a-btn soft flex-1" label={tr(lang, 'colourIn')} onPress={setPicking}><View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: colour }} />{tr(lang, 'colourW')}</B>
+        <B c="a-btn soft flex-1" onPress={onStop}>{tr(lang, 'cancelScheduledChange')}</B>
+      </V>
+      {picking && (
+        <Pop wide at={picking} label={tr(lang, 'colourIn')} onClose={() => setPicking(null)}>
+          <T c="font-semibold">{tr(lang, 'colourIn')}</T>
+          <V c="flex justify-between">
+            {COLOURS.map(([key, title]) => (
+              <B key={key} role="radio" aria-checked={key === name} label={tr(lang, title)} s={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: SPECIAL_COLOURS[key][C.dark ? 1 : 0] }} onPress={() => { setSpecialColour(change.presetId, key); setPicking(null) }}>
+                {key === name && <Icon n="check" s={22} w={3} color={C.onAccent} />}
+              </B>
+            ))}
+          </V>
+        </Pop>
+      )}
+    </V>
   )
 }
 

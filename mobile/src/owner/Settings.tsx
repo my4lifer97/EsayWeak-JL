@@ -10,9 +10,10 @@ import { Area, Avatar, B, Body, DarkRow, Err, Field, Form as Checked, H2, Head, 
 import { useFilePick } from '../shared/files'
 import { tr, type AnyKey } from '../strings'
 import { rememberSide } from '../util'
-import { whereAmI, type Point } from '../where'
 import ContactCode from './ContactCode'
 import { useSettings, type Settings } from './data'
+import { InstaField, WhatsField } from './PageLinks'
+import PlaceFields from './PlaceFields'
 import { useLogo, useOwnerLanguage, useSaveSettings } from './saving'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
@@ -101,40 +102,20 @@ export function InfoSettings() {
         </V>
         <H2>{tr(lang, 'locationT')}</H2>
         <V c="a-card gap-3.5">
-          <Field label={tr(lang, 'city')} value={v.city ?? ''} placeholder={tr(lang, 'cityPlaceholder')} onChange={(city) => set({ city })} />
-          <Field label={tr(lang, 'addressLine')} value={v.addressLine ?? ''} onChange={(addressLine) => set({ addressLine })} />
-          <Field label={tr(lang, 'mapUrl')} kind="url" ltr value={v.mapUrl ?? ''} placeholder={tr(lang, 'mapUrlPlaceholder')} onChange={(mapUrl) => set({ mapUrl })} />
+          <PlaceFields v={v} set={set} lang={lang} />
         </V>
-        {v.latitude !== undefined && <V c="a-card"><Spot set={v.latitude !== null} lang={lang} onSet={(at) => set({ latitude: at?.lat ?? null, longitude: at?.lng ?? null })} /></V>}
         {v.instagram !== undefined && (
           <>
             <H2>{tr(lang, 'buttonsT')}</H2>
             <V c="a-card gap-3.5">
-              <Field label={tr(lang, 'waPublic')} hint={tr(lang, 'waPublicH')} kind="tel" ltr value={v.publicWhatsApp ?? ''} onChange={(publicWhatsApp) => set({ publicWhatsApp })} />
-              <Field label={tr(lang, 'instaName')} ltr autoCapitalize="none" autoCorrect={false} spellCheck={false} placeholder="my.business" value={v.instagram ?? ''} onChange={(instagram) => set({ instagram })} />
+              <WhatsField lang={lang} value={v.publicWhatsApp} onChange={(publicWhatsApp) => set({ publicWhatsApp })} />
+              <InstaField lang={lang} value={v.instagram} onChange={(instagram) => set({ instagram })} />
             </V>
           </>
         )}
         <Switch title={tr(lang, 'listInDirectory')} sub={tr(lang, 'listInDirectoryHint')} on={v.isListed} onChange={(isListed) => set({ isListed })} />
       </>
     )}</Form>
-  )
-}
-
-// The business's exact place, so customers close by find it. Saved with the rest of the form.
-export function Spot({ set, lang, onSet }: { set: boolean; lang: string; onSet: (at: Point | null) => void }) {
-  const [busy, setBusy] = useState(false)
-  async function here() {
-    setBusy(true)
-    try { onSet(await whereAmI(true)) } catch { toast(tr(lang, 'spotFail')) } finally { setBusy(false) }
-  }
-  return (
-    <V c="gap-3">
-      <V c="flex items-center gap-3"><Icon n={set ? 'check' : 'pin'} c="a-ac" /><T c="flex-1 font-semibold">{tr(lang, set ? 'spotSet' : 'spot')}</T></V>
-      <T c="a-mu">{tr(lang, 'spotH')}</T>
-      <B c="a-btn soft" disabled={busy} onPress={() => void here()}>{tr(lang, busy ? 'nearWait' : 'spotUse')}</B>
-      {set && <B c="a-btn link" onPress={() => onSet(null)}>{tr(lang, 'spotDel')}</B>}
-    </V>
   )
 }
 
@@ -202,6 +183,7 @@ function Ways({ way, v, set, lang, saved }: { way: Way; v: Settings; set: (c: Pa
         </V>
       )}
       <T c="a-mu">{tr(lang, 'fallbackN')}</T>
+      {v.contactCodes && (v[viaWa] || v[viaMail]) && <V c="flex items-start gap-3"><Icon n="lock" s={20} c="a-ac" /><T c="a-mu flex-1">{tr(lang, 'codeFirst')}</T></V>}
     </>
   )
 }

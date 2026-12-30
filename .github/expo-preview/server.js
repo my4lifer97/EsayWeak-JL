@@ -7,6 +7,9 @@ const now=new Date(),iso=(m)=>new Date(now-m*6e4).toISOString(),day=(n)=>new Dat
 const info=D['/api/cedar/info'],items=D['/api/admin/items'],appts=D['/api/admin/appointments'],mine=D['/api/customer/appointments']
 Object.assign(info,{followerCount:128,ratingCount:12,ratingAverage:4.7,acceptsBookings:true,takesMessages:true,instagram:'cedar.barbers',publicWhatsApp:'+972500000000',businessTypeKey:'barber',postCount:4,latitude:32.8,longitude:35})
 Object.assign(D['/api/admin/settings'],{instagram:'cedar.barbers',publicWhatsApp:'+972500000000',chatbotInquiryEnabled:true})
+{const P=D['/api/admin/schedule/presets'],u=P[0];P.push({...u,id:'eid1',name:'eid',isDefault:false,days:u.days.map(d=>({...d,isActive:true,startTime:'10:00',endTime:'16:00'}))})
+D['/api/admin/schedule/preset-schedule']={schedule:{id:'ps1',presetId:'eid1',presetName:'eid',startDate:day(+(process.env.EID||1)),endDate:day(9),applied:false}}
+Object.assign(D['/api/admin/settings'],{contactCodes:true,publicWhatsApp:null,instagram:null,city:'חיפה',latitude:32.8,longitude:35})}
 D['/api/admin/appointments'].push({...appts[1],id:'t1',date:day(0),startTime:'16:00',endTime:'16:30',status:'CONFIRMED',pendingCancellationApproval:false,item:items[2],price:80,notes:'קצר בצדדים בבקשה'},{...appts[1],id:'t2',date:day(0),startTime:'17:30',endTime:'18:15',status:'CONFIRMED',pendingCancellationApproval:false,item:items[3],price:110,customer:{id:'c9',name:'דנה',familyName:'לוי',phone:'+972500000009'}})
 mine.push({...mine[0],id:'m1',cancelToken:'m1',date:day(2),startTime:'11:30',endTime:'12:00',status:'CONFIRMED',item:{...items[2]},takesMessages:true})
 const posts=[0,1,2,3].map((i)=>({id:'p'+i,isVideo:false,url:'/api/uploads/posts/x/'+i+'.jpg',coverUrl:null,caption:['תספורת חדשה לחג','לפני ואחרי','המספרה בבוקר',''][i],createdAt:iso(200+i*3000),pinned:i===0}))
@@ -52,10 +55,12 @@ const R=[
  [/upcoming-appointments$/,()=>({count:2})],[/otp$/,()=>({devCode:'123456',sent:true})],
 ]
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.wasm':'application/wasm','.woff2':'font/woff2'}
+let next=null
 http.createServer((req,res)=>{
  const u=new URL(req.url,'http://x'),p=decodeURIComponent(u.pathname)
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*, Authorization, Content-Type, X-Lang');res.setHeader('Access-Control-Allow-Methods','*, GET, POST, PATCH, PUT, DELETE');res.setHeader('Access-Control-Expose-Headers','*, x-total-count')
  if(req.method==='OPTIONS')return res.end()
+ if(p==='/next'){const to=u.searchParams.get('to');const say=to?{}:{to:next};next=to||null;return res.end(JSON.stringify(say))}
  if(p==='/shot'){require('child_process').execFile('xcrun',['simctl','io','booted','screenshot','--type=jpeg','shots/'+u.searchParams.get('name').replace(/[^a-z0-9-]/g,'')+'.jpg'],()=>res.end('{}'));return}
  if(p.startsWith('/api')){
   if(/\/api\/uploads|\/attachment|\/files?\//.test(p)){res.setHeader('Content-Type','image/jpeg');return fs.createReadStream(__dirname+'/'+(parseInt(p.match(/(\d+)\D*$/)?.[1]||'1')%4)+'.jpg').pipe(res)}

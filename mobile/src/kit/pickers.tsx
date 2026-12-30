@@ -11,16 +11,16 @@ import Icon from './icons'
 import { Menu, Pop, toast, type MenuItem } from './overlay'
 import { useChecked } from './ui'
 import type { At } from './refs'
-import { useColors } from './theme'
+import { fade, useColors } from './theme'
 
 // The app's own date, time, list and share windows, in place of the phone's.
 
 type DatePickProps = {
   lang: string; value: string; min?: string; max?: string; canClear?: boolean; onPick: (v: string) => void
   // For the owner's calendar: the chosen day's whole week is marked, and so are the days with bookings.
-  week?: boolean; marked?: Set<string>; onMonth?: (first: Date) => void; children?: ReactNode
+  week?: boolean; marked?: Set<string>; tint?: { colour: string; on: (day: string) => boolean }; onMonth?: (first: Date) => void; children?: ReactNode
 }
-export function DatePick({ lang, value, min = '', max = '', canClear, onPick, week, marked, onMonth, children }: DatePickProps) {
+export function DatePick({ lang, value, min = '', max = '', canClear, onPick, week, marked, tint, onMonth, children }: DatePickProps) {
   const C = useColors()
   const today = format(new Date(), 'yyyy-MM-dd')
   const [month, setMonth] = useState(() => {
@@ -47,7 +47,7 @@ export function DatePick({ lang, value, min = '', max = '', canClear, onPick, we
           const day = `${ym}-${String(i + 1).padStart(2, '0')}`, on = day === value
           const wk = !!chosenWeek && format(startOfWeek(parseISO(day)), 'yyyy-MM-dd') === chosenWeek
           return (
-            <B key={day} c={`a-cald ${day === today ? 'now' : ''} ${wk ? 'wk' : ''}`} on={on} s={allowed(day) ? undefined : { opacity: 0.35 }} disabled={!allowed(day)} label={format(parseISO(day), 'd MMMM yyyy', { locale })} onPress={() => onPick(day)}>
+            <B key={day} c={`a-cald ${day === today ? 'now' : ''} ${wk ? 'wk' : ''}`} on={on} ink={tint?.on(day) && !on ? tint.colour : undefined} s={[tint?.on(day) && { backgroundColor: on ? tint.colour : fade(tint.colour, 0.18) }, !allowed(day) && { opacity: 0.35 }]} disabled={!allowed(day)} label={format(parseISO(day), 'd MMMM yyyy', { locale })} onPress={() => onPick(day)}>
               <T maxFontSizeMultiplier={1.1}>{i + 1}</T>{marked?.has(day) && <View style={{ position: 'absolute', bottom: 5, width: 5, height: 5, borderRadius: 3, backgroundColor: on ? C.onAccent : C.ac }} />}
             </B>
           )

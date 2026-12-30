@@ -1,0 +1,24 @@
+appId: host.exp.Exponent
+---
+- takeScreenshot: t20-page
+- tapOn: "WhatsApp"
+- waitForAnimationToEnd
+- takeScreenshot: t21-whatsapp
+- inputText: "0501234567"
+- waitForAnimationToEnd
+- takeScreenshot: t22-whatsapp-typed
+- tapOn: {point: "50%,12%"}
+- waitForAnimationToEnd
+- tapOn: "Instagram"
+- waitForAnimationToEnd
+- takeScreenshot: t23-instagram
+- tapOn: {point: "50%,12%"}
+- waitForAnimationToEnd
+- tapOn: "מיקום"
+- waitForAnimationToEnd
+- takeScreenshot: t24-place
+- tapOn: {text: "https://maps.*", optional: true}
+- waitForAnimationToEnd
+- inputText: "https://maps.google.com/?q=32.5991,34.9531"
+- waitForAnimationToEnd
+- takeScreenshot: t25-place-link

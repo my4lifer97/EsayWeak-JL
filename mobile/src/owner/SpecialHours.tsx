@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { api } from '../lib/api'
 import { apiError } from '../lib/apiError'
+import { useAuth } from '../lib/auth'
 import { t } from '../lib/i18n'
 import { localToday } from '../lib/localDate'
 import { B, bdi, Err, Field, Grid, Icon, Sheet, T, toast, Toggle, useColors, useConfirmDialog, V } from '../kit/ui'
@@ -10,6 +11,7 @@ import { tr } from '../strings'
 import { HoursFields } from './DayHours'
 import { dates, dayTitle } from './Hours'
 import { cancelConflicts, confirmScheduleConflicts, type ScheduleConflict } from './scheduleConflicts'
+import { rememberUsual } from './special'
 import type { DayHours, PresetBreak, PresetSchedule, SchedulePreset } from './types'
 
 type Action = 'range' | 'save' | 'apply'
@@ -19,7 +21,7 @@ export default function SpecialHours({ lang, preset, days: usualDays, breaks: us
   // preset: null for a new one, which starts from the usual week. change: the one that has dates now, if any.
   lang: string; preset: SchedulePreset | null; days: DayHours[]; breaks: PresetBreak[]; all: SchedulePreset[]; change: PresetSchedule | null; onClose: () => void; onSaved: () => Promise<void>
 }) {
-  const C = useColors()
+  const C = useColors(), { user } = useAuth()
   const [ask, dialog] = useConfirmDialog(lang)
   // This one already has dates: open straight onto them so they can be moved.
   const here = !!preset && change?.presetId === preset.id ? change : null, elsewhere = change && !here ? change : null
@@ -61,7 +63,7 @@ export default function SpecialHours({ lang, preset, days: usualDays, breaks: us
       const choice = await confirmScheduleConflicts(ask, lang, conflicts)
       if (!choice.proceed) return
       const id = await persist()
-      if (action === 'apply') await api.post(`/admin/schedule/presets/${id}/apply`)
+      if (action === 'apply') { await api.post(`/admin/schedule/presets/${id}/apply`); rememberUsual(user?.slug, name.trim()) }
       if (action === 'range') await api.post(`/admin/schedule/presets/${id}/schedule`, { startDate: from, endDate: to })
       const failed = choice.cancel ? await cancelConflicts(conflicts) : 0
       await onSaved()

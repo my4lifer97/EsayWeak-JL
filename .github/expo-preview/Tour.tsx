@@ -29,6 +29,12 @@ export default function Tour() {
         await fetch(`${API_URL}/shot?name=${String(i).padStart(2, '0')}${to.replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`).catch(() => {})
       }
       await fetch(`${API_URL}/shot?name=done`).catch(() => {})
+      // The second round of taps (taps-owner.yaml) starts on another screen: expo.yml says which.
+      for (;;) {
+        await wait(2000)
+        const { to } = await fetch(`${API_URL}/next`).then((r) => r.json()).catch(() => ({}))
+        if (to) goTo(router as never, to, true)
+      }
     })()
   }, [])
   return null

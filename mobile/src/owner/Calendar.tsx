@@ -5,12 +5,14 @@ import { useAuth } from '../lib/auth'
 import { dateLocale, formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
 import { localToday } from '../lib/localDate'
-import { B, Body, Head, Icon, LoadFailed, Loading, ltr, Pop, Screen, T, toast, useColors, useGo, V, type At } from '../kit/ui'
+import { B, bdi, Body, Head, Icon, LoadFailed, Loading, ltr, Pop, Screen, T, toast, useColors, useGo, V, type At } from '../kit/ui'
 import { DatePick } from '../kit/pickers'
+import { fade } from '../kit/theme'
 import { tr } from '../strings'
 import { NewAppointment } from './BookingSheets'
 import { fullName, useRange, type OwnerAppt } from './data'
-import { DateSheet, HourSheet, isBreak, span, TimeInfoCard, useDay, type TimeInfo } from './DayHours'
+import { DateSheet, HourSheet, isBreak, span, TimeInfoCard, useChange, useDay, type TimeInfo } from './DayHours'
+import { isSpecialDay, useSpecialColour } from './special'
 
 // Tall enough for a half-hour booking to be a full-size button.
 const HOUR = 96, SIDE = 44
@@ -47,6 +49,7 @@ export default function Calendar() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i))
   const range = useRange(iso(week), iso(days[6]))
   const { schedule, hours, breaks, blocks, wholeDay, closed } = useDay(date)
+  const { data: change } = useChange(), { colour: special } = useSpecialColour(change?.presetId)
   const all = range.data ?? []
   const todays = all.filter((a) => a.date.slice(0, 10) === date)
   const from = Math.floor(Math.min(hours ? min(hours.startTime) : 9 * 60, ...todays.map((a) => min(a.startTime))) / 60)
@@ -61,9 +64,9 @@ export default function Calendar() {
     const twice = lastTap.current.day === d && Date.now() - lastTap.current.at < 450
     lastTap.current = twice ? { day: '', at: 0 } : { day: d, at: Date.now() }
     setDate(d)
-    if (twice) change(d)
+    if (twice) edit(d)
   }
-  function change(d = date) { if (d < localToday()) toast(tr(lang, 'dayOver')); else if (schedule) setChanging(true) }
+  function edit(d = date) { if (d < localToday()) toast(tr(lang, 'dayOver')); else if (schedule) setChanging(true) }
   const pauses: TimeInfo[] = [...breaks.map((b) => ({ ...b, label: tr(lang, 'calBreak') })), ...blocks.filter((b) => b.startTime).map((b) => ({ id: b.id, startTime: b.startTime!, endTime: b.endTime!, label: isBreak(b.reason) ? tr(lang, 'calBreak') : b.reason || tr(lang, 'calBlocked') }))]
   const LEGEND = [[C.cal, 'calLegendAppointment'], [C.calRec, 'calLegendRecurring'], [C.calAsk, 'calLegendCancelRequest'], [C.calDone, 'calLegendCompleted']] as const
 
@@ -78,22 +81,23 @@ export default function Calendar() {
         </V>
         <V c="a-week">
           {days.map((d) => {
-            const on = iso(d) === date
+            const on = iso(d) === date, own = isSpecialDay(iso(d), change)
             return (
-              <B key={iso(d)} c="a-week-day" on={on} label={formatDay(d, lang, 'long')} onPress={() => tap(iso(d))}>
-                <T c={`text-[12px] ${on ? '' : 'text-muted'}`} maxFontSizeMultiplier={1}>{format(d, lang === 'EN' ? 'EEE' : 'EEEEEE', { locale: dateLocale(lang) })}</T><T c="text-[18px] font-bold leading-tight" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T>
-                <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: all.some((a) => a.date.slice(0, 10) === iso(d)) ? (on ? C.onAccent : C.ac) : 'transparent' }} />
+              <B key={iso(d)} c="a-week-day" on={on} ink={own && !on ? special : undefined} s={own && { backgroundColor: on ? special : fade(special, 0.16) }} label={formatDay(d, lang, 'long') + (own ? `, ${change!.presetName}` : '')} onPress={() => tap(iso(d))}>
+                <T c={`text-[12px] ${on || own ? '' : 'text-muted'}`} maxFontSizeMultiplier={1}>{format(d, lang === 'EN' ? 'EEE' : 'EEEEEE', { locale: dateLocale(lang) })}</T><T c="text-[18px] font-bold leading-tight" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T>
+                <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: all.some((a) => a.date.slice(0, 10) === iso(d)) ? (on ? C.onAccent : own ? special : C.ac) : 'transparent' }} />
               </B>
             )
           })}
         </V>
         {schedule && !over && (
-          <B c="a-chip gap-2" onPress={() => change()}><Icon n="clock" s={17} /><T c="flex-1">{closed ? tr(lang, 'dayClosedLabel') : span(hours!.startTime, hours!.endTime)}</T><T c="a-ac font-semibold">{tr(lang, 'changeDay')}</T></B>
+          <B c="a-chip gap-2" onPress={() => edit()}><Icon n="clock" s={17} /><T c="flex-1">{closed ? tr(lang, 'dayClosedLabel') : span(hours!.startTime, hours!.endTime)}</T><T c="a-ac font-semibold">{tr(lang, 'changeDay')}</T></B>
         )}
         <V c="flex flex-wrap" s={{ columnGap: 14, rowGap: 4 }}>
+          {days.some((d) => isSpecialDay(iso(d), change)) && <V c="flex items-center gap-1.5"><View style={{ width: 16, height: 16, borderRadius: 5, backgroundColor: fade(special, 0.16), borderWidth: 1.5, borderColor: special }} /><T c="text-[13px] font-semibold" ink={special}>{bdi(change!.presetName)}</T></V>}
           {LEGEND.map(([c, k]) => <V key={k} c="flex items-center gap-1.5"><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c, borderWidth: 1, borderColor: C.off }} /><T c="text-[13px] text-muted">{tr(lang, k)}</T></V>)}
         </V>
-        {closed && (!wholeDay || wholeDay.reason) && <B c="a-card" onPress={() => change()}><T c="font-semibold">{tr(lang, wholeDay ? 'calBlocked' : 'calClosedTitle')}</T><T c="a-mu mt-1">{wholeDay ? wholeDay.reason : tr(lang, 'calClosedBody')}</T></B>}
+        {closed && (!wholeDay || wholeDay.reason) && <B c="a-card" onPress={() => edit()}><T c="font-semibold">{tr(lang, wholeDay ? 'calBlocked' : 'calClosedTitle')}</T><T c="a-mu mt-1">{wholeDay ? wholeDay.reason : tr(lang, 'calClosedBody')}</T></B>}
         {range.isLoading ? <Loading lang={lang} /> : range.isError && !range.data ? <LoadFailed lang={lang} onRetry={() => void range.refetch()} /> : (!closed || todays.length > 0) && (
           <View style={{ height: (to - from) * HOUR + 16 }}>
             {Array.from({ length: to - from + 1 }, (_, i) => (
@@ -135,10 +139,11 @@ export default function Calendar() {
 // Any day, and with it its week, in two taps. Days with bookings have a dot.
 function Jump({ at, lang, date, onPick, onClose }: { at: At; lang: string; date: string; onPick: (d: string) => void; onClose: () => void }) {
   const [month, setMonth] = useState(() => startOfMonth(parseISO(date)))
+  const { data: change } = useChange(), { colour: special } = useSpecialColour(change?.presetId)
   const { data = [] } = useRange(iso(month), iso(endOfMonth(month)))
   return (
     <Pop wide at={at} label={tr(lang, 'goToDay')} onClose={onClose}>
-      <DatePick lang={lang} value={date} week marked={new Set(data.map((a) => a.date.slice(0, 10)))} onMonth={setMonth} onPick={onPick}>
+      <DatePick lang={lang} value={date} week tint={{ colour: special, on: (d) => isSpecialDay(d, change) }} marked={new Set(data.map((a) => a.date.slice(0, 10)))} onMonth={setMonth} onPick={onPick}>
         <B c="a-btn soft flex-1" onPress={() => onPick(iso(addDays(new Date(), 7)))}>{tr(lang, 'nextWeek')}</B>
       </DatePick>
     </Pop>

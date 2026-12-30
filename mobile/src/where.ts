@@ -3,7 +3,7 @@ import * as Location from 'expo-location'
 import { tr } from './strings'
 
 export type Point = { lat: number; lng: number }
-class Refused extends Error {}
+export class Refused extends Error {}
 
 // Where the phone is. `exact` is for an owner marking their business; a customer's own position is
 // rounded to about 100 metres before it goes anywhere.
@@ -13,9 +13,14 @@ export async function whereAmI(exact = false): Promise<Point> {
   const cut = (n: number) => Number(n.toFixed(exact ? 6 : 3))
   const known = exact ? null : await Location.getLastKnownPositionAsync({ maxAge: 60_000 }).catch(() => null)
   const got = known ?? await Promise.race([
-    Location.getCurrentPositionAsync({ accuracy: exact ? Location.Accuracy.Highest : Location.Accuracy.Balanced }),
-    new Promise<never>((_, fail) => setTimeout(() => fail(new Error('no location')), exact ? 15_000 : 12_000)),
-  ])
+    Location.getCurrentPositionAsync({ accuracy: exact ? Location.Accuracy.High : Location.Accuracy.Balanced }),
+    new Promise<never>((_, fail) => setTimeout(() => fail(new Error('no location')), 12_000)),
+  ]).catch(async (err: unknown) => {
+    // Indoors the phone may not finish measuring; a good place from the last minutes is as right.
+    const recent = exact ? await Location.getLastKnownPositionAsync({ maxAge: 300_000, requiredAccuracy: 60 }).catch(() => null) : null
+    if (recent) return recent
+    throw err
+  })
   return { lat: cut(got.coords.latitude), lng: cut(got.coords.longitude) }
 }
 

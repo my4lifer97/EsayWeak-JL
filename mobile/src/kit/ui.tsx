@@ -205,8 +205,15 @@ const KEYS: Record<Kind, TextInputProps> = {
 }
 export type InputProps = Omit<TextInputProps, 'onChange' | 'onChangeText' | 'value' | 'style'> & { kind?: Kind; value: string; onChange: (v: string) => void; ltr?: boolean; c?: string; s?: TextStyle; label?: string; required?: boolean; plain?: boolean; ref?: Ref<Typing> }
 
-export function Input({ kind = 'text', value, onChange, ltr, c = '', s, label, required, plain, multiline, ref, ...rest }: InputProps) {
-  const C = useColors(), { rtl } = useEnv(), field = useRef<Typing>(null)
+export function Input({ kind = 'text', value, onChange, ltr, c = '', s, label, required, plain, multiline, ref, autoFocus, ...rest }: InputProps) {
+  const C = useColors(), { rtl, sheet } = useEnv(), field = useRef<Typing>(null)
+  // In a sheet the keyboard waits until the sheet is up; both at once left the sheet under it on an iPhone.
+  const [later] = useState(!!autoFocus && sheet)
+  useEffect(() => {
+    if (!later) return
+    const timer = setTimeout(() => field.current?.focus(), 280)
+    return () => clearTimeout(timer)
+  }, [later])
   const [on, setOn] = useState(false)
   const k = useCls(`${plain ? 'text-ink text-base' : `a-input ${kind === 'code' ? 'code' : ''}`} ${c}`)
   const { bad, clear, submit } = useChecked(label ?? '', value, { required, email: kind === 'email', onMark: () => field.current?.focus() })
@@ -214,7 +221,7 @@ export function Input({ kind = 'text', value, onChange, ltr, c = '', s, label, r
   const { lineHeight: _, fontWeight, ...text } = k.text
   return (
     <TextInput ref={(el) => { field.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el }} aria-label={label} {...KEYS[kind]} placeholderTextColor={C.off} selectionColor={C.ac} keyboardAppearance={C.dark ? 'dark' : 'light'} maxFontSizeMultiplier={1.35}
-      onSubmitEditing={multiline ? undefined : submit} multiline={multiline} {...rest} value={value} onChangeText={(v) => { clear(); onChange(v) }}
+      onSubmitEditing={multiline ? undefined : submit} multiline={multiline} autoFocus={autoFocus && !later} {...rest} value={value} onChangeText={(v) => { clear(); onChange(v) }}
       onFocus={(e) => { setOn(true); emit('field-focus'); rest.onFocus?.(e) }} onBlur={(e) => { setOn(false); rest.onBlur?.(e) }}
       style={[k.view as TextStyle, text, { fontFamily: fontOf(fontWeight), textAlign: kind === 'code' ? 'center' : left || !rtl ? 'left' : 'right', writingDirection: left ? 'ltr' : value ? 'auto' : rtl ? 'rtl' : 'ltr' },
         multiline && { textAlignVertical: 'top' }, !plain && on && { borderColor: C.ac, boxShadow: `0px 0px 0px 1px ${C.ac}` }, bad && { borderColor: C.red, boxShadow: `0px 0px 0px 1px ${C.red}` }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), s]} />
