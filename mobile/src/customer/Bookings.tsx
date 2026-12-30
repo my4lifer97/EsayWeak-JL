@@ -6,10 +6,11 @@ import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
-import { Area, B, Body, Chips, Count, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Photo, Quiet, Row, Screen, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At } from '../kit/ui'
+import { Area, B, Body, Chips, Count, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Photo, Quiet, Row, Screen, Search, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At } from '../kit/ui'
 import { tr } from '../strings'
 import { dots } from '../util'
-import { isOpen, useBookings, useBusiness, type Appointment } from './data'
+import { isOpen, useBookings, useBusiness, useBusinesses, type Appointment } from './data'
+import { search } from './findBusiness'
 import { DayPick, Ticket, Times, when } from './parts'
 import { PhotoPick } from './PhotoPick'
 import { hasPlace, waysTo } from './place'
@@ -18,12 +19,31 @@ import { Visits } from './Visit'
 
 const FILTERS = [['all', 'all'], ['upcoming', 'fUpcoming'], ['waiting', 'fWaiting'], ['cancelled', 'fCancelled'], ['done', 'fDone']] as const
 
+// Finds bookings by the business's name, town or address. The server also knows a town's name in the other languages.
+function useFind(all: Appointment[], text: string, lang: string) {
+  const word = text.trim().toLowerCase()
+  const [asked, setAsked] = useState('')
+  useEffect(() => { const timer = setTimeout(() => setAsked(word), 300); return () => clearTimeout(timer) }, [word])
+  const slugs = [...new Set(all.map((a) => a.businessSlug))]
+  const infos = useBusinesses(word ? slugs : [])
+  const town = useQuery({ queryKey: ['business-search', 'town', lang, asked], enabled: asked.length > 1, staleTime: 60_000, queryFn: () => search({ city: asked, lang }).then((r) => r.items.map((i) => i.business.slug)) })
+  const found = new Set(slugs.filter((slug, i) => {
+    const b = infos[i]?.data
+    return [b?.city, b?.addressLine].some((x) => x?.toLowerCase().includes(word)) || (asked === word && town.data?.includes(slug))
+  }))
+  return { word, busy: !!word && (asked !== word || town.isLoading || infos.some((i) => i.isLoading)), match: (a: Appointment) => !word || a.businessName.toLowerCase().includes(word) || found.has(a.businessSlug) }
+}
+
 export function Bookings() {
   const { language: lang } = useCustomerAuth()
   const go = useGo(), q = useQ(), put = usePut(), C = useColors()
   const filter = FILTERS.find(([k]) => k === q.show)?.[0] ?? 'all'
-  const [past, setPast] = useState(false)
-  const { data = [], isLoading, isLoadingError, refetch } = useBookings('all')
+  const [past, setPast] = useState(false), [text, setText] = useState('')
+  const { data: all = [], isLoading, isLoadingError, refetch } = useBookings('all')
+  const { word, busy, match } = useFind(all, text, lang)
+  const data = all.filter(match)
+  // What is looked for may be in a past visit, so those are open while searching.
+  const showPast = past || !!word
   const at = (a: Appointment) => a.date + a.startTime
   // A booking earlier today is over: it belongs with the past visits.
   const coming = data.filter(isOpen).sort((a, b) => at(a).localeCompare(at(b)))
@@ -34,14 +54,16 @@ export function Bookings() {
     <Screen tabbed head={<Head lang={lang} big title={tr(lang, 'myBookingsTitle')} />}>
       <Body>
         <Chips>{FILTERS.map(([k, label]) => <B key={k} c="a-chip" on={filter === k} aria-pressed={filter === k} onPress={() => put({ show: k === 'all' ? undefined : k })}>{tr(lang, label)}</B>)}</Chips>
+        {all.length > 0 && <Search lang={lang} value={text} onChange={setText} label={tr(lang, 'findBook')} />}
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} /> : (
           <>
             {filter === 'all' && over.length > 0 && (
-              <B c="a-fold" aria-expanded={past} onPress={() => setPast(!past)}><Icon n="next" s={16} style={{ transform: [{ rotate: past ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'before')}</T><Count n={over.length} /></B>
+              <B c="a-fold" aria-expanded={showPast} disabled={!!word} onPress={() => setPast(!past)}><Icon n="next" s={16} style={{ transform: [{ rotate: showPast ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'before')}</T><Count n={over.length} /></B>
             )}
-            {filter === 'all' && past && <Visits rows={[...over].reverse()} lang={lang} />}
-            {filter === 'all' && <V c="a-today"><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'today')}</T><T c="text-muted">{formatDay(new Date(), lang, 'short')}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>}
+            {filter === 'all' && showPast && <Visits rows={[...over].reverse()} lang={lang} />}
+            {filter === 'all' && (!word || rows.length > 0) && <V c="a-today"><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'today')}</T><T c="text-muted">{formatDay(new Date(), lang, 'short')}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>}
             {rows.length > 0 ? <Visits rows={rows} lang={lang} />
+              : word ? (filter === 'all' && over.length > 0 ? null : busy ? <Loading lang={lang} /> : <Nothing icon="search" title={tr(lang, 'findBookNone')} />)
               : filter === 'cancelled' || filter === 'done' ? <Nothing icon="cal" title={tr(lang, 'noneThere')} />
               : filter === 'waiting' ? <Nothing icon="wait" title={tr(lang, 'noneWait')} sub={tr(lang, 'noneWaitSub')} />
               : <Nothing icon="cal" title={tr(lang, 'noneUp')} sub={tr(lang, 'noneUpSub')} action={<B c="a-btn" onPress={() => go('/browse')}><Icon n="plus" s={20} />{tr(lang, 'bookNow')}</B>} />}

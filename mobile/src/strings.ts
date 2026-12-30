@@ -153,6 +153,8 @@ export const APP = {
   noneUpSub: ["Pick a time that suits you.", "אפשר לבחור מועד נוח.", "اختر وقتًا يناسبك."],
   noneWait: ["Nothing is waiting", "אין תורים ממתינים", "لا شيء قيد الانتظار"],
   noneWaitSub: ["Bookings that wait for the business to answer show here.", "תורים שממתינים לתשובת העסק יופיעו כאן.", "تظهر هنا المواعيد التي تنتظر رد العمل."],
+  findBook: ["Search by business or place", "חיפוש לפי עסק או מקום", "ابحث باسم العمل أو المكان"],
+  findBookNone: ["No bookings found", "לא נמצאו תורים", "لم يتم العثور على حجوزات"],
   noneThere: ["Nothing here yet", "אין כאן עדיין כלום", "لا شيء هنا بعد"],
   bookNow: ["Book a time", "לקביעת תור", "احجز موعدًا"],
   unreadF: ["Unread", "לא נקראו", "غير مقروءة"],

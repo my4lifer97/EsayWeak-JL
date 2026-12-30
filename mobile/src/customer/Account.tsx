@@ -65,7 +65,7 @@ export function Me() {
           <Row icon="lock" tile={C.pink} title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
           <Row icon="help" tile={C.gold} title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
           <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={signOut} />
-          <Row icon="trash" danger title={tr(lang, 'deleteAccountLink')} sub={tr(lang, 'subDel')} onPress={() => go('/account/delete')} />
+          {/* The person asked for no "Delete my account" here (2026-12-30). /account/delete still works; Apple wants a way to it in the app before the App Store. */}
         </V>
       </Body>
       {at && <LangMenu at={at} value={lang} onChange={setLang} onClose={() => setAt(null)} />}

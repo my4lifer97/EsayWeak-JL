@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import type { Appointment } from './types'
 import { customerApi } from '../lib/customerApi'
 import type { ChatRow } from '../shared/Chat'
@@ -28,7 +28,9 @@ export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string
 
 const get = <T,>(url: string) => () => customerApi.get<T>(url).then((r) => r.data)
 
-export const useBusiness = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['business', slug], queryFn: get<Business>(`/${slug}/info`) })
+const business = (slug: string) => ({ queryKey: ['business', slug], queryFn: get<Business>(`/${slug}/info`) })
+export const useBusiness = (slug: string, enabled = true) => useQuery({ enabled, ...business(slug) })
+export const useBusinesses = (slugs: string[]) => useQueries({ queries: slugs.map(business) })
 export const useBookings = (filter: 'upcoming' | 'past' | 'all') =>
   useQuery({ queryKey: ['my-bookings', filter], queryFn: get<Appointment[]>(`/customer/appointments?filter=${filter}`), refetchInterval: 10_000 })
 export const usePosts = (slug: string, enabled = true) => useQuery({ enabled, queryKey: ['posts', slug], queryFn: get<Post[]>(`/businesses/${slug}/posts`) })
