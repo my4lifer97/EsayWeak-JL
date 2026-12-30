@@ -16,7 +16,12 @@ concurrency:
 
 jobs:
   simulator:
-    runs-on: macos-15
+    # GitHub often has no free Mac of one kind; either one is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     defaults:
       run:
