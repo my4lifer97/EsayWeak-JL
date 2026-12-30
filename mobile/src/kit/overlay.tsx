@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { emit, on } from '../lib/bus'
 import { tr } from '../strings'
 import { B, T, V } from './box'
-import { EnvCtx, useEnv } from './env'
+import { dirOf, EnvCtx, useEnv } from './env'
 import Icon, { type IconName } from './icons'
 import type { At, Scroller } from './refs'
 import { useColors } from './theme'
@@ -52,7 +52,7 @@ export function OverlayHost() {
     return () => sub.remove()
   }, [some])
   // Left to right here on purpose: menus are placed by the screen's own left and top. What is inside turns by its language.
-  return <View style={[StyleSheet.absoluteFill, { direction: 'ltr' }]} pointerEvents="box-none">{all.map((e) => <View key={e.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">{e.node}</View>)}<ToastHost /></View>
+  return <View {...dirOf(false)} style={[StyleSheet.absoluteFill, { direction: 'ltr' }]} pointerEvents="box-none">{all.map((e) => <View key={e.id} style={StyleSheet.absoluteFill} pointerEvents="box-none">{e.node}</View>)}<ToastHost /></View>
 }
 
 let still = false
@@ -100,7 +100,7 @@ function SheetBox({ title, children, onClose, foot }: { title?: string; children
     <EnvCtx.Provider value={inner}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.6)', opacity: up }]}><Pressable style={{ flex: 1 }} onPress={onClose} aria-label={tr(env.lang, 'close')} /></Animated.View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }} pointerEvents="box-none">
-        <Animated.View aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>
+        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>
           <V c="flex items-center px-5 pt-3 min-h-[56px]">
             <T role="heading" c="flex-1 text-[22px] font-bold">{title}</T>
             <B c="a-ic -me-3" label={tr(env.lang, 'close')} onPress={onClose}><Icon n="x" /></B>
@@ -138,7 +138,7 @@ function PopBox({ at, label, children, onClose, wide, tall }: PopProps) {
   return (
     <EnvCtx.Provider value={inner}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-label={tr(env.lang, 'close')} />
-      <Animated.View aria-label={label} role={wide ? 'dialog' : 'menu'}
+      <Animated.View {...dirOf(env.rtl)} aria-label={label} role={wide ? 'dialog' : 'menu'}
         onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize({ width, height }) }}
         style={{ position: 'absolute', left, top: y, direction: env.rtl ? 'rtl' : 'ltr', ...(wide ? { width: Math.min(340, win.width - 24) } : { minWidth: Math.min(176, win.width - 24), maxWidth: Math.min(340, win.width - 24) }), maxHeight: Math.min(tall ?? 9999, bottom - top),
           borderRadius: 22, backgroundColor: C.surface, boxShadow: `0px 0px 0px 1px ${C.rule}, 0px 14px 40px rgba(0,0,0,.32)`, opacity: a && size ? up : 0,

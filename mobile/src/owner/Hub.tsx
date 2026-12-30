@@ -48,7 +48,7 @@ export default function Hub() {
     </View>
   )
   return (
-    <Screen tabbed sticky={[1]} head={<Head lang={lang} big title={name} right={<>
+    <Screen tabbed sticky={[1]} head={<Head lang={lang} title={name} right={<>
       <B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => go(`/${user?.slug ?? ''}`)}><Icon n="eye" /></B>
       <B c="a-ic round" label={tr(lang, 'settings')} onPress={() => go('/admin/settings')}><Icon n="gear" /></B></>} />}>
       <V c="gap-4 px-5">

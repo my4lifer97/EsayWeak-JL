@@ -6,6 +6,7 @@ import { useVideoPlayer, VideoView } from 'expo-video'
 import { formatDay } from '../lib/dateLocale'
 import { mediaUrl } from '../lib/media'
 import { Avatar, B, BackBtn, Icon, T, useColors, useEnv, V, type IconName } from '../kit/ui'
+import { dirOf } from '../kit/env'
 import { Portal } from '../kit/overlay'
 import { tr } from '../strings'
 import type { Post } from '../customer/data'
@@ -23,7 +24,7 @@ function FirstPicture({ url }: { url: string }) {
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} pointerEvents="none" />
 }
 export function Sign({ n, start }: { n: IconName; start?: boolean }) {
-  return <V c="a-shade" s={{ position: 'absolute', top: 8, width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill={n === 'play'} /></V>
+  return <V c="a-shade" s={{ position: 'absolute', top: 8, width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill /></V>
 }
 
 export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: string; onOpen: (id: string) => void; first?: ReactNode }) {
@@ -52,7 +53,7 @@ function Viewer({ posts, at, name, logo, lang, onClose, foot, tools }: ViewProps
   const start = Math.max(0, posts.findIndex((p) => p.id === at))
   const [watch] = useState(() => ({ viewabilityConfig: { itemVisiblePercentThreshold: 60 }, onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item: Post }[] }) => { if (viewableItems[0]) setSeen(viewableItems[0].item.id) } }))
   return (
-    <View aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
+    <View {...dirOf(rtl)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
       <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{name}</T></V>
       <FlatList ref={list} data={posts} extraData={[seen, muted]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
         initialNumToRender={start + 2} windowSize={5} viewabilityConfig={watch.viewabilityConfig} onViewableItemsChanged={watch.onViewableItemsChanged}

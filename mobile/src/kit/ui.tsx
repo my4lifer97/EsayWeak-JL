@@ -139,7 +139,7 @@ export function Row({ icon, tile, title, sub, end, onPress, danger, start, title
       {icon && <View style={{ width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: fade(tint, 0.15) }}><Icon n={icon} s={24} color={danger ? C.red : tile ?? C.ac} /></View>}
       {start}
       <V c="flex-1"><T c={titleC}>{title}</T>{sub ? <T c="a-mu">{sub}</T> : null}</V>
-      {typeof end === 'string' || typeof end === 'number' ? <T c="a-mu flex-none">{end}</T> : end}
+      {typeof end === 'string' || typeof end === 'number' ? <T c="a-mu flex-none">{end}</T> : end ? <View style={{ alignSelf: 'center', flexShrink: 0 }}>{end}</View> : null}
       {onPress && <Icon n="next" s={18} flip c="opacity-60" />}
     </>
   )

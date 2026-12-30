@@ -31,13 +31,13 @@ const SHADES: [string, string][] = [
 const Shade = ({ n }: { n: number }) => <LinearGradient colors={SHADES[n % 4]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
 
 // The owner's own photo of the service, or a drawn card with the trade's sign on it. Fills what it is in.
-export function ItemArt({ item, type, n = 0, mark = 92, aside }: { item?: Pick<Item, 'galleryPhotos'>; type?: string | null; n?: number; mark?: number; aside?: boolean }) {
+export function ItemArt({ item, type, n = 0, mark = 92, aside, ink }: { item?: Pick<Item, 'galleryPhotos'>; type?: string | null; n?: number; mark?: number; aside?: boolean; ink?: number }) {
   const [broken, setBroken] = useState(false)
   const url = item?.galleryPhotos?.[0]?.url
   if (url && !broken) return <Image source={mediaUrl(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} onError={() => setBroken(true)} accessible={false} />
-  return <View aria-hidden style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: aside ? 'flex-start' : 'center' }]}><Shade n={n} /><Icon n={markFor(type)} s={mark} color={`rgba(255,255,255,${aside ? 0.16 : 0.3})`} /></View>
+  return <View aria-hidden style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: aside ? 'flex-start' : 'center' }]}><Shade n={n} /><Icon n={markFor(type)} s={mark} color={`rgba(255,255,255,${ink ?? (aside ? 0.16 : 0.3)})`} /></View>
 }
-export const Thumb = (p: Parameters<typeof ItemArt>[0] & { s?: number }) => <View style={{ width: p.s ?? 54, height: p.s ?? 54, borderRadius: 16, overflow: 'hidden', flexShrink: 0 }}><ItemArt {...p} /></View>
+export const Thumb = (p: Parameters<typeof ItemArt>[0] & { s?: number }) => <View style={{ width: p.s ?? 54, height: p.s ?? 54, borderRadius: 16, overflow: 'hidden', flexShrink: 0 }}><ItemArt ink={0.8} {...p} /></View>
 
 // The strip behind the logo: the trade's own sign, so a page looks finished before any photo is added.
 export function Cover({ type }: { type?: string | null }) {

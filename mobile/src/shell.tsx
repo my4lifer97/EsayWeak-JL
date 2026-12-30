@@ -9,7 +9,7 @@ import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from 'react-native-svg
 import { useQuery } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
 import { B, T } from './kit/box'
-import { EnvCtx, type Env } from './kit/env'
+import { dirOf, EnvCtx, type Env } from './kit/env'
 import Icon, { type IconName } from './kit/icons'
 import { useColors, useTheme } from './kit/theme'
 import { api } from './lib/api'
@@ -40,7 +40,7 @@ export function Frame({ side, children }: { side: Side; children: ReactNode }) {
   const env = useMemo((): Env => ({ side, lang, rtl, sat: online ? insets.top : 0, sab: insets.bottom, focused, sheet: false }), [side, lang, rtl, online, insets.top, insets.bottom, focused])
   return (
     <EnvCtx.Provider value={env}>
-      <View style={{ flex: 1, direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg }}>
+      <View {...dirOf(rtl)} style={{ flex: 1, direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg }}>
         <Glow />
         {focused && <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />}
         {!online && <View style={{ backgroundColor: C.accent, paddingTop: 9 + insets.top, paddingBottom: 9, paddingHorizontal: 12 }}><T role="status" c="text-sm font-medium text-center" ink={C.onAccent}>{tr(lang, 'offline')}</T></View>}

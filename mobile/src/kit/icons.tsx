@@ -76,7 +76,7 @@ export default function Icon({ n, s = 22, flip, c = '', color, fill, w = 1.8, st
   const ink = color ?? (cls.text.color as string | undefined) ?? around
   return (
     <View style={[{ width: s, height: s, flexShrink: 0 }, cls.view, flip && rtl && { transform: [{ scaleX: -1 }] }, style]} pointerEvents="none" accessible={false}>
-      <Svg width={s} height={s} viewBox="0 0 24 24" fill="none"><Path d={PATHS[n]} stroke={ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill={fill ? ink : 'none'} /></Svg>
+      <Svg width={s} height={s} viewBox="0 0 24 24" fill="none"><Path d={PATHS[n]} stroke={ink} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill={fill || c.includes('a-star') ? ink : 'none'} /></Svg>
     </View>
   )
 }

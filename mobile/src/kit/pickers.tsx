@@ -6,7 +6,7 @@ import { dateLocale } from '../lib/dateLocale'
 import { openInItsApp } from '../lib/native'
 import { tr } from '../strings'
 import { B, Grid, T, V } from './box'
-import { useEnv } from './env'
+import { dirOf, useEnv } from './env'
 import Icon from './icons'
 import { Menu, Pop, toast, type MenuItem } from './overlay'
 import { useChecked } from './ui'
@@ -73,12 +73,12 @@ export function TimePick({ lang, value, onPick }: { lang: string; value: string;
   const grid = (label: 'hourL' | 'minuteL', options: number[], now: number, set: (n: number) => void) => (
     <View>
       <T c="a-label">{tr(lang, label)}</T>
-      <View style={{ direction: 'ltr' }}><Grid n={6} gap={6}>{options.map((n) => <B key={n} c="a-clock" on={n === now} onPress={() => set(n)}>{two(n)}</B>)}</Grid></View>
+      <View {...dirOf(false)} style={{ direction: 'ltr' }}><Grid n={6} gap={6}>{options.map((n) => <B key={n} c="a-clock" on={n === now} onPress={() => set(n)}>{two(n)}</B>)}</Grid></View>
     </View>
   )
   return (
     <>
-      <V c="flex items-center justify-center gap-4" s={{ direction: 'ltr' }}>
+      <V {...dirOf(false)} c="flex items-center justify-center gap-4" s={{ direction: 'ltr' }}>
         <B c="a-ic a-step" label={tr(lang, 'minuteLess')} onPress={() => step(-1)}>−</B>
         <T ltr c="text-[40px] leading-tight font-bold tabular-nums">{two(hour)}:{two(minute)}</T>
         <B c="a-ic a-step" label={tr(lang, 'minuteMore')} onPress={() => step(1)}>+</B>

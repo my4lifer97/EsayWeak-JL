@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
 import { Image } from 'expo-image'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -187,9 +187,11 @@ function Linked({ text, side }: { text: string; side: Side }) {
 // Photos are fetched with the sign-in; a document opens in the phone's browser, which can save and show it.
 function Attachment({ http, url, file, lang, side }: { http: AxiosInstance; url: string; file: { fileName: string; contentType: string }; lang: string; side: Side }) {
   const [ratio, setRatio] = useState(1.4)
+  // One object for as long as it is shown: a new one would load the photo again.
+  const photo = useMemo(() => ({ uri: `${API_URL}/api${url}`, headers: { Authorization: `Bearer ${getToken(side === 'owner' ? 'token' : 'customerToken')}` } }), [url, side])
   if (file.contentType.startsWith('image/')) {
     const width = Math.min(230, 256 * ratio)
-    return <Image source={{ uri: `${API_URL}/api${url}`, headers: { Authorization: `Bearer ${getToken(side === 'owner' ? 'token' : 'customerToken')}` } }} accessibilityLabel={file.fileName} contentFit="cover" transition={150}
+    return <Image source={photo} accessibilityLabel={file.fileName} contentFit="cover" transition={150}
       onLoad={(e) => setRatio(e.source.width / e.source.height)} style={{ width, height: width / ratio, maxWidth: '100%', borderRadius: 14, marginBottom: 6, backgroundColor: 'rgba(0,0,0,.12)' }} />
   }
   async function open() {

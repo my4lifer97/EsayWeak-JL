@@ -143,5 +143,5 @@ function TodayRow({ a, lang, onPress }: { a: OwnerAppt; lang: string; onPress: (
 // Where the clock stands among today's appointments.
 function Now({ lang, clock }: { lang: string; clock: string }) {
   const C = useColors()
-  return <V c="a-today min-h-[30px]" s={{ backgroundColor: C.bg }}><T c="a-ac font-semibold">{tr(lang, 'now')}</T><T c="text-muted">{ltr(clock)}</T></V>
+  return <V c="a-today min-h-[30px]" s={{ backgroundColor: C.bg }}><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'now')}</T><T c="text-muted">{ltr(clock)}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>
 }

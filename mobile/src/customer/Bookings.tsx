@@ -6,7 +6,7 @@ import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
-import { Area, B, Body, Chips, Count, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Photo, Quiet, Row, Screen, Sheet, T, toast, useGo, usePut, useQ, V, type At } from '../kit/ui'
+import { Area, B, Body, Chips, Count, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Photo, Quiet, Row, Screen, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At } from '../kit/ui'
 import { tr } from '../strings'
 import { dots } from '../util'
 import { isOpen, useBookings, useBusiness, type Appointment } from './data'
@@ -20,7 +20,7 @@ const FILTERS = [['all', 'all'], ['upcoming', 'fUpcoming'], ['waiting', 'fWaitin
 
 export function Bookings() {
   const { language: lang } = useCustomerAuth()
-  const go = useGo(), q = useQ(), put = usePut()
+  const go = useGo(), q = useQ(), put = usePut(), C = useColors()
   const filter = FILTERS.find(([k]) => k === q.show)?.[0] ?? 'all'
   const [past, setPast] = useState(false)
   const { data = [], isLoading, isLoadingError, refetch } = useBookings('all')
@@ -37,10 +37,10 @@ export function Bookings() {
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} /> : (
           <>
             {filter === 'all' && over.length > 0 && (
-              <B c="a-fold" aria-expanded={past} onPress={() => setPast(!past)}><Icon n="next" s={16} flip={!past} style={past ? { transform: [{ rotate: '90deg' }] } : undefined} /><T>{tr(lang, 'before')}</T><Count n={over.length} /></B>
+              <B c="a-fold" aria-expanded={past} onPress={() => setPast(!past)}><Icon n="next" s={16} style={{ transform: [{ rotate: past ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'before')}</T><Count n={over.length} /></B>
             )}
             {filter === 'all' && past && <Visits rows={[...over].reverse()} lang={lang} />}
-            {filter === 'all' && <V c="a-today"><T c="a-ac font-semibold">{tr(lang, 'today')}</T><T c="text-muted">{formatDay(new Date(), lang, 'short')}</T></V>}
+            {filter === 'all' && <V c="a-today"><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'today')}</T><T c="text-muted">{formatDay(new Date(), lang, 'short')}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>}
             {rows.length > 0 ? <Visits rows={rows} lang={lang} />
               : filter === 'cancelled' || filter === 'done' ? <Nothing icon="cal" title={tr(lang, 'noneThere')} />
               : filter === 'waiting' ? <Nothing icon="wait" title={tr(lang, 'noneWait')} sub={tr(lang, 'noneWaitSub')} />

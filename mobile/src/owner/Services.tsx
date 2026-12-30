@@ -40,7 +40,7 @@ export default function Services() {
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : services.length === 0 ? <Nothing icon="tag" title={t(lang, 'noServicesYet')} action={<B c="a-btn" onPress={() => setOpen('new')}><Icon n="plus" s={18} />{tr(lang, 'svcAdd')}</B>} />
           : <>
-              {services.map((s, i) => <ServiceRow key={s.id} item={s} type={type} n={i} lang={lang} label={`${t(lang, 'edit')}: ${itemName(s, lang)}`} onPress={() => setOpen(s)} />)}
+              {services.map((s, i) => <ServiceRow key={s.id} item={s} type={type} n={i} lang={lang} note={s.photoMode === 'None' ? undefined : t(lang, s.photoMode === 'OwnerGallery' ? 'photoModeGallery' : s.photoMode === 'CustomerUpload' ? 'photoModeUpload' : 'photoModeBoth')} label={`${t(lang, 'edit')}: ${itemName(s, lang)}`} onPress={() => setOpen(s)} />)}
               <B c="a-btn soft" onPress={() => setOpen('new')}><Icon n="plus" s={18} />{tr(lang, 'svcAdd')}</B>
             </>}
       </Body>

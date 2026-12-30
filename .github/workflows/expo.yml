@@ -1,0 +1,57 @@
+name: Expo app
+
+# Opens the Expo app (mobile/) in Expo Go on Apple's simulator and takes pictures of its screens
+# with made-up data (.github/expo-preview). It signs nothing and sends nothing to Apple or Expo.
+on:
+  push:
+    branches: [expo-app]
+    paths: ['mobile/**', '.github/expo-preview/**', '.github/workflows/expo.yml']
+
+permissions:
+  contents: write # only for the pictures' own branch, below
+
+concurrency:
+  group: expo-pictures
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_API_URL: http://localhost:4400
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Put the tour in this copy only
+        run: |
+          cp ../.github/expo-preview/Tour.tsx src/Tour.tsx
+          sed -i '' "s#^import '../lib/store'#import Tour from '../Tour'; import '../lib/store'#; s#<OverlayHost />#<OverlayHost /><Tour />#" src/app/_layout.tsx
+      - name: Start a simulated iPhone
+        run: |
+          xcrun simctl list devices available | grep iPhone
+          id=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+      - name: Pictures
+        run: |
+          mkdir -p shots
+          node ../.github/expo-preview/server.js 4400 > server.log 2>&1 &
+          (npx expo start --ios --localhost > expo.log 2>&1 &)
+          for i in $(seq 1 100); do sleep 6; [ -f shots/done.jpg ] && break; [ $((i % 5)) = 0 ] && xcrun simctl io booted screenshot --type=jpeg "shots/z-wait-$i.jpg" > /dev/null; done
+          cp expo.log shots/expo.txt; cat server.log >> shots/expo.txt
+          sips -Z 1000 shots/*.jpg > /dev/null
+      - name: Keep the pictures on their own branch (expo-pictures, replaced every time)
+        if: always()
+        run: |
+          cd shots && git init -q -b expo-pictures && git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pictures of the Expo app, made-up data"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" expo-pictures
