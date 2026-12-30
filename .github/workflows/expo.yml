@@ -50,11 +50,12 @@ jobs:
         run: |
           mkdir -p shots
           node ../.github/expo-preview/server.js 4400 > server.log 2>&1 &
-          (npx expo start --localhost > expo.log 2>&1 &)
-          # A second one only puts Expo Go on the simulated iPhone: it ends when the first opening is slow.
+          # The first start only puts Expo Go on the simulated iPhone: it ends when the first opening is slow.
           npx expo start --ios --localhost --port 8090 > install.log 2>&1 &
           for i in $(seq 1 40); do sleep 6; xcrun simctl listapps booted | grep -q host.exp.Exponent && break; done
-          sleep 15; kill %2 || true
+          sleep 20; kill %2 || true; sleep 2
+          (npx expo start --localhost > expo.log 2>&1 &)
+          for i in $(seq 1 20); do sleep 3; curl -s http://localhost:8081/status && break; done
           curl -s -m 200 -H 'expo-platform: ios' -H 'accept: application/expo+json,application/json' http://localhost:8081/ > manifest.json || true
           url=$(node -p 'JSON.parse(require("fs").readFileSync("manifest.json")).launchAsset.url' || true)
           [ -n "$url" ] && curl -s -m 200 "$url" -o /tmp/bundle.js && ls -la /tmp/bundle.js
