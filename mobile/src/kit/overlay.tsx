@@ -106,6 +106,9 @@ function useKeyboard() {
   return covers
 }
 
+// KeyboardAvoidingView sets the padding below it itself, also when it is switched off, so the iPhone gets a plain view.
+const Lift = (IPHONE ? View : KeyboardAvoidingView) as typeof KeyboardAvoidingView
+
 // A sheet from the bottom: forms, and questions that can't be undone. `foot` stays in reach under a long one.
 export function Sheet({ title, children, onClose, foot }: { title?: string; children: ReactNode; onClose: () => void; foot?: ReactNode }) {
   return <Portal onClose={onClose}><SheetBox title={title} onClose={onClose} foot={foot}>{children}</SheetBox></Portal>
@@ -118,7 +121,7 @@ function SheetBox({ title, children, onClose, foot }: { title?: string; children
   return (
     <EnvCtx.Provider value={inner}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.6)', opacity: up }]}><Pressable style={{ flex: 1 }} onPress={onClose} aria-label={tr(env.lang, 'close')} /></Animated.View>
-      <KeyboardAvoidingView behavior="padding" enabled={!IPHONE} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', ...(IPHONE && { paddingBottom: covers }) }} pointerEvents="box-none">
+      <Lift behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', ...(IPHONE && { paddingBottom: covers }) }} pointerEvents="box-none">
         <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>
           <V c="flex items-center px-5 pt-3 min-h-[56px]">
             <T role="heading" c="flex-1 text-[22px] font-bold">{title}</T>
@@ -127,7 +130,7 @@ function SheetBox({ title, children, onClose, foot }: { title?: string; children
           <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: foot ? 8 : 24 + low }}>{children}</ScrollView>
           {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: (covers ? 12 : 24) + low }}>{foot}</View>}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </Lift>
     </EnvCtx.Provider>
   )
 }
