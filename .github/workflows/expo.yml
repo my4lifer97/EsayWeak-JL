@@ -30,7 +30,7 @@ jobs:
       EXPO_PUBLIC_API_URL: http://localhost:4400
       EXPO_NO_TELEMETRY: '1'
       # Only the screens whose address matches; empty for all of them.
-      EXPO_PUBLIC_TOUR_ONLY: 'admin/(calendar|schedule|business)'
+      EXPO_PUBLIC_TOUR_ONLY: ''
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
