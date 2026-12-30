@@ -50,9 +50,11 @@ jobs:
         run: |
           mkdir -p shots
           node ../.github/expo-preview/server.js 4400 > server.log 2>&1 &
-          (npx expo start --ios --localhost > expo.log 2>&1 &)
-          # The first opening often times out on a slow Mac; ask again until the tour takes its first picture.
-          for i in $(seq 1 40); do sleep 6; grep -q 'openurl.*exited\|Bundled' expo.log && break; done
+          (npx expo start --localhost > expo.log 2>&1 &)
+          # A second one only puts Expo Go on the simulated iPhone: it ends when the first opening is slow.
+          npx expo start --ios --localhost --port 8090 > install.log 2>&1 &
+          for i in $(seq 1 40); do sleep 6; xcrun simctl listapps booted | grep -q host.exp.Exponent && break; done
+          sleep 15; kill %2 || true
           curl -s -m 200 -H 'expo-platform: ios' -H 'accept: application/expo+json,application/json' http://localhost:8081/ > manifest.json || true
           url=$(node -p 'JSON.parse(require("fs").readFileSync("manifest.json")).launchAsset.url' || true)
           [ -n "$url" ] && curl -s -m 200 "$url" -o /tmp/bundle.js && ls -la /tmp/bundle.js
@@ -66,7 +68,7 @@ jobs:
             sleep 6
           done
           xcrun simctl io booted screenshot --type=jpeg shots/z-last.jpg > /dev/null || true
-          cp expo.log shots/expo.txt; cat server.log >> shots/expo.txt
+          cat install.log expo.log > shots/expo.txt; cat server.log >> shots/expo.txt
           sips -Z 1000 shots/*.jpg > /dev/null
       - name: Keep the pictures on their own branch (expo-pictures, replaced every time)
         if: always()
