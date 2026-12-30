@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
-import { Animated, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle } from 'react-native'
+import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Animated, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useNavigation, usePreventRemove } from 'expo-router'
@@ -12,7 +12,7 @@ import { mediaUrl } from '../lib/media'
 import { tr, type AnyKey } from '../strings'
 import { greeting } from '../util'
 import { B, fontOf, T, useCls, V } from './box'
-import { useEnv } from './env'
+import { dirOf, useEnv } from './env'
 import Icon, { type IconName } from './icons'
 import { useBack } from './nav'
 import type { At, Scroller, Typing } from './refs'
@@ -243,13 +243,19 @@ export function Search({ value, onChange, label, lang }: { value: string; onChan
 export function Seg({ value, onChange, items }: { value: string; onChange: (v: string) => void; items: [string, ReactNode][] }) {
   return <V c="a-seg">{items.map(([k, label]) => <B key={k} c="a-segb" on={value === k} onPress={() => { if (value !== k) onChange(k) }}>{label}</B>)}</V>
 }
-// A line of choices that runs off the side.
-export function Chips({ children, gap = 8 }: { children: ReactNode; gap?: number }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap, paddingHorizontal: 20, paddingVertical: 2 }}>{children}</ScrollView>
+// A line that runs off the side and starts where reading starts. On an iPhone a right-to-left one
+// sometimes opened at its end, so it is a left-to-right one turned over, with each child turned back.
+const TURN = [{ scaleX: -1 }]
+function Line({ children, gap, content }: { children: ReactNode; gap: number; content: ViewStyle }) {
+  const { rtl } = useEnv()
+  return (
+    <ScrollView {...dirOf(false)} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={[{ marginHorizontal: -20, flexGrow: 0, direction: 'ltr' }, rtl && { transform: TURN }]} contentContainerStyle={{ gap, paddingHorizontal: 20, ...content }}>
+      {rtl ? Children.map(children, (child) => child && <View {...dirOf(true)} style={{ direction: 'rtl', transform: TURN }}>{child}</View>) : children}
+    </ScrollView>
+  )
 }
-export const Slider = ({ children, gap = 12 }: { children: ReactNode; gap?: number }) => (
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 }}>{children}</ScrollView>
-)
+export const Chips = ({ children, gap = 8 }: { children: ReactNode; gap?: number }) => <Line gap={gap} content={{ paddingVertical: 2 }}>{children}</Line>
+export const Slider = ({ children, gap = 12 }: { children: ReactNode; gap?: number }) => <Line gap={gap} content={{ paddingTop: 6, paddingBottom: 10 }}>{children}</Line>
 
 const LANGS = [['EN', 'English'], ['HE', 'עברית'], ['AR', 'العربية']] as const
 

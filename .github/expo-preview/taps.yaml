@@ -1,0 +1,37 @@
+appId: host.exp.Exponent
+---
+- tapOn: ".*קבע מחדש.*"
+- waitForAnimationToEnd
+- takeScreenshot: t01-move
+- tapOn: ".*14:30.*"
+- takeScreenshot: t02-move-time
+- tapOn: "סגור"
+- tapOn: ".*ניווט.*"
+- takeScreenshot: t03-directions
+- tapOn: {point: "50%,12%"}
+- tapOn: ".*בטל תור.*"
+- waitForAnimationToEnd
+- takeScreenshot: t04-cancel
+- tapOn: ".*לא, להשאיר.*"
+- tapOn: "חזור"
+- waitForAnimationToEnd
+- takeScreenshot: t05-back
+- tapOn: ".*בית.*"
+- waitForAnimationToEnd
+- tapOn: ".*עברית.*"
+- takeScreenshot: t06-language
+- tapOn: "English"
+- waitForAnimationToEnd
+- takeScreenshot: t07-english
+- tapOn: "Quick book.*"
+- waitForAnimationToEnd
+- tapOn: ".*Haircut and beard.*"
+- waitForAnimationToEnd
+- takeScreenshot: t08-times
+- tapOn: ".*14:30.*"
+- tapOn: "Continue"
+- waitForAnimationToEnd
+- takeScreenshot: t09-details
+- tapOn: ".*Upload.*"
+- waitForAnimationToEnd
+- takeScreenshot: t10-photo-menu

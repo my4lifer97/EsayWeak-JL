@@ -68,6 +68,11 @@ jobs:
             fi
             sleep 6
           done
+          if [ -f shots/done.jpg ]; then
+            curl -Ls --retry 3 https://get.maestro.dev | bash > /dev/null 2>&1 || true
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV' ~/.maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
+            for f in shots/t*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
+          fi
           xcrun simctl io booted screenshot --type=jpeg shots/z-last.jpg > /dev/null || true
           cat install.log expo.log > shots/expo.txt; cat server.log >> shots/expo.txt
           sips -Z 1000 shots/*.jpg > /dev/null

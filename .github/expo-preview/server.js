@@ -2,8 +2,7 @@
 // GET /shot?name=x takes a picture of the running iPhone simulator.
 const http=require('http'),fs=require('fs'),path=require('path')
 const D=JSON.parse(fs.readFileSync(__dirname+'/data.json')),[,,port,dir='.']=process.argv
-const log=fs.createWriteStream('/tmp/mock-'+port+'.log')
-const svg=(h)=>`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${h},45%,55%)"/><stop offset="1" stop-color="hsl(${h+60},45%,28%)"/></linearGradient></defs><rect width="800" height="1000" fill="url(#g)"/><circle cx="400" cy="450" r="180" fill="#fff3"/></svg>`
+const log=process.stdout
 const now=new Date(),iso=(m)=>new Date(now-m*6e4).toISOString(),day=(n)=>new Date(+now+n*864e5).toISOString().slice(0,10)
 const info=D['/api/cedar/info'],items=D['/api/admin/items'],appts=D['/api/admin/appointments'],mine=D['/api/customer/appointments']
 Object.assign(info,{followerCount:128,ratingCount:12,ratingAverage:4.7,acceptsBookings:true,takesMessages:true,instagram:'cedar.barbers',publicWhatsApp:'+972500000000',businessTypeKey:'barber',postCount:4,latitude:32.8,longitude:35})
@@ -59,7 +58,7 @@ http.createServer((req,res)=>{
  if(req.method==='OPTIONS')return res.end()
  if(p==='/shot'){require('child_process').execFile('xcrun',['simctl','io','booted','screenshot','--type=jpeg','shots/'+u.searchParams.get('name').replace(/[^a-z0-9-]/g,'')+'.jpg'],()=>res.end('{}'));return}
  if(p.startsWith('/api')){
-  if(/\/api\/uploads|\/attachment|\/files?\//.test(p)){res.setHeader('Content-Type','image/svg+xml');return res.end(svg((parseInt(p.match(/(\d+)\D*$/)?.[1]||'9')*67)%360))}
+  if(/\/api\/uploads|\/attachment|\/files?\//.test(p)){res.setHeader('Content-Type','image/jpeg');return fs.createReadStream(__dirname+'/'+(parseInt(p.match(/(\d+)\D*$/)?.[1]||'1')%4)+'.jpg').pipe(res)}
   const hit=(req.method==='GET'||/near|map|otp$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:{}
   if(v===undefined){log.write('MISSING '+req.method+' '+p+'\n');res.statusCode=404;v={error:'missing'}}
   let b='';req.on('data',c=>b+=c).on('end',()=>{log.write(req.method+' '+req.url+' '+b.slice(0,400)+'\n');res.setHeader('Content-Type','application/json');res.setHeader('x-total-count',Array.isArray(v)?v.length:0);res.end(JSON.stringify(v))});return}
