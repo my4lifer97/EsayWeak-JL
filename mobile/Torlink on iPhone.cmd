@@ -1,0 +1,30 @@
+@echo off
+rem Double-click: gets the newest app and shows a square code to scan with the iPhone's camera.
+rem The iPhone needs the free app "Expo Go" and the same Wi-Fi as this computer.
+title Torlink on iPhone
+setlocal
+set "DIR=%USERPROFILE%\Desktop\Torlink-Expo"
+
+where git >nul 2>nul || (echo Git is missing on this computer. & pause & exit /b 1)
+where npm >nul 2>nul || (echo Node.js is missing on this computer: https://nodejs.org & pause & exit /b 1)
+
+if not exist "%DIR%\mobile\package.json" (
+  echo Getting the app, the first time takes a few minutes...
+  git clone --depth 1 -b expo-app https://github.com/my4lifer97/EsayWeak-JL.git "%DIR%" || (pause & exit /b 1)
+) else (
+  git -C "%DIR%" pull --ff-only || echo Could not get the newest version, starting the one that is here.
+)
+cd /d "%DIR%\mobile" || (pause & exit /b 1)
+call npm install --no-audit --no-fund || (pause & exit /b 1)
+
+echo.
+echo   1 = the iPhone and this computer are on the same Wi-Fi
+echo   2 = they are not, or 1 did not open on the iPhone
+choice /c 12 /n /t 15 /d 1 /m "  Press 1 or 2: "
+if errorlevel 2 (
+  call npm install --no-save --no-audit --no-fund @expo/ngrok
+  call npx --yes expo start --tunnel
+) else (
+  call npx --yes expo start --lan
+)
+pause
