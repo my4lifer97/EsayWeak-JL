@@ -17,6 +17,15 @@ if not exist "%DIR%\mobile\package.json" (
 cd /d "%DIR%\mobile" || (pause & exit /b 1)
 call npm install --no-audit --no-fund || (pause & exit /b 1)
 
+call npx --yes expo whoami >nul 2>nul
+if errorlevel 1 (
+  echo.
+  echo Sign in to your free Expo account. A browser page opens now.
+  echo Use the same account in the Expo Go app on the iPhone.
+  call npx --yes expo login
+)
+call npx --yes expo whoami >nul 2>nul || (echo Not signed in. Close this window and open it again. & pause & exit /b 1)
+
 echo.
 echo   1 = the iPhone and this computer are on the same Wi-Fi
 echo   2 = they are not, or 1 did not open on the iPhone
