@@ -60,6 +60,7 @@ jobs:
           sleep 20; kill %2 || true; sleep 2
           xcrun simctl privacy booted grant microphone host.exp.Exponent || true
           xcrun simctl privacy booted grant photos host.exp.Exponent || true
+          xcrun simctl addmedia booted ../.github/expo-preview/v.mp4 || true
           (npx expo start --localhost > expo.log 2>&1 &)
           for i in $(seq 1 20); do sleep 3; curl -s http://localhost:8081/status && break; done
           curl -s -m 200 -H 'expo-platform: ios' -H 'accept: application/expo+json,application/json' http://localhost:8081/ > manifest.json || true

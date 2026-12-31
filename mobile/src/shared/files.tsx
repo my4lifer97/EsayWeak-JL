@@ -55,7 +55,9 @@ export async function choose(from: 'camera' | 'photos' | 'files', lang: string, 
     ...(chat && from === 'photos' ? { allowsMultipleSelection: true, selectionLimit: MAX_AT_ONCE, orderedSelection: true } : {}),
     ...(chat ? { videoMaxDuration: 60 } : {}),
     // In the form every phone can play, and small enough to send.
-    videoExportPreset: chat ? ImagePicker.VideoExportPreset.H264_960x540 : ImagePicker.VideoExportPreset.H264_1280x720, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    videoExportPreset: chat ? ImagePicker.VideoExportPreset.H264_960x540 : ImagePicker.VideoExportPreset.H264_1280x720,
+    // The photo as it is: having the iPhone turn it into a JPEG first never ended on a simulated one, and it is drawn again below.
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
   }
   const got = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options))
   const all: Picked[] = []
