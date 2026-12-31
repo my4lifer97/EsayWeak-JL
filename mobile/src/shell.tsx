@@ -50,6 +50,12 @@ export function Frame({ side, children }: { side: Side; children: ReactNode }) {
   )
 }
 
+// Looking at the page as customers see it is over once an owner's screen or a customer's tab is on the screen.
+function useBackToOwnLanguage(focused: boolean, showIn: (l: null) => void) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (focused) showIn(null) }, [focused])
+}
+
 // Signed-in screens. Opening one also makes this the side the app starts on next time.
 function CustomerOnly({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useCustomerAuth(), path = usePathname(), focused = useIsFocused()
@@ -58,7 +64,8 @@ function CustomerOnly({ children }: { children: ReactNode }) {
   return focused ? <Redirect href={`/login?next=${encodeURIComponent(path)}` as Href} /> : null
 }
 function OwnerOnly({ children }: { children: ReactNode }) {
-  const { isAuthenticated, user } = useAuth(), path = usePathname(), focused = useIsFocused()
+  const { isAuthenticated, user } = useAuth(), { showIn } = useCustomerAuth(), path = usePathname(), focused = useIsFocused()
+  useBackToOwnLanguage(focused, showIn)
   useEffect(() => { if (isAuthenticated && focused) rememberSide('owner') }, [isAuthenticated, focused])
   if (!isAuthenticated) return focused ? <Redirect href={'/admin/login' as Href} /> : null
   if (user?.mustChangePassword && path !== '/admin/set-password') return focused ? <Redirect href={'/admin/set-password' as Href} /> : null
@@ -80,8 +87,9 @@ const TABS: Record<Side, [string, IconName, AnyKey][]> = {
 }
 
 export function TabBar({ side }: { side: Side }) {
-  const C = useColors(), insets = useSafeAreaInsets(), path = usePathname(), router = useRouter()
-  const owner = useAuth().language, customer = useCustomerAuth().language
+  const C = useColors(), insets = useSafeAreaInsets(), path = usePathname(), router = useRouter(), focused = useIsFocused()
+  const owner = useAuth().language, { language: customer, showIn } = useCustomerAuth()
+  useBackToOwnLanguage(focused, showIn)
   const lang = side === 'owner' ? owner : customer
   const http: AxiosInstance = side === 'owner' ? api : customerApi
   const { data } = useQuery({

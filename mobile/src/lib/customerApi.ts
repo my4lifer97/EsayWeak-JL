@@ -6,10 +6,14 @@ import { getToken, setToken } from './store'
 export const customerApi = axios.create({ baseURL: `${API_URL}/api` })
 export const CUSTOMER_SESSION_EXPIRED = 'customer-session-expired'
 
+// The language of the customer screens while an owner looks at their page as customers see it.
+let shownIn: string | null = null
+export const setShownIn = (lang: string | null) => { shownIn = lang }
+
 customerApi.interceptors.request.use((config) => {
   const token = getToken('customerToken')
   if (token) config.headers.Authorization = `Bearer ${token}`
-  config.headers['X-Lang'] = localStorage.getItem('customerLang') ?? 'HE'
+  config.headers['X-Lang'] = shownIn ?? localStorage.getItem('customerLang') ?? 'HE'
   return config
 })
 

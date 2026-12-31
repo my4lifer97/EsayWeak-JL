@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type LayoutRectangle } from 'react-native'
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type LayoutRectangle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { emit, on } from '../lib/bus'
 import { tr } from '../strings'
 import { B, T, V } from './box'
 import { dirOf, EnvCtx, useEnv } from './env'
 import Icon, { type IconName } from './icons'
+import { Lift, useHoldBehind, useKeyboard } from './keyboard'
 import type { At, Scroller } from './refs'
 import { useColors } from './theme'
 
@@ -87,27 +88,6 @@ export function useFieldInView() {
   return { box, y }
 }
 
-// How much of the screen the iPhone's keyboard covers. Asked again after a moment, because one that was already moving
-// when the sheet opened says nothing. Android is left to KeyboardAvoidingView.
-const IPHONE = Platform.OS === 'ios'
-function useKeyboard() {
-  const { height } = useWindowDimensions(), [covers, setCovers] = useState(0)
-  useEffect(() => {
-    if (!IPHONE) return
-    const put = (screenY?: number) => setCovers(screenY ? Math.max(0, height - screenY) : 0)
-    const check = () => put(Keyboard.isVisible() ? Keyboard.metrics()?.screenY : undefined)
-    const subs = [
-      ...(['keyboardWillShow', 'keyboardWillChangeFrame', 'keyboardDidShow'] as const).map((name) => Keyboard.addListener(name, (e) => { Keyboard.scheduleLayoutAnimation(e); put(e.endCoordinates.screenY) })),
-      Keyboard.addListener('keyboardWillHide', (e) => { Keyboard.scheduleLayoutAnimation(e); put() }), Keyboard.addListener('keyboardDidHide', check),
-    ]
-    const timer = setTimeout(check, 700)
-    return () => { clearTimeout(timer); subs.forEach((s) => s.remove()) }
-  }, [height])
-  return covers
-}
-
-// KeyboardAvoidingView sets the padding below it itself, also when it is switched off, so the iPhone gets a plain view.
-const Lift = (IPHONE ? View : KeyboardAvoidingView) as typeof KeyboardAvoidingView
 
 // A sheet from the bottom: forms, and questions that can't be undone. `foot` stays in reach under a long one.
 export function Sheet({ title, children, onClose, foot }: { title?: string; children: ReactNode; onClose: () => void; foot?: ReactNode }) {
@@ -115,20 +95,21 @@ export function Sheet({ title, children, onClose, foot }: { title?: string; chil
 }
 function SheetBox({ title, children, onClose, foot }: { title?: string; children: ReactNode; onClose: () => void; foot?: ReactNode }) {
   const env = useEnv(), C = useColors(), up = useRise(), { height } = useWindowDimensions(), insets = useSafeAreaInsets()
-  const { box, y } = useFieldInView(), covers = useKeyboard(), low = covers ? 0 : insets.bottom
+  const { box, y } = useFieldInView()
   const inner = useMemo(() => ({ ...env, sheet: true }), [env])
+  useHoldBehind()
   useEffect(() => { Keyboard.dismiss() }, [])
   return (
     <EnvCtx.Provider value={inner}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.6)', opacity: up }]}><Pressable style={{ flex: 1 }} onPress={onClose} aria-label={tr(env.lang, 'close')} /></Animated.View>
-      <Lift behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', ...(IPHONE && { paddingBottom: covers }) }} pointerEvents="box-none">
-        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: Math.min(height * 0.88, height - covers - insets.top - 8), borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>
+      <Lift sheet through less={insets.bottom + (foot ? 12 : 0)} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingTop: insets.top + 8 }}>
+        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>
           <V c="flex items-center px-5 pt-3 min-h-[56px]">
             <T role="heading" c="flex-1 text-[22px] font-bold">{title}</T>
             <B c="a-ic -me-3" label={tr(env.lang, 'close')} onPress={onClose}><Icon n="x" /></B>
           </V>
-          <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: foot ? 8 : 24 + low }}>{children}</ScrollView>
-          {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: (covers ? 12 : 24) + low }}>{foot}</View>}
+          <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: foot ? 8 : 24 + insets.bottom }}>{children}</ScrollView>
+          {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 + insets.bottom }}>{foot}</View>}
         </Animated.View>
       </Lift>
     </EnvCtx.Provider>

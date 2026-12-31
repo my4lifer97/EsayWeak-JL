@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { Image } from 'expo-image'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
@@ -8,6 +8,7 @@ import { API_URL } from '../lib/config'
 import { openExternal } from '../lib/native'
 import { getToken } from '../lib/store'
 import { Avatar, B, Badge, bdi, Chips, Count, Icon, Input, LoadFailed, Loading, ltr, Sheet, T, toast, useColors, useEnv, useGo, V, type At, type IconName, type Scroller } from '../kit/ui'
+import { Lift } from '../kit/keyboard'
 import { tr, type AnyKey } from '../strings'
 import { appPath, messageTime, splitLinks, type Side } from '../util'
 import { FORM, toForm, useFilePick, type Picked } from './files'
@@ -87,7 +88,7 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
   if (isError && !data) return <LoadFailed lang={lang} onRetry={() => void refetch()} />
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <Lift less={sab} style={{ flex: 1 }}>
       {tools && <V c="px-5 pb-2"><Chips>{tools.map((x) => <B key={x.label} c="a-chip gap-1.5" onPress={x.onPress}><Icon n={x.icon} s={17} c="a-ac" />{tr(lang, x.label)}</B>)}</Chips></V>}
       <ScrollView ref={box} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" scrollEventThrottle={64} maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         onScroll={({ nativeEvent: e }) => { low.current = e.contentOffset.y + e.layoutMeasurement.height > e.contentSize.height - 80 }}
@@ -125,7 +126,7 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
         )}
       </View>
       {picker}
-    </KeyboardAvoidingView>
+    </Lift>
   )
 }
 

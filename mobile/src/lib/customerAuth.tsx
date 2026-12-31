@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { on } from './bus'
-import { customerApi, CUSTOMER_SESSION_EXPIRED } from './customerApi'
+import { customerApi, CUSTOMER_SESSION_EXPIRED, setShownIn } from './customerApi'
 import { clearDrafts } from './drafts'
 import { getToken, setToken } from './store'
 
@@ -17,6 +17,8 @@ interface CustomerAuthCtx {
   isAuthenticated: boolean
   language: string
   setLang: (l: string) => void
+  // The owner's own page as customers see it keeps the owner's language; the customer's saved choice is not touched.
+  showIn: (l: string | null) => void
 }
 const CustomerAuthContext = createContext<CustomerAuthCtx>(null!)
 
@@ -25,11 +27,15 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     try { return getToken('customerToken') ? JSON.parse(localStorage.getItem('customerUser') ?? 'null') : null } catch { return null }
   })
   const [language, setLanguage] = useState(() => localStorage.getItem('customerLang') ?? 'HE')
+  const [shown, setShown] = useState<string | null>(null)
   const queryClient = useQueryClient()
+
+  function showIn(l: string | null) { setShownIn(l); setShown(l) }
 
   function setLang(l: string) {
     localStorage.setItem('customerLang', l)
     setLanguage(l)
+    showIn(null)
   }
   function storeSession(data: { token: string; customerId: string; name: string; familyName: string; phone: string }) {
     queryClient.clear()
@@ -63,7 +69,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => on(CUSTOMER_SESSION_EXPIRED, () => { queryClient.clear(); setUser(null) }), [queryClient])
 
   return (
-    <CustomerAuthContext.Provider value={{ user, loginWithWhatsAppToken, requestOtp, verifyOtp, logout, isAuthenticated: !!user, language, setLang }}>
+    <CustomerAuthContext.Provider value={{ user, loginWithWhatsAppToken, requestOtp, verifyOtp, logout, isAuthenticated: !!user, language: shown ?? language, setLang, showIn }}>
       {children}
     </CustomerAuthContext.Provider>
   )

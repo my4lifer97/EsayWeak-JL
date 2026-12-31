@@ -1,5 +1,5 @@
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
-import { Animated, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
+import { Animated, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePreventRemove } from 'expo-router'
@@ -16,6 +16,7 @@ import { dirOf, useEnv } from './env'
 import Icon, { type IconName } from './icons'
 import { useBack } from './nav'
 import type { At, Scroller, Typing } from './refs'
+import { Lift } from './keyboard'
 import { Menu, toast, useConfirmDialog, useFieldInView } from './overlay'
 import { fade, useColors, useTheme } from './theme'
 
@@ -44,7 +45,7 @@ export function Screen({ head, children, tabbed, bar, sticky, onScroll, scroll, 
     setBusy(false)
   }
   return (
-    <KeyboardAvoidingView behavior="padding" enabled={!tabbed} style={{ flex: 1 }}>
+    <Lift off={tabbed} less={sab} style={{ flex: 1 }}>
       {head && <View style={{ paddingTop: bare ? 0 : sat }}>{typeof head === 'function' ? head(low) : head}</View>}
       <View style={{ flex: 1 }}>
         <ScrollView ref={(el) => { box.current = el; if (typeof scroll === 'function') scroll(el); else if (scroll) scroll.current = el }} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" stickyHeaderIndices={sticky}
@@ -56,7 +57,7 @@ export function Screen({ head, children, tabbed, bar, sticky, onScroll, scroll, 
         {under && head && !sticky && <LinearGradient pointerEvents="none" colors={[C.bg, C.bg0]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 14 }} />}
       </View>
       {bar && <Bar>{bar}</Bar>}
-    </KeyboardAvoidingView>
+    </Lift>
   )
 }
 export const Body = ({ children, pt }: { children: ReactNode; pt?: number }) => <V c="a-body" s={pt === undefined ? undefined : { paddingTop: pt }}>{children}</V>
@@ -207,11 +208,11 @@ export type InputProps = Omit<TextInputProps, 'onChange' | 'onChangeText' | 'val
 
 export function Input({ kind = 'text', value, onChange, ltr, c = '', s, label, required, plain, multiline, ref, autoFocus, ...rest }: InputProps) {
   const C = useColors(), { rtl, sheet } = useEnv(), field = useRef<Typing>(null)
-  // In a sheet the keyboard waits until the sheet is up; both at once left the sheet under it on an iPhone.
+  // A sheet puts the keyboard away as it opens, so its field asks for it right after, and the two come up together.
   const [later] = useState(!!autoFocus && sheet)
   useEffect(() => {
     if (!later) return
-    const timer = setTimeout(() => field.current?.focus(), 280)
+    const timer = setTimeout(() => field.current?.focus(), 30)
     return () => clearTimeout(timer)
   }, [later])
   const [on, setOn] = useState(false)

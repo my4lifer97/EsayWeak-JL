@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { addDays, format } from 'date-fns'
 import { useAuth } from '../lib/auth'
+import { useCustomerAuth } from '../lib/customerAuth'
 import { itemName } from '../lib/i18n'
 import { Area, Avatar, B, Body, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, T, toast, useColors, useConfirmDialog, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
 import { useShare } from '../kit/pickers'
@@ -26,7 +27,7 @@ type Edit = 'about' | 'whats' | 'insta' | 'place'
 // The owner's page as customers see it, with everything on it changed by tapping it. The daily
 // tools are on its third tab.
 export default function Hub() {
-  const { user, language: lang } = useAuth()
+  const { user, language: lang } = useAuth(), { showIn } = useCustomerAuth()
   const go = useGo(), q = useQ(), put = usePut(), C = useColors()
   const { data: s } = useSettings()
   const { data: b } = useBusiness(user?.slug ?? '', !!user?.slug)
@@ -50,7 +51,7 @@ export default function Hub() {
   )
   return (
     <Screen tabbed sticky={[1]} head={<Head lang={lang} title={name} right={<>
-      <B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => go(`/${user?.slug ?? ''}`)}><Icon n="eye" /></B>
+      <B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => { showIn(lang); go(`/${user?.slug ?? ''}`) }}><Icon n="eye" /></B>
       <B c="a-ic round" label={tr(lang, 'settings')} onPress={() => go('/admin/settings')}><Icon n="gear" /></B></>} />}>
       <V c="gap-4 px-5">
         <Cover type={b?.businessTypeKey} />
