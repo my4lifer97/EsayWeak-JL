@@ -1,14 +1,16 @@
 appId: host.exp.Exponent
 ---
 - tapOn: "WhatsApp"
-- waitForAnimationToEnd
+- extendedWaitUntil: {visible: "שמור שינויים", timeout: 6000, optional: true}
 - takeScreenshot: t21-open
+- runFlow: {when: {notVisible: "שמור שינויים"}, commands: [{tapOn: "WhatsApp"}, {waitForAnimationToEnd: {timeout: 4000}}, {takeScreenshot: t21-openb}]}
 - eraseText: 15
 - tapOn: "שמור שינויים"
 - extendedWaitUntil: {notVisible: "שמור שינויים", timeout: 10000, optional: true}
 - tapOn: "WhatsApp"
-- waitForAnimationToEnd
+- extendedWaitUntil: {visible: "שמור שינויים", timeout: 6000, optional: true}
 - takeScreenshot: t25-empty
+- runFlow: {when: {notVisible: "שמור שינויים"}, commands: [{tapOn: "WhatsApp"}, {waitForAnimationToEnd: {timeout: 4000}}, {takeScreenshot: t25-emptyb}]}
 - tapOn: {point: "50%,10%"}
 - waitForAnimationToEnd
 - tapOn: {text: "הגדרות", optional: true}
