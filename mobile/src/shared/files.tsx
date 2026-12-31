@@ -31,39 +31,55 @@ async function jpeg(source: string | ImageRef | VideoThumbnail, width: number, h
 // A still from the start of a video, shown until it plays.
 export const coverOf = async (still: VideoThumbnail) => ({ ...(await jpeg(still, still.width, still.height, 900)), name: 'cover.jpg' })
 
-async function choose(from: 'camera' | 'photos' | 'files', lang: string, videos?: boolean): Promise<Picked | null> {
+// In a chat a file can be of more kinds than elsewhere (AppChatMedia on the server) and several photos go at once.
+const DOCS = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'text/csv', 'text/comma-separated-values', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'video/quicktime', 'image/*']
+export const MAX_AT_ONCE = 10
+
+export async function choose(from: 'camera' | 'photos' | 'files', lang: string, { videos, chat }: { videos?: boolean; chat?: boolean } = {}): Promise<Picked[]> {
   if (from === 'files') {
-    const got = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'image/jpeg', 'image/png', 'image/webp'] })
-    const f = got.assets?.[0]
-    return f ? { uri: f.uri, name: f.name, type: f.mimeType ?? 'application/octet-stream', size: f.size } : null
+    const got = await DocumentPicker.getDocumentAsync({ type: DOCS, multiple: true })
+    return Promise.all((got.assets ?? []).slice(0, MAX_AT_ONCE).map(async (f) => {
+      const type = f.mimeType ?? 'application/octet-stream'
+      if (type.startsWith('image/') && type !== 'image/gif') {
+        // Any kind of photo, an iPhone's too, becomes one that every phone shows.
+        const drawn = await ImageManipulator.manipulate(f.uri).renderAsync()
+        return jpeg(drawn, drawn.width, drawn.height, 1600)
+      }
+      return { uri: f.uri, name: f.name, type, size: f.size, video: type.startsWith('video/') }
+    }))
   }
-  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) { toast(tr(lang, 'noCam')); return null }
+  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) { toast(tr(lang, 'noCam')); return [] }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: videos ? ['images', 'videos'] : ['images'], quality: 1, exif: false,
+    ...(chat && from === 'photos' ? { allowsMultipleSelection: true, selectionLimit: MAX_AT_ONCE, orderedSelection: true } : {}),
+    ...(chat ? { videoMaxDuration: 60 } : {}),
     // In the form every phone can play, and small enough to send.
-    videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    videoExportPreset: chat ? ImagePicker.VideoExportPreset.H264_960x540 : ImagePicker.VideoExportPreset.H264_1280x720, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
   }
   const got = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options))
-  const f = got.assets?.[0]
-  if (!f) return null
-  if (f.type === 'video') return { uri: f.uri, name: f.fileName ?? 'video.mp4', type: f.mimeType ?? (/\.mov$/i.test(f.uri) ? 'video/quicktime' : 'video/mp4'), size: f.fileSize, video: true }
-  // Drawn again at the size of a phone screen: a camera photo is over the server's 5 MB, and it
-  // carries the place it was taken, which must not end up on a public page.
-  return jpeg(f.uri, f.width, f.height, 1600)
+  const all: Picked[] = []
+  // One after another: many full-size photos at once are too much for a phone's memory.
+  for (const f of got.assets ?? []) {
+    if (f.type === 'video') all.push({ uri: f.uri, name: f.fileName ?? 'video.mp4', type: f.mimeType ?? (/\.mov$/i.test(f.uri) ? 'video/quicktime' : 'video/mp4'), size: f.fileSize, video: true })
+    // Drawn again at the size of a phone screen: a camera photo is over the server's 5 MB, and it
+    // carries the place it was taken, which must not end up on a public page.
+    else all.push(await jpeg(f.uri, f.width, f.height, 1600))
+  }
+  return all
 }
 
-// The button that asked opens a small menu: the camera, the photos, a document.
-export function useFilePick(lang: string, onPick: (f: Picked) => void, { docs, videos }: { docs?: boolean; videos?: boolean } = {}): [(at: At) => void, ReactNode] {
+// The button that asked opens a small menu: the camera or the photos.
+export function useFilePick(lang: string, onPick: (f: Picked) => void, { videos }: { videos?: boolean } = {}): [(at: At) => void, ReactNode] {
   const [at, setAt] = useState<At | null>(null)
-  const run = (from: 'camera' | 'photos' | 'files') => () => {
+  const run = (from: 'camera' | 'photos') => () => {
     // After the menu is gone: the phone won't open its window over one that is closing.
-    setTimeout(() => { choose(from, lang, videos).then((f) => { if (f) onPick(f) }).catch(() => toast(tr(lang, 'photoUploadError'))) }, 60)
+    setTimeout(() => { choose(from, lang, { videos }).then(([f]) => { if (f) onPick(f) }).catch(() => toast(tr(lang, 'photoUploadError'))) }, 60)
   }
   return [setAt, at && (
-    <Menu at={at} label={tr(lang, docs ? 'sendFile' : videos ? 'addPost' : 'uploadYourPhoto')} onClose={() => setAt(null)} items={[
+    <Menu at={at} label={tr(lang, videos ? 'addPost' : 'uploadYourPhoto')} onClose={() => setAt(null)} items={[
       { icon: 'cam', title: tr(lang, 'takePhoto'), onClick: run('camera') },
       { icon: 'grid', title: tr(lang, 'fromPhotos'), onClick: run('photos') },
-      ...(docs ? [{ icon: 'doc' as const, title: tr(lang, 'fromFiles'), onClick: run('files') }] : []),
     ]} />
   )]
 }

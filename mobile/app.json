@@ -14,6 +14,7 @@
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "ITSAppUsesNonExemptEncryption": false,
+        "NSContactsUsageDescription": "Torlink opens your contacts so you can send one in a chat.",
         "LSApplicationQueriesSchemes": [
           "comgooglemaps",
           "waze",
@@ -25,6 +26,7 @@
     "android": {
       "package": "com.torlink.app",
       "softwareKeyboardLayoutMode": "resize",
+      "permissions": ["android.permission.RECORD_AUDIO", "android.permission.READ_CONTACTS"],
       "adaptiveIcon": {
         "backgroundColor": "#0f3b3f",
         "foregroundImage": "./assets/icon-front.png"
@@ -57,13 +59,13 @@
         {
           "photosPermission": "Torlink uses your photos so you can add a picture to a post, a service, a booking or a chat.",
           "cameraPermission": "Torlink uses the camera so you can take a picture for a post, a service, a booking or a chat.",
-          "microphonePermission": "Torlink records sound when you film a video for a post."
+          "microphonePermission": "Torlink records sound when you film a video or record a voice message."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Torlink uses your location to show businesses close to you."
+          "locationWhenInUsePermission": "Torlink uses your location to show businesses close to you, and to send it in a chat when you choose to."
         }
       ]
     ],
