@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ActivityIndicator, ScrollView, View } from 'react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
 import { apiError } from '../lib/apiError'
@@ -83,7 +83,7 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
     })
     return files.slice(sent)
   }
-  const [attach, sheets] = useAttach({ lang, name, sendFiles, sendText: (text) => send(() => http.post(`${base}/messages`, { text })) })
+  const [attach, sheets, getting] = useAttach({ lang, name, sendFiles, sendText: (text) => send(() => http.post(`${base}/messages`, { text })) })
   async function loadOlder() {
     try {
       const { data: page } = await http.get<ChatPage>(`${base}/messages`, { params: { before: messages[0]?.id } })
@@ -129,7 +129,7 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
           </V>
         ) : talk === 'none' ? <T c="a-mu text-center py-2">{tr(lang, side === 'owner' ? 'offO' : 'offC')}</T> : voice ? <Recorder lang={lang} onDone={(file) => { setVoice(false); if (file) void sendFiles([{ file }]) }} /> : (
           <V c="flex items-end gap-2">
-            <B c="a-ic round" s={{ width: 52, height: 52, opacity: busy ? 0.45 : 1 }} disabled={busy} label={tr(lang, 'sendFile')} onPress={attach}><Icon n="plus" c="a-ac" /></B>
+            <B c="a-ic round" s={{ width: 52, height: 52, opacity: busy ? 0.45 : 1 }} disabled={busy} label={tr(lang, 'sendFile')} onPress={attach}>{getting ? <ActivityIndicator color={C.accent} /> : <Icon n="plus" c="a-ac" />}</B>
             <Input multiline c="flex-1" value={draft} onChange={onDraft} label={tr(lang, 'write')} placeholder={tr(lang, 'write')} maxLength={2000} s={{ minHeight: 52, maxHeight: 130 }} />
             {canRecord && !draft.trim() ? <B c="a-ic accent" s={{ width: 52, height: 52, opacity: busy ? 0.45 : 1 }} disabled={busy} label={tr(lang, 'recVoice')} onPress={() => setVoice(true)}><Icon n="mic" /></B>
               : <B c="a-ic accent" s={{ width: 52, height: 52, opacity: busy || !draft.trim() ? 0.45 : 1 }} disabled={busy || !draft.trim()} label={tr(lang, 'chatsSend')} onPress={() => void sendText()}><Icon n="send" flip /></B>}

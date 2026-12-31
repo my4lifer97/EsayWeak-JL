@@ -21,11 +21,13 @@ type Sender = {
 }
 
 // The button beside the message box opens a menu of everything that can be sent.
-export function useAttach({ lang, name, sendFiles, sendText }: Sender): [(at: At) => void, ReactNode] {
+export function useAttach({ lang, name, sendFiles, sendText }: Sender): [(at: At) => void, ReactNode, boolean] {
   const [at, setAt] = useState<At | null>(null), [files, setFiles] = useState<Picked[] | null>(null), [words, setWords] = useState('')
-  const [ask, question] = useConfirmDialog(lang)
+  const [ask, question] = useConfirmDialog(lang), [getting, setGetting] = useState(false)
   const pick = (from: 'camera' | 'photos' | 'files') => later(async () => {
-    const got = await choose(from, lang, { videos: true, chat: true })
+    // Big photos and videos take a few seconds to be made ready after the phone's window has closed.
+    setGetting(true)
+    const got = await choose(from, lang, { videos: true, chat: true }).finally(() => setGetting(false))
     const good = got.filter((f) => !tooBig(f))
     if (good.length < got.length) toast(tr(lang, 'bigFile'))
     if (good.length) { setWords(''); setFiles(good) }
@@ -65,8 +67,7 @@ export function useAttach({ lang, name, sendFiles, sendText }: Sender): [(at: At
       { icon: 'photo', title: tr(lang, 'atPhotos'), onClick: pick('photos') },
       { icon: 'cam', title: tr(lang, 'atCamera'), onClick: pick('camera') },
       { icon: 'pin', title: tr(lang, 'atPlace'), onClick: later(place) },
-      // Not on an iPhone yet: on a simulated one its window did not show and the chat stopped answering taps.
-      ...(Contacts && Platform.OS !== 'ios' ? [{ icon: 'user' as const, title: tr(lang, 'atContact'), onClick: later(contact) }] : []),
+      ...(Contacts ? [{ icon: 'user' as const, title: tr(lang, 'atContact'), onClick: later(contact) }] : []),
     ]} />}
     {question}
     {files && (
@@ -75,7 +76,7 @@ export function useAttach({ lang, name, sendFiles, sendText }: Sender): [(at: At
         <Input value={words} onChange={setWords} multiline label={tr(lang, 'addWords')} placeholder={tr(lang, 'addWords')} maxLength={1000} s={{ maxHeight: 120 }} />
       </Sheet>
     )}
-  </>]
+  </>, getting]
 }
 
 function Chosen({ files, lang, onRemove }: { files: Picked[]; lang: string; onRemove: (i: number) => void }) {
