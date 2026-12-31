@@ -13,7 +13,7 @@ const EDITABLE = ['name', 'phone', 'description', 'language', 'maxBookingsPerDay
   'chatbotInquiryEnabled', 'inquiryNotifyViaWhatsApp', 'inquiryWhatsAppNumber', 'inquiryNotifyViaEmail', 'inquiryEmail',
   'instagram', 'publicWhatsApp', 'latitude', 'longitude'] as const
 
-// Saves settings the way the website's form does: every editable value, with the changes on top.
+// Saves only what was changed, so nothing else in the settings can refuse it or be overwritten.
 export function useSaveSettings() {
   const queryClient = useQueryClient()
   const { updateUserName, language: lang } = useAuth()
@@ -22,7 +22,7 @@ export function useSaveSettings() {
     if (!current) return false
     const next = { ...current, ...changes }
     try {
-      await api.patch('/admin/settings', Object.fromEntries(EDITABLE.filter((k) => next[k] !== undefined).map((k) => [k, next[k] === '' && k !== 'phone' && k !== 'description' && k !== 'name' ? null : next[k] ?? (k === 'phone' || k === 'description' ? '' : null)])))
+      await api.patch('/admin/settings', Object.fromEntries(EDITABLE.filter((k) => k in changes && next[k] !== undefined).map((k) => [k, next[k] === '' && k !== 'phone' && k !== 'description' && k !== 'name' ? null : next[k] ?? (k === 'phone' || k === 'description' ? '' : null)])))
       queryClient.setQueryData(['settings'], next)
       void queryClient.invalidateQueries({ queryKey: ['settings'] })
       void queryClient.invalidateQueries({ queryKey: ['business'] })

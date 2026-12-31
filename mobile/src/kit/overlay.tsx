@@ -191,7 +191,7 @@ export function Menu({ items, ...pop }: { at: At; label: string; items: MenuItem
 
 export const toast = (text: string) => emit('toast', text)
 function ToastHost() {
-  const [text, setText] = useState(''), C = useColors()
+  const [text, setText] = useState(''), C = useColors(), covers = useKeyboard()
   const insets = useSafeAreaInsets()
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -203,7 +203,7 @@ function ToastHost() {
   }, [])
   if (!text) return null
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: 104 + insets.bottom, alignItems: 'center' }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: Math.max(104 + insets.bottom, covers + 16), alignItems: 'center' }}>
       <View role="status" style={{ backgroundColor: C.dark ? '#f3f6f8' : '#172027', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 20, boxShadow: '0px 8px 24px rgba(0,0,0,.35)' }}><T auto c="text-sm font-medium" ink={C.dark ? '#161b20' : '#ffffff'}>{text}</T></View>
     </View>
   )

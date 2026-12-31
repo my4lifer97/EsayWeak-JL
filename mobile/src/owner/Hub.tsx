@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { addDays, format } from 'date-fns'
 import { useAuth } from '../lib/auth'
 import { itemName } from '../lib/i18n'
-import { Area, Avatar, B, Body, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
+import { Area, Avatar, B, Body, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, T, toast, useColors, useConfirmDialog, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
 import { useShare } from '../kit/pickers'
 import { Cover } from '../customer/art'
 import { Tabs, type TabItem } from '../customer/Business'
@@ -100,22 +100,36 @@ function EditSheet({ what, s, lang, onClose }: { what: Edit; s: Settings; lang: 
   const save = useSaveSettings()
   const [v, setV] = useState<Partial<Settings>>({}), [busy, setBusy] = useState(false), [looking, setLooking] = useState(false)
   const now = { ...s, ...v }
-  const still = busy || looking || Object.keys(v).length === 0
+  const [ask, dialog] = useConfirmDialog(lang)
+  const dirty = (Object.keys(v) as (keyof Settings)[]).some((k) => (v[k] ?? '') !== (s[k] ?? ''))
+  const still = busy || looking || !dirty
   const title: Record<Edit, string> = { about: tr(lang, 'aboutT'), whats: 'WhatsApp', insta: 'Instagram', place: tr(lang, 'locationT') }
-  async function submit() {
-    if (still) return
+  async function send(changes: Partial<Settings>) {
     setBusy(true)
-    if (await save(v)) { toast(tr(lang, 'savedT')); onClose() } else setBusy(false)
+    if (await save(changes)) { toast(tr(lang, 'savedT')); onClose() } else setBusy(false)
+  }
+  async function submit() { if (!still) await send(v) }
+  // Closing with something typed or deleted used to drop it without a word.
+  async function close() {
+    if (busy) return
+    if (dirty && !(await ask(tr(lang, 'unsavedChangesLeave'), { yesLabel: tr(lang, 'unsavedChangesLeaveYes'), noLabel: tr(lang, 'unsavedChangesStay') }))) return
+    onClose()
   }
   return (
-    <Sheet title={title[what]} onClose={() => { if (!busy) onClose() }} foot={<B c="a-btn lg" disabled={still} onPress={() => void submit()}>{tr(lang, busy ? 'saving' : 'saveChanges')}</B>}>
+    <>
+    <Sheet title={title[what]} onClose={() => void close()} foot={<B c="a-btn lg" disabled={still} onPress={() => void submit()}>{tr(lang, busy ? 'saving' : 'saveChanges')}</B>}>
       <Form lang={lang} onSubmit={() => void submit()}>
         {what === 'about' && <Area label={tr(lang, 'description')} autoFocus value={now.description ?? ''} placeholder={tr(lang, 'descriptionPlaceholder')} onChange={(description) => setV({ description })} />}
         {what === 'whats' && <WhatsField lang={lang} autoFocus value={now.publicWhatsApp} onChange={(publicWhatsApp) => setV({ publicWhatsApp })} />}
         {what === 'insta' && <InstaField lang={lang} autoFocus value={now.instagram} onChange={(instagram) => setV({ instagram })} />}
         {what === 'place' && <PlaceFields v={now} lang={lang} onBusy={setLooking} set={(c) => setV((x) => ({ ...x, ...c }))} />}
+        {/* Taken off at once, with no need to empty the field and save. */}
+        {what === 'whats' && !!s.publicWhatsApp && <B c="a-btn link a-red self-start" disabled={busy} onPress={() => void send({ publicWhatsApp: null })}>{tr(lang, 'waRemove')}</B>}
+        {what === 'insta' && !!s.instagram && <B c="a-btn link a-red self-start" disabled={busy} onPress={() => void send({ instagram: null })}>{tr(lang, 'instaRemove')}</B>}
       </Form>
     </Sheet>
+    {dialog}
+    </>
   )
 }
 

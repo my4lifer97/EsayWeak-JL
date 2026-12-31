@@ -66,7 +66,7 @@ http.createServer((req,res)=>{
   if(/\/api\/uploads|\/attachment|\/files?\//.test(p)){res.setHeader('Content-Type','image/jpeg');return fs.createReadStream(__dirname+'/'+(parseInt(p.match(/(\d+)\D*$/)?.[1]||'1')%4)+'.jpg').pipe(res)}
   const hit=(req.method==='GET'||/near|map|otp$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:{}
   if(v===undefined){log.write('MISSING '+req.method+' '+p+'\n');res.statusCode=404;v={error:'missing'}}
-  let b='';req.on('data',c=>b+=c).on('end',()=>{log.write(req.method+' '+req.url+' '+b.slice(0,400)+'\n');res.setHeader('Content-Type','application/json');res.setHeader('x-total-count',Array.isArray(v)?v.length:0);res.end(JSON.stringify(v))});return}
+  let b='';req.on('data',c=>b+=c).on('end',()=>{if(req.method==='PATCH'&&p==='/api/admin/settings')Object.assign(D[p],JSON.parse(b));log.write(req.method+' '+req.url+' '+b.slice(0,400)+'\n');res.setHeader('Content-Type','application/json');res.setHeader('x-total-count',Array.isArray(v)?v.length:0);res.end(JSON.stringify(v))});return}
  let f=path.join(dir,p);if(!f.startsWith(path.resolve(dir))||!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html')
  res.setHeader('Content-Type',T[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res)
 }).listen(+port)

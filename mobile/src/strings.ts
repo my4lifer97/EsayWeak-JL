@@ -133,6 +133,8 @@ export const APP = {
   openSettings: ["Open the phone's settings", "פתיחת הגדרות הטלפון", "فتح إعدادات الهاتف"],
   placeSee: ["See it on the map", "לראות במפה", "عرض على الخريطة"],
   noPhoneCodes: ["We can't send a code to a phone yet. For now you can get alerts by email.", "עדיין אי אפשר לשלוח קוד לטלפון. בינתיים אפשר לקבל התראות באימייל.", "لا يمكننا بعد إرسال رمز إلى الهاتف. حاليًا يمكنك تلقي الإشعارات بالبريد."],
+  waRemove: ["Remove the WhatsApp button", "הסרת כפתור הוואטסאפ", "إزالة زر واتساب"],
+  instaRemove: ["Remove the Instagram button", "הסרת כפתור האינסטגרם", "إزالة زر إنستغرام"],
   codeFirst: ["A new number or email is saved only after typing the 6-digit code we send to it.", "מספר או אימייל חדש נשמר רק אחרי שמקלידים קוד בן 6 ספרות שנשלח אליו.", "لا يُحفظ رقم أو بريد جديد إلا بعد كتابة رمز من 6 أرقام نرسله إليه."],
   activeW: ["Active", "פעיל", "نشط"],
   colourW: ["Colour", "צבע", "اللون"],
