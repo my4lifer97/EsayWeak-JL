@@ -39,6 +39,8 @@ public static class ApiErrorTranslations
         ["Write a message first"] = ("اكتب رسالة أولًا", "יש לכתוב הודעה קודם"),
         ["This message is too long"] = ("هذه الرسالة طويلة جدًا", "ההודעה ארוכה מדי"),
         ["You're sending messages too fast. Please wait a moment."] = ("أنت ترسل الرسائل بسرعة كبيرة. يرجى الانتظار لحظة.", "אתם שולחים הודעות מהר מדי. המתינו רגע."),
+        ["Send a photo, a video up to 25MB, a voice message, or a document (PDF, Word, Excel, PowerPoint, text) up to 16MB."] = ("يمكن إرسال صورة أو فيديو حتى 25MB أو رسالة صوتية أو مستند (PDF أو Word أو Excel أو PowerPoint أو نص) حتى 16MB.", "אפשר לשלוח תמונה, סרטון עד 25MB, הודעה קולית או מסמך (PDF,‏ Word,‏ Excel,‏ PowerPoint או טקסט) עד 16MB."),
+        ["There is no room for more files in this chat right now. Please try again tomorrow."] = ("لا يوجد مكان لملفات أخرى في هذه المحادثة الآن. يرجى المحاولة غدًا.", "אין כרגע מקום לקבצים נוספים בצ'אט הזה. נסו שוב מחר."),
         ["You've sent too many files today. Please try again tomorrow."] = ("أرسلت ملفات كثيرة اليوم. يرجى المحاولة غدًا.", "שלחתם יותר מדי קבצים היום. נסו שוב מחר."),
         ["This business doesn't take messages in the app"] = ("هذا العمل لا يستقبل رسائل في التطبيق", "העסק הזה לא מקבל הודעות באפליקציה"),
         ["You blocked this customer. Unblock them to write."] = ("لقد حظرت هذا الزبون. ألغِ الحظر لتتمكن من الكتابة.", "הלקוח הזה חסום. כדי לכתוב צריך לבטל את החסימה."),

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BarberSaas.Api.Services;
 
-public record AppChatAttachmentDto(string Id, string FileName, string ContentType);
+public record AppChatAttachmentDto(string Id, string FileName, string ContentType, long Size);
 public record AppChatMessageDto(string Id, bool FromOwner, string Text, bool IsRead, DateTime CreatedAt, AppChatAttachmentDto? Attachment, AppChatNoticeDto? Notice = null);
 // Talk: "open" when both sides can write, else "none" (the owner switched the chat off, or blocked
 // this customer). MayAsk: false for a customer who can't write; they aren't told which of the two it is.
@@ -41,7 +41,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         // Projected: an attachment's bytes stay in the database until it is opened.
         var messages = await query.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).Take(PageSize + 1)
             .Select(m => new AppChatMessageDto(m.Id, m.FromOwner, m.Text, m.IsRead, m.CreatedAt,
-                m.Attachment == null ? null : new AppChatAttachmentDto(m.Attachment.Id, m.Attachment.FileName, m.Attachment.ContentType), null))
+                m.Attachment == null ? null : new AppChatAttachmentDto(m.Attachment.Id, m.Attachment.FileName, m.Attachment.ContentType, m.Attachment.Data.Length), null))
             .ToListAsync();
         var hasOlder = messages.Count > PageSize;
         if (hasOlder) messages.RemoveAt(PageSize);
@@ -89,7 +89,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     // starts writing, not for every message.
     private static readonly TimeSpan QuietBeforeAlert = TimeSpan.FromDays(1);
 
-    private async Task AlertOwnerAsync(string businessId, string customerAccountId, string text)
+    private async Task AlertOwnerAsync(string businessId, string customerAccountId, string text, string? contentType)
     {
         var business = await db.Businesses.AsNoTracking().FirstAsync(b => b.Id == businessId);
         var emailTo = string.IsNullOrWhiteSpace(business.InquiryEmail) ? business.Email : business.InquiryEmail;
@@ -101,9 +101,17 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         var from = await db.CustomerAccounts.Where(a => a.Id == customerAccountId).Select(a => new { a.Name, a.FamilyName, a.Phone }).FirstAsync();
         var lang = business.Language.ToString();
         var body = $"{I18nService.T(lang, "chat.wroteOwner", new() { ["customerName"] = ActivityDetailExtensions.FullName(from.Name, from.FamilyName) })}\n"
-            + $"{(text.Length > 0 ? TextCut.Cut(text, 300) : I18nService.T(lang, "push.photo"))}\n{from.Phone}";
+            + $"{Preview(lang, text, contentType, 300)}\n{from.Phone}";
         if (email) outbox.AddOwnerEmail(emailTo!, $"{I18nService.T(lang, "chat.wroteOwner.title")} — {business.Name}", body, $"email about a chat message for business {businessId}");
         if (whatsApp) outbox.AddOwnerWhatsApp(business, whatsAppTo!, body, $"WhatsApp about a chat message for business {businessId}");
+    }
+
+    // The words of a message, or what was sent when it has none: "Photo", "Contact: Dana", "Location".
+    private static string Preview(string lang, string text, string? contentType, int max)
+    {
+        if (AppChatMedia.Word(text, contentType) is not { } key) return TextCut.Cut(text, max);
+        var word = I18nService.T(lang, key);
+        return contentType == AppChatMedia.Contact && text.Length > 0 ? $"{word}: {TextCut.Cut(text.Split('\n')[0], max)}" : word;
     }
 
     private const int NoticesShown = 50;
@@ -160,11 +168,11 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     public async Task<List<LastMessage>> LastAsync(IQueryable<AppChatMessage> mine) =>
         (await mine.GroupBy(m => new { m.BusinessId, m.CustomerAccountId })
             .Select(g => g.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id)
-                .Select(m => new { m.BusinessId, m.CustomerAccountId, m.Text, m.FromOwner, m.AttachmentId }).First())
+                .Select(m => new { m.BusinessId, m.CustomerAccountId, m.Text, m.FromOwner, m.AttachmentId, FileType = m.Attachment!.ContentType }).First())
             .ToListAsync())
-        .Select(r => new LastMessage(r.BusinessId, r.CustomerAccountId, TextCut.Cut(r.Text, 200), r.FromOwner, r.AttachmentId != null)).ToList();
+        .Select(r => new LastMessage(r.BusinessId, r.CustomerAccountId, TextCut.Cut(r.Text, 200), r.FromOwner, r.AttachmentId != null, r.AttachmentId == null ? null : r.FileType)).ToList();
 
-    public record LastMessage(string BusinessId, string CustomerAccountId, string Text, bool FromOwner, bool HasFile);
+    public record LastMessage(string BusinessId, string CustomerAccountId, string Text, bool FromOwner, bool HasFile, string? FileType);
 
     // Marks what the other side wrote as read. Notifications stay new until they are seen there.
     public Task<int> MarkReadAsync(string businessId, string customerAccountId, bool byOwner) =>
@@ -183,7 +191,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         if (text.Length > ChatLog.MaxTextChars) return (400, "This message is too long");
 
         string? contentType = null;
-        if (file is not null && (contentType = await ChatFiles.ValidateAsync(file)) is null) return (400, ChatFiles.Error);
+        if (file is not null && (contentType = await AppChatMedia.ValidateAsync(file)) is null) return (400, AppChatMedia.Error);
 
         var sender = fromOwner ? $"b:{businessId}" : $"c:{customerAccountId}";
         if (!quota.TryTake($"app-chat|{sender}", MessagesPerMinute, TimeSpan.FromMinutes(1)).Allowed)
@@ -192,9 +200,11 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         ChatAttachment? attachment = null;
         if (file is not null)
         {
-            // The same daily limits as customers' WhatsApp files: they fill the same database.
-            if (!fromOwner && !await StorageAllowsAsync(businessId, customerAccountId, file.Length))
+            if (!fromOwner && !await CustomerMaySendAsync(customerAccountId, file.Length))
                 return (429, "You've sent too many files today. Please try again tomorrow.");
+            // For both sides: every business's files fill the same database.
+            if (!await BusinessHasRoomAsync(businessId, file.Length))
+                return (429, "There is no room for more files in this chat right now. Please try again tomorrow.");
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer);
             attachment = new ChatAttachment
@@ -213,14 +223,14 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         await db.SaveChangesAsync();
         // Answering means having read what came before.
         await MarkReadAsync(businessId, customerAccountId, byOwner: fromOwner);
-        if (push.Enabled) await NotifyOtherSideAsync(businessId, customerAccountId, fromOwner, text);
-        if (starts) await AlertOwnerAsync(businessId, customerAccountId, text);
+        if (push.Enabled) await NotifyOtherSideAsync(businessId, customerAccountId, fromOwner, text, contentType);
+        if (starts) await AlertOwnerAsync(businessId, customerAccountId, text, contentType);
         return null;
     }
 
-    private async Task NotifyOtherSideAsync(string businessId, string customerAccountId, bool fromOwner, string text)
+    private async Task NotifyOtherSideAsync(string businessId, string customerAccountId, bool fromOwner, string text, string? contentType)
     {
-        Func<string, string> preview = text.Length > 0 ? _ => TextCut.Cut(text, 180) : lang => I18nService.T(lang, "push.photo");
+        Func<string, string> preview = lang => Preview(lang, text, contentType, 180);
         if (fromOwner)
         {
             var from = await db.Businesses.Where(b => b.Id == businessId).Select(b => new { b.Name, b.Slug }).FirstAsync();
@@ -233,15 +243,21 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         }
     }
 
-    private async Task<bool> StorageAllowsAsync(string businessId, string customerAccountId, long size)
+    private async Task<bool> CustomerMaySendAsync(string customerAccountId, long size)
     {
         var since = DateTime.UtcNow.AddDays(-1);
-        var mine = await db.AppChatMessages
+        var sent = await db.AppChatMessages
             .Where(m => m.CustomerAccountId == customerAccountId && !m.FromOwner && m.AttachmentId != null && m.CreatedAt > since)
             .Select(m => (long)m.Attachment!.Data.Length).ToListAsync();
-        if (mine.Count >= ChatFiles.MaxInboundFilesPerCustomerPerDay || mine.Sum() + size > ChatFiles.MaxInboundBytesPerCustomerPerDay) return false;
-        var business = await db.ChatAttachments.Where(a => a.BusinessId == businessId && a.CreatedAt > since).SumAsync(a => (long)a.Data.Length);
-        return business + size <= ChatFiles.MaxInboundBytesPerBusinessPerDay;
+        return sent.Count < AppChatMedia.MaxPerCustomerPerDay && sent.Sum() + size <= AppChatMedia.MaxBytesPerCustomerPerDay;
+    }
+
+    private async Task<bool> BusinessHasRoomAsync(string businessId, long size)
+    {
+        var since = DateTime.UtcNow.AddDays(-1);
+        var files = db.ChatAttachments.Where(a => a.BusinessId == businessId);
+        return await files.Where(a => a.CreatedAt > since).SumAsync(a => (long)a.Data.Length) + size <= ChatFiles.MaxInboundBytesPerBusinessPerDay
+            && await files.SumAsync(a => (long)a.Data.Length) + size <= AppChatMedia.MaxBytesPerBusiness;
     }
 
     // An attachment, only through a message of this conversation side.

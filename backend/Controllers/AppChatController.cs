@@ -19,7 +19,7 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
 {
     private string AccountId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    public record ConversationDto(string BusinessSlug, string BusinessName, string? Logo, string LastText, bool LastFromOwner, bool LastHasFile, DateTime LastAt, int Unread, string Talk);
+    public record ConversationDto(string BusinessSlug, string BusinessName, string? Logo, string LastText, bool LastFromOwner, bool LastHasFile, string? LastFileType, DateTime LastAt, int Unread, string Talk);
 
     [HttpGet]
     public async Task<IActionResult> List()
@@ -38,7 +38,7 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
         string Talk(string id) => AppChatService.TalkState(businesses[id].ChatbotInquiryEnabled && !blockedBy.Contains(id));
         return Ok(groups.OrderByDescending(g => g.LastAt).Select(g => new ConversationDto(
             businesses[g.BusinessId].Slug, businesses[g.BusinessId].Name, businesses[g.BusinessId].Logo,
-            lastBy[g.BusinessId].Text, lastBy[g.BusinessId].FromOwner, lastBy[g.BusinessId].HasFile, g.LastAt, g.Unread, Talk(g.BusinessId))));
+            lastBy[g.BusinessId].Text, lastBy[g.BusinessId].FromOwner, lastBy[g.BusinessId].HasFile, lastBy[g.BusinessId].FileType, g.LastAt, g.Unread, Talk(g.BusinessId))));
     }
 
     [HttpGet("unread-count")]
@@ -88,9 +88,9 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
     public async Task<IActionResult> Send(string slug, [FromBody] SendAppChatRequest req) => await SendCore(slug, req.Text, null);
 
     [HttpPost("{slug}/attachment")]
-    [RequestSizeLimit(ChatFiles.MaxRequestBodyBytes)]
+    [RequestSizeLimit(AppChatMedia.MaxRequestBodyBytes)]
     public async Task<IActionResult> SendAttachment(string slug, [FromForm] string? caption, IFormFile? file) =>
-        file is null ? BadRequest(new { error = ChatFiles.Error }) : await SendCore(slug, caption, file);
+        file is null ? BadRequest(new { error = AppChatMedia.Error }) : await SendCore(slug, caption, file);
 
     [HttpPost("{slug}/read")]
     [SkipActivityLog]
@@ -130,7 +130,7 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     private string BusinessId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     // CustomerId: the business's own Customer row, if the customer has booked here.
-    public record ConversationDto(string AccountId, string Name, string Phone, string? CustomerId, string LastText, bool LastFromOwner, bool LastHasFile, DateTime LastAt, int Unread, string Talk, bool Blocked);
+    public record ConversationDto(string AccountId, string Name, string Phone, string? CustomerId, string LastText, bool LastFromOwner, bool LastHasFile, string? LastFileType, DateTime LastAt, int Unread, string Talk, bool Blocked);
     // Phone is left out of a follower who never booked nor wrote: they gave this business nothing.
     public record FollowerDto(string AccountId, string Name, string? CustomerId, bool Blocked);
     public record CustomerInfoDto(string AccountId, string Name, string Phone, string? CustomerId);
@@ -154,7 +154,7 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
             .Where(x => search.Length == 0 || x.p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || x.p.Phone.Contains(search))
             .Take(200)
             .Select(x => new ConversationDto(x.g.AccountId, x.p.Name, x.p.Phone, x.p.CustomerId,
-                x.l.Text, x.l.FromOwner, x.l.HasFile, x.g.LastAt, x.g.Unread, AppChatService.TalkState(on && !blocked.Contains(x.g.AccountId)), blocked.Contains(x.g.AccountId))));
+                x.l.Text, x.l.FromOwner, x.l.HasFile, x.l.FileType, x.g.LastAt, x.g.Unread, AppChatService.TalkState(on && !blocked.Contains(x.g.AccountId)), blocked.Contains(x.g.AccountId))));
     }
 
     [HttpGet("unread-count")]
@@ -212,9 +212,9 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
     public async Task<IActionResult> Send(string accountId, [FromBody] SendAppChatRequest req) => await SendCore(accountId, req.Text, null);
 
     [HttpPost("{accountId}/attachment")]
-    [RequestSizeLimit(ChatFiles.MaxRequestBodyBytes)]
+    [RequestSizeLimit(AppChatMedia.MaxRequestBodyBytes)]
     public async Task<IActionResult> SendAttachment(string accountId, [FromForm] string? caption, IFormFile? file) =>
-        file is null ? BadRequest(new { error = ChatFiles.Error }) : await SendCore(accountId, caption, file);
+        file is null ? BadRequest(new { error = AppChatMedia.Error }) : await SendCore(accountId, caption, file);
 
     [HttpPost("{accountId}/read")]
     [SkipActivityLog]
@@ -303,6 +303,7 @@ internal static class AppChatFiles
     {
         if (attachment is null) return c.NotFound(new { error = "Not found" });
         c.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        return c.File(attachment.Data, attachment.ContentType, attachment.FileName);
+        // Ranges: an iPhone plays a video or a voice message only in parts.
+        return c.File(attachment.Data, attachment.ContentType, attachment.FileName, enableRangeProcessing: true);
     }
 }

@@ -187,6 +187,54 @@ public class AppChatTests : IntegrationTestBase
         Assert.False(await db.ChatAttachments.AnyAsync(a => a.Id == id));
     }
 
+    [Theory]
+    [InlineData("clip.mov", "\0\0\0\u0014ftypqt  ", "video/mp4")]
+    [InlineData("voice.m4a", "\0\0\0\u0014ftypM4A ", "audio/mp4")]
+    [InlineData("price list.txt", "haircut 50", "text/plain")]
+    [InlineData("contact.vcf", "BEGIN:VCARD\nEND:VCARD", "text/vcard")]
+    [InlineData("clip.mp4", "<html>not a video", null)]
+    [InlineData("voice.m4a", "<html>", null)]
+    [InlineData("contact.vcf", "<html>", null)]
+    [InlineData("list.txt", "MZ\0\0", null)]
+    [InlineData("page.html", "<html>", null)]
+    [InlineData("app.exe", "MZ", null)]
+    public async Task Files_OfTheKindsAChatTakes_ByTheirOwnBytes(string name, string content, string? type)
+    {
+        var (_, owner) = await SeedOwner("chat-kinds");
+        var customer = await LoginCustomerViaWhatsAppAsync("+972501230031");
+        await Post("/api/customer/chats/chat-kinds/messages", customer.Token, new { text = "Hi" });
+
+        // Both sides send by the same rules.
+        foreach (var (url, token) in new[] { ("/api/customer/chats/chat-kinds", customer.Token), ($"/api/admin/app-chats/{customer.CustomerId}", owner) })
+        {
+            var form = new MultipartFormDataContent { { new ByteArrayContent(System.Text.Encoding.Latin1.GetBytes(content)), "file", name } };
+            var req = new HttpRequestMessage(HttpMethod.Post, $"{url}/attachment") { Content = form };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            Assert.Equal(type is null ? HttpStatusCode.BadRequest : HttpStatusCode.OK, (await Client.SendAsync(req)).StatusCode);
+        }
+        if (type is null) return;
+        var sent = (await Get("/api/customer/chats/chat-kinds/messages", customer.Token)).Body.GetProperty("messages")[1].GetProperty("attachment");
+        Assert.StartsWith(type, sent.GetProperty("contentType").GetString());
+        Assert.Equal(content.Length, sent.GetProperty("size").GetInt64());
+        Assert.StartsWith(type, (await Get("/api/admin/app-chats", owner)).Body[0].GetProperty("lastFileType").GetString());
+
+        // A video plays in pieces: the phone asks for a part of it.
+        var part = new HttpRequestMessage(HttpMethod.Get, $"/api/customer/chats/attachments/{sent.GetProperty("id").GetString()}");
+        part.Headers.Authorization = new AuthenticationHeaderValue("Bearer", customer.Token);
+        part.Headers.Range = new RangeHeaderValue(0, 1);
+        var answer = await Client.SendAsync(part);
+        Assert.Equal((HttpStatusCode.PartialContent, 2), (answer.StatusCode, (await answer.Content.ReadAsByteArrayAsync()).Length));
+    }
+
+    [Theory]
+    [InlineData("", "video/mp4", "push.video")]
+    [InlineData("", "application/pdf", "push.file")]
+    [InlineData("look", "image/jpeg", null)]
+    [InlineData("Dana\n+972501234567", "text/vcard", "push.contact")]
+    [InlineData("https://maps.google.com/?q=32.08530,34.78180", null, "push.place")]
+    [InlineData("https://maps.google.com/?q=cafe", null, null)]
+    public void ANotification_SaysWhatWasSent(string text, string? type, string? key) => Assert.Equal(key, AppChatMedia.Word(text, type));
+
     [Fact]
     public async Task ReadyMessages_WorkForSomeoneWhoOnlyWroteInTheApp()
     {

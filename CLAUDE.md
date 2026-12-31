@@ -259,6 +259,10 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   write to each other inside the app, no WhatsApp number needed; photos and documents (documents open in the
   phone's browser through `AppChatFileLinks`, a 5-minute address); the screens poll every 4 s.
   Separate from `ChatMessage` (the WhatsApp chat of a phone number). Table: migration `AddAppChat`.
+- **What a chat can send** (owner, 2026-12-31, "like WhatsApp"; Expo app only, the older app opens them as files): `AppChatMedia`
+  holds the kinds, sizes (video 25 MB, the rest 16 MB) and daily limits; files are in the database for 90 days. No columns for the
+  extras: a place is a message that is only a `https://maps.google.com/?q=lat,lng` address, a contact is a `.vcf` whose words are its
+  name and numbers, a voice message has its seconds in its name (`voice-12.m4a`).
 - **Open chat and blocking** (owner, 2026-12-31; replaces asking to talk of 2026-12-23): a customer writes whenever they like,
   no request and no approval. The owner blocks one person with a tap (`AppChatBlock`, `POST /api/admin/app-chats/{accountId}/block`
   `{ blocked }`): from the chat, the customer's page, or the followers list (`GET /api/admin/followers`, Expo app only). A blocked customer
