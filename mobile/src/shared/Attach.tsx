@@ -65,7 +65,8 @@ export function useAttach({ lang, name, sendFiles, sendText }: Sender): [(at: At
       { icon: 'photo', title: tr(lang, 'atPhotos'), onClick: pick('photos') },
       { icon: 'cam', title: tr(lang, 'atCamera'), onClick: pick('camera') },
       { icon: 'pin', title: tr(lang, 'atPlace'), onClick: later(place) },
-      ...(Contacts ? [{ icon: 'user' as const, title: tr(lang, 'atContact'), onClick: later(contact) }] : []),
+      // Not on an iPhone yet: on a simulated one its window did not show and the chat stopped answering taps.
+      ...(Contacts && Platform.OS !== 'ios' ? [{ icon: 'user' as const, title: tr(lang, 'atContact'), onClick: later(contact) }] : []),
     ]} />}
     {question}
     {files && (
