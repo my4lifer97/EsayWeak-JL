@@ -30,7 +30,7 @@ jobs:
       EXPO_PUBLIC_API_URL: http://localhost:4400
       EXPO_NO_TELEMETRY: '1'
       # Only the screens whose address matches; empty for all of them.
-      EXPO_PUBLIC_TOUR_ONLY: 'chats'
+      EXPO_PUBLIC_TOUR_ONLY: 'xx'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,7 +78,7 @@ jobs:
             curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o /tmp/maestro.zip && unzip -q /tmp/maestro.zip -d /tmp || true
             export JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$JAVA_HOME_17_arm64}}
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 900; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
             ls /tmp/maestro >> shots/taps.txt 2>&1 || true
             find ~/.maestro shots -name 't[0-9]*.png' -exec cp {} shots/ \; 2>/dev/null || true
             for f in shots/t*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
