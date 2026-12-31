@@ -66,7 +66,7 @@ export function Bookings() {
               : word ? (filter === 'all' && over.length > 0 ? null : busy ? <Loading lang={lang} /> : <Nothing icon="search" title={tr(lang, 'findBookNone')} />)
               : filter === 'cancelled' || filter === 'done' ? <Nothing icon="cal" title={tr(lang, 'noneThere')} />
               : filter === 'waiting' ? <Nothing icon="wait" title={tr(lang, 'noneWait')} sub={tr(lang, 'noneWaitSub')} />
-              : <Nothing icon="cal" title={tr(lang, 'noneUp')} sub={tr(lang, 'noneUpSub')} action={<B c="a-btn" onPress={() => go('/browse')}><Icon n="plus" s={20} />{tr(lang, 'bookNow')}</B>} />}
+              : <Nothing icon="cal" title={tr(lang, 'noneUp')} sub={tr(lang, 'noneUpSub')} action={<B c="a-btn" onPress={() => go('/account/quick')}><Icon n="plus" s={20} />{tr(lang, 'bookNow')}</B>} />}
           </>
         )}
       </Body>
