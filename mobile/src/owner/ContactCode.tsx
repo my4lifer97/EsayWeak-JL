@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import type { AxiosError } from 'axios'
 import { api } from '../lib/api'
 import { apiError } from '../lib/apiError'
 import { toAsciiDigits } from '../lib/digits'
 import { t } from '../lib/i18n'
 import { B, Err, Input, ltr, T, useColors, V } from '../kit/ui'
+import { tr } from '../strings'
 
 // One mailbox or phone, however it was typed: the last nine digits are a whole Israeli number.
 // Only decides what to show; the server has the last word (OwnerContactService).
@@ -27,7 +29,7 @@ export default function ContactCode({ lang, kind, value, known }: { lang: string
   const [before, after = ''] = t(lang, waiting ? (sent.channel === 'whatsapp' ? 'contactSentWhatsApp' : 'contactSent') : 'contactConfirmHint').split('{contact}')
   async function run(work: () => Promise<void>) {
     setBusy(true); setError('')
-    try { await work() } catch (err) { setError(apiError(err) ?? t(lang, 'somethingWentWrong')) } finally { setBusy(false) }
+    try { await work() } catch (err) { setError((kind === 'phone' && (err as AxiosError).response?.status === 503 ? tr(lang, 'noPhoneCodes') : apiError(err)) ?? t(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
   const send = () => run(async () => {
     const { data } = await api.post<{ channel: string | null }>('/admin/contact-codes', { [kind]: contact })

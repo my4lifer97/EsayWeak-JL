@@ -2,7 +2,7 @@ import { Children, createContext, useContext, useEffect, useId, useRef, useState
 import { Animated, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useNavigation, usePreventRemove } from 'expo-router'
+import { usePreventRemove } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import Svg, { Defs, G, Mask, Path, Rect } from 'react-native-svg'
 import { useAuth } from '../lib/auth'
@@ -351,9 +351,10 @@ export const Count = ({ n, label }: { n: number | string; label?: string }) => <
 // Asks before leaving a screen with changes that were not saved, whichever way it is left.
 export function useUnsaved(dirty: boolean, lang: string): ReactNode {
   const [ask, dialog] = useConfirmDialog(lang)
-  const navigation = useNavigation()
-  usePreventRemove(dirty, ({ data }) => {
-    void ask(tr(lang, 'unsavedChangesLeave'), { yesLabel: tr(lang, 'unsavedChangesLeaveYes'), noLabel: tr(lang, 'unsavedChangesStay') }).then((yes) => { if (yes) navigation.dispatch(data.action) })
+  // Sending the same step again is stopped again; only `repeat` lets it through.
+  const [leaving, setLeaving] = useState(false)
+  usePreventRemove(dirty && !leaving, ({ repeat }) => {
+    void ask(tr(lang, 'unsavedChangesLeave'), { yesLabel: tr(lang, 'unsavedChangesLeaveYes'), noLabel: tr(lang, 'unsavedChangesStay') }).then((yes) => { if (yes) { setLeaving(true); repeat() } })
   })
   return dialog
 }

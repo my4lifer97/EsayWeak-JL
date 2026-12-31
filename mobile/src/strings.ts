@@ -132,6 +132,7 @@ export const APP = {
   placeRefused: ["The app is not allowed to use your location. Allow it in the phone's settings.", "לאפליקציה אין הרשאה למיקום. אפשר לתת אותה בהגדרות הטלפון.", "لا يملك التطبيق إذنًا للموقع. يمكنك منحه من إعدادات الهاتف."],
   openSettings: ["Open the phone's settings", "פתיחת הגדרות הטלפון", "فتح إعدادات الهاتف"],
   placeSee: ["See it on the map", "לראות במפה", "عرض على الخريطة"],
+  noPhoneCodes: ["We can't send a code to a phone yet. For now you can get alerts by email.", "עדיין אי אפשר לשלוח קוד לטלפון. בינתיים אפשר לקבל התראות באימייל.", "لا يمكننا بعد إرسال رمز إلى الهاتف. حاليًا يمكنك تلقي الإشعارات بالبريد."],
   codeFirst: ["A new number or email is saved only after typing the 6-digit code we send to it.", "מספר או אימייל חדש נשמר רק אחרי שמקלידים קוד בן 6 ספרות שנשלח אליו.", "لا يُحفظ رقم أو بريد جديد إلا بعد كتابة رمز من 6 أرقام نرسله إليه."],
   activeW: ["Active", "פעיל", "نشط"],
   colourW: ["Colour", "צבע", "اللون"],
