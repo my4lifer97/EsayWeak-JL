@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15]
+        mac: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     defaults:
