@@ -50,7 +50,7 @@ public class AdminController(
             b.City, b.AddressLine, b.MapUrl, b.IsListed,
             b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber,
             b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email,
-            b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude,
+            b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude, !b.CommentsOff,
             OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName));
     }
 
@@ -269,6 +269,7 @@ public class AdminController(
         var (oldLatitude, oldLongitude) = (b.Latitude, b.Longitude);
         var (oldInstagram, oldPublicWhatsApp) = (b.Instagram, b.PublicWhatsApp);
         var oldIsListed = b.IsListed;
+        var oldCommentsOff = b.CommentsOff;
         var oldCancelApprovalNotifyViaWhatsApp = b.CancelApprovalNotifyViaWhatsApp;
         var oldCancelApprovalWhatsAppNumber = b.CancelApprovalWhatsAppNumber;
         var oldCancelApprovalNotifyViaEmail = b.CancelApprovalNotifyViaEmail;
@@ -324,6 +325,7 @@ public class AdminController(
             (b.Latitude, b.Longitude) = (at.Lat, at.Lng);
         if (Has("instagram")) b.Instagram = string.IsNullOrWhiteSpace(req.Instagram) ? null : InstagramName(req.Instagram);
         if (Has("publicWhatsApp")) b.PublicWhatsApp = string.IsNullOrWhiteSpace(req.PublicWhatsApp) ? null : PhoneNormalizer.Normalize(req.PublicWhatsApp);
+        if (Has("postComments")) b.CommentsOff = !req.PostComments;
         if (Has("isListed")) b.IsListed = req.IsListed;
         if (Has("cancelApprovalNotifyViaWhatsApp")) b.CancelApprovalNotifyViaWhatsApp = req.CancelApprovalNotifyViaWhatsApp;
         if (Has("cancelApprovalWhatsAppNumber")) b.CancelApprovalWhatsAppNumber = string.IsNullOrWhiteSpace(req.CancelApprovalWhatsAppNumber) ? null : PhoneNormalizer.Normalize(req.CancelApprovalWhatsAppNumber);
@@ -385,6 +387,7 @@ public class AdminController(
         if ((b.Latitude, b.Longitude) != (oldLatitude, oldLongitude)) changes.Add("map location");
         if (b.Instagram != oldInstagram) changes.Add("Instagram");
         if (b.PublicWhatsApp != oldPublicWhatsApp) changes.Add("WhatsApp button");
+        if (b.CommentsOff != oldCommentsOff) changes.Add($"post comments {(b.CommentsOff ? "off" : "on")}");
         if (b.IsListed != oldIsListed) changes.Add($"directory listing {(b.IsListed ? "on" : "off")}");
         if (b.CancelApprovalNotifyViaWhatsApp != oldCancelApprovalNotifyViaWhatsApp) changes.Add($"cancel-approval WhatsApp notify {(b.CancelApprovalNotifyViaWhatsApp ? "on" : "off")}");
         if (b.CancelApprovalWhatsAppNumber != oldCancelApprovalWhatsAppNumber) changes.Add("cancel-approval WhatsApp number");

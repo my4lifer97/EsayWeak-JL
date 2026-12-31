@@ -17,7 +17,11 @@ public class BusinessPost
     public long SizeBytes { get; set; }
     // Pinned posts stand first, the last one pinned on top.
     public DateTime? PinnedAt { get; set; }
+    // The owner closed comments under this one (Business.CommentsOff closes them under all).
+    public bool CommentsOff { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Business Business { get; set; } = null!;
+    public ICollection<PostLike> Likes { get; set; } = [];
+    public ICollection<PostComment> Comments { get; set; } = [];
 }

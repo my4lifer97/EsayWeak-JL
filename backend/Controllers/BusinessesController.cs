@@ -244,7 +244,7 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
     }
 
     // "Sarah M." -- first name plus family initial, never the full family name.
-    private static string ReviewerName(string name, string familyName)
+    internal static string ReviewerName(string name, string familyName)
     {
         var first = string.IsNullOrWhiteSpace(name) ? "Customer" : name.Trim();
         var initial = string.IsNullOrWhiteSpace(familyName) ? "" : $" {familyName.Trim()[0]}.";

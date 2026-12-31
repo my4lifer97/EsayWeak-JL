@@ -216,6 +216,12 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   `Instagram` for customers; never use their private phone or alert numbers there. Quick book: `customer/Quick.tsx`.
 - **Posts** (`BusinessPost`, `PostsController`, limits in `PostMedia`): files in `wwwroot/uploads/posts/{businessId}`.
   The app redraws photos before sending (size, and the photo's location is dropped) and makes the video's still.
+- **Feed, likes and comments** (owner, 2026-12-31, "like Instagram"; Expo app only): the customer's Home ends in an endless feed of the
+  followed businesses' posts (`GET /api/customer/feed?take=&before=`; without `take`, the older app's 12 new ones), in place of near you,
+  which stays on Businesses. `PostTalkController`: anyone reads comments, customers write (first name + initial shown), the owner
+  answers, deletes, and blocks the writer (`AppChatBlock`, the same block as in the chat). Comments open or close for all posts
+  (`Business.CommentsOff`, setting `postComments`) and for each (`BusinessPost.CommentsOff`); closed hides them from customers and keeps
+  them. Migration `AddPostTalk`, `docs/add-post-talk.sql`.
 - **Owner's page** (owner, 2026-12-26, "control his page like Instagram"): the Business tab (`owner/Hub.tsx`) is the public
   page with everything changed by a tap: logo, text, WhatsApp, Instagram, place, posts (`owner/Posts.tsx`: add, edit text, pin up
   to 3, delete), a guide to the next missing step, and the daily tools on its third tab. Migration `AddPostPins`,

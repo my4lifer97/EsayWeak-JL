@@ -238,11 +238,12 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
         return this.Done(await chat.SendAsync(BusinessId, accountId, fromOwner: true, text, file));
     }
 
-    // Someone who follows, but never wrote nor booked, can be blocked too.
+    // Someone who follows or commented on a post, but never wrote nor booked, can be blocked too.
     [HttpPost("{accountId}/block")]
     public async Task<IActionResult> Block(string accountId, [FromBody] BlockRequest req)
     {
         if (!await MayChatAsync(accountId) && !await db.Follows.AnyAsync(f => f.BusinessId == BusinessId && f.CustomerAccountId == accountId)
+            && !await db.PostComments.AnyAsync(c => c.CustomerAccountId == accountId && c.Post.BusinessId == BusinessId)
             // Unblocking also reaches someone who has stopped following since.
             && !(await chat.BlockedAccountsAsync(BusinessId)).Contains(accountId))
             return NotFound(new { error = "Not found" });
@@ -250,13 +251,16 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
         return Ok(new { ok = true });
     }
 
-    // Who follows this business, the newest first.
+    // Who follows this business, the newest first, then the blocked who neither follow nor
+    // booked (they commented): they have no other place to be let back in.
     [HttpGet("/api/admin/followers")]
     public async Task<IActionResult> Followers()
     {
         var ids = await db.Follows.Where(f => f.BusinessId == BusinessId).OrderByDescending(f => f.CreatedAt).Select(f => f.CustomerAccountId).ToListAsync();
-        var people = await PeopleAsync(ids);
         var blocked = await chat.BlockedAccountsAsync(BusinessId);
+        var customers = await db.Customers.Where(c => c.BusinessId == BusinessId && c.CustomerAccountId != null).Select(c => c.CustomerAccountId!).ToListAsync();
+        ids.AddRange(blocked.Except(ids).Except(customers).ToList());
+        var people = await PeopleAsync(ids);
         return Ok(ids.Select(id => new FollowerDto(id, people[id].Name, people[id].CustomerId, blocked.Contains(id))));
     }
 

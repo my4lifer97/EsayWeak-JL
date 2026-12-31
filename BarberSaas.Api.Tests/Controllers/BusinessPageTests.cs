@@ -124,6 +124,137 @@ public class BusinessPageTests : IntegrationTestBase
         foreach (var id in ids) await Send(HttpMethod.Delete, $"/api/admin/posts/{id}", token);
     }
 
+    [Fact]
+    public async Task Feed_goes_on_with_older_posts_a_page_at_a_time()
+    {
+        var token = await SeedShop("feed-c");
+        var customer = (await LoginCustomerViaWhatsAppAsync("+972501250078")).Token;
+        await Send(HttpMethod.Post, "/api/businesses/feed-c/follow", customer);
+        using (var db = Db())
+        {
+            var id = await db.Businesses.Where(b => b.Slug == "feed-c").Select(b => b.Id).FirstAsync();
+            for (var i = 0; i < 5; i++) db.BusinessPosts.Add(new() { Id = $"feed-c{i}", BusinessId = id, Url = "/x.jpg", CreatedAt = DateTime.UtcNow.AddDays(-50 * i) });
+            await db.SaveChangesAsync();
+        }
+        async Task<List<PostsController.FeedPostDto>> Page(string query) => (await (await Send(HttpMethod.Get, $"/api/customer/feed{query}", customer)).Content.ReadFromJsonAsync<List<PostsController.FeedPostDto>>())!;
+        Assert.Equal(["feed-c0", "feed-c1"], (await Page("")).Select(p => p.Id));
+        var seen = new List<string>();
+        for (var page = await Page("?take=2"); page.Count > 0; page = await Page($"?take=2&before={Uri.EscapeDataString(page[^1].CreatedAt.ToString("O"))}")) seen.AddRange(page.Select(p => p.Id));
+        Assert.Equal(["feed-c0", "feed-c1", "feed-c2", "feed-c3", "feed-c4"], seen);
+    }
+
+    private async Task<(string Owner, string Post)> SeedPost(string slug)
+    {
+        var owner = await SeedShop(slug);
+        using var db = Db();
+        var id = await db.Businesses.Where(b => b.Slug == slug).Select(b => b.Id).FirstAsync();
+        db.BusinessPosts.Add(new() { Id = $"{slug}-1", BusinessId = id, Url = "/x.jpg" });
+        await db.SaveChangesAsync();
+        return (owner, $"{slug}-1");
+    }
+    private async Task<T> Read<T>(string url, string token) => (await (await Send(HttpMethod.Get, url, token)).Content.ReadFromJsonAsync<T>())!;
+    private Task<HttpResponseMessage> Comment(string post, string token, string text) => Send(HttpMethod.Post, $"/api/customer/posts/{post}/comments", token, JsonContent.Create(new { text }));
+
+    [Fact]
+    public async Task A_like_counts_once_and_can_be_taken_back()
+    {
+        var (owner, post) = await SeedPost("like-a");
+        var (dana, noa) = ((await LoginCustomerViaWhatsAppAsync("+972501250081")).Token, (await LoginCustomerViaWhatsAppAsync("+972501250082")).Token);
+        Task<HttpResponseMessage> Like(string token, bool liked, string? id = null) => Send(HttpMethod.Post, $"/api/customer/posts/{id ?? post}/like", token, JsonContent.Create(new { liked }));
+        await Like(dana, true);
+        await Like(dana, true);
+        await Like(noa, true);
+        Assert.Equal((2, true), Assert.Single(await Read<List<PostDto>>("/api/businesses/like-a/posts", dana)) is var p ? (p.LikeCount, p.Liked) : default);
+        await Like(dana, false);
+        Assert.Equal((1, false), Assert.Single(await Read<List<PostDto>>("/api/businesses/like-a/posts", dana)) is var q ? (q.LikeCount, q.Liked) : default);
+        Assert.Equal(1, Assert.Single(await Read<List<PostDto>>("/api/admin/posts", owner)).LikeCount);
+        Assert.Equal(HttpStatusCode.NotFound, (await Like(dana, true, "nothing")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Like(owner, true)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Comments_are_written_answered_and_deleted()
+    {
+        var (owner, post) = await SeedPost("talk-a");
+        var dana = (await LoginCustomerViaWhatsAppAsync("+972501250083", "Dana", "Levi")).Token;
+        var noa = (await LoginCustomerViaWhatsAppAsync("+972501250084", "Noa", "Cohen")).Token;
+        Assert.Equal(HttpStatusCode.Created, (await Comment(post, dana, "  Lovely  ")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, $"/api/admin/posts/{post}/comments", owner, JsonContent.Create(new { text = "Thanks" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Comment(post, dana, "   ")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Comment(post, dana, new string('x', PostTalkController.MaxLength + 1))).StatusCode);
+
+        // Anyone reads them, without the family name or the account behind it.
+        var open = (await Client.GetFromJsonAsync<PostTalkController.CommentsDto>($"/api/posts/{post}/comments"))!;
+        Assert.Equal([("talk-a", true, "Thanks"), ("Dana L.", false, "Lovely")], open.Items.Select(c => (c.Name, c.FromBusiness, c.Text)));
+        Assert.All(open.Items, c => Assert.True(c.AccountId is null && !c.Mine));
+
+        var hers = (await Read<PostTalkController.CommentsDto>($"/api/posts/{post}/comments", dana)).Items[1];
+        Assert.True(hers.Mine);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Delete, $"/api/customer/comments/{hers.Id}", noa)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Delete, $"/api/admin/comments/{hers.Id}", await SeedShop("talk-b"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/customer/comments/{hers.Id}", dana)).StatusCode);
+
+        // The owner blocks someone from their comment: no more comments from them.
+        await Comment(post, noa, "Bad words");
+        var bad = (await Read<PostTalkController.CommentsDto>($"/api/admin/posts/{post}/comments", owner)).Items[0];
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/admin/comments/{bad.Id}", owner)).StatusCode);
+        await Comment(post, noa, "Again");
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/admin/app-chats/{bad.AccountId}/block", owner, JsonContent.Create(new { blocked = true }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Comment(post, noa, "And again")).StatusCode);
+        Assert.Equal([true, false], (await Read<PostTalkController.CommentsDto>($"/api/admin/posts/{post}/comments", owner)).Items.Select(c => c.Blocked));
+        // She doesn't follow, but is listed where the owner can let her back in.
+        Assert.Equal((bad.AccountId, true), Assert.Single(await Read<List<OwnerAppChatController.FollowerDto>>("/api/admin/followers", owner)) is var f ? (f.AccountId, f.Blocked) : default);
+
+        // Deleting an account takes its comments along.
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, "/api/customer/account", noa)).StatusCode);
+        Assert.Equal("Thanks", Assert.Single((await Read<PostTalkController.CommentsDto>($"/api/posts/{post}/comments", dana)).Items).Text);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Owner_closes_comments_for_one_post_or_for_all(bool all)
+    {
+        var (owner, post) = await SeedPost("shut");
+        var dana = (await LoginCustomerViaWhatsAppAsync("+972501250085")).Token;
+        await Comment(post, dana, "First");
+        Task Open(bool open) => all ? Save(owner, new { postComments = open }) : Send(HttpMethod.Patch, $"/api/admin/posts/{post}", owner, JsonContent.Create(new { commentsOpen = open }));
+        await Open(false);
+        Assert.Equal(HttpStatusCode.Conflict, (await Comment(post, dana, "Second")).StatusCode);
+        var shut = await Read<PostTalkController.CommentsDto>($"/api/posts/{post}/comments", dana);
+        Assert.True(!shut.Open && shut.Items.Count == 0);
+        Assert.Equal((0, false), Assert.Single(await Read<List<PostDto>>("/api/businesses/shut/posts", dana)) is var p ? (p.CommentCount, p.CommentsOpen) : default);
+        // The owner still has them, and sees which of the two switches is off.
+        Assert.Single((await Read<PostTalkController.CommentsDto>($"/api/admin/posts/{post}/comments", owner)).Items);
+        Assert.Equal(all, Assert.Single(await Read<List<PostDto>>("/api/admin/posts", owner)).CommentsOpen);
+        Assert.Equal(!all, (await Read<SettingsDto>("/api/admin/settings", owner)).PostComments);
+
+        // Another setting saved leaves it as it is.
+        await Save(owner, new { description = "Hi" });
+        Assert.Equal(!all, (await Read<SettingsDto>("/api/admin/settings", owner)).PostComments);
+        await Open(true);
+        Assert.Equal("First", Assert.Single((await Read<PostTalkController.CommentsDto>($"/api/posts/{post}/comments", dana)).Items).Text);
+    }
+
+    [Fact]
+    public async Task Comments_come_in_pages_and_have_an_hourly_limit()
+    {
+        var (_, post) = await SeedPost("many");
+        var login = await LoginCustomerViaWhatsAppAsync("+972501250086");
+        using (var db = Db())
+        {
+            var account = await db.CustomerAccounts.Where(a => a.Phone == "+972501250086").Select(a => a.Id).FirstAsync();
+            for (var i = 0; i < PostTalkController.Page + 5; i++) db.PostComments.Add(new() { PostId = post, CustomerAccountId = account, Text = $"{i}", CreatedAt = DateTime.UtcNow.AddMinutes(-i) });
+            await db.SaveChangesAsync();
+        }
+        var first = (await Client.GetFromJsonAsync<PostTalkController.CommentsDto>($"/api/posts/{post}/comments"))!;
+        Assert.True(first.HasMore);
+        var rest = (await Client.GetFromJsonAsync<PostTalkController.CommentsDto>($"/api/posts/{post}/comments?before={Uri.EscapeDataString(first.Items[^1].CreatedAt.ToString("O"))}"))!;
+        Assert.False(rest.HasMore);
+        Assert.Equal(Enumerable.Range(0, PostTalkController.Page + 5).Select(i => $"{i}"), first.Items.Concat(rest.Items).Select(c => c.Text));
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Comment(post, login.Token, "One more")).StatusCode);
+    }
+
     [Theory]
     [InlineData("page.mp4", "video/mp4")]
     [InlineData("page.jpg", "image/jpeg")]

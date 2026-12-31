@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BarberSaas.Api.Controllers;
 
 // A customer deleting their own account (Google Play requires in-app account deletion for apps
-// that create accounts). Removes what belongs to the customer: the account, follows, reviews,
+// that create accounts). Removes what belongs to the customer: the account, follows, reviews, likes, comments,
 // waitlist entries, app chats, their activity rows and login codes/links. What a business keeps as
 // its own records stays: its Customer row (detached from the account), appointments and WhatsApp chats.
 // Signing in again with the same phone later starts a new, empty account.
@@ -37,6 +37,8 @@ public class CustomerAccountController(AppDbContext db, ReviewService reviews, I
             .Select(r => r.BusinessId).Distinct().ToListAsync();
         await db.Reviews.Where(r => r.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.Follows.Where(f => f.CustomerAccountId == accountId).ExecuteDeleteAsync();
+        await db.PostLikes.Where(l => l.CustomerAccountId == accountId).ExecuteDeleteAsync();
+        await db.PostComments.Where(c => c.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.WaitlistEntries.Where(w => w.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.ActivityLogs.Where(l => l.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.Customers.Where(c => c.CustomerAccountId == accountId)

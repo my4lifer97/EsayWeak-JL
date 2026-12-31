@@ -178,6 +178,8 @@ public class Business
     // is a number the owner chose to show, apart from Phone and the chatbot's WhatsAppNumber.
     public string? Instagram { get; set; }
     public string? PublicWhatsApp { get; set; }
+    // No comments under any of the business's posts.
+    public bool CommentsOff { get; set; }
     // Whether this business appears in the public directory (/browse, BusinessesController.Search).
     // Defaults true so every existing tenant stays discoverable; a direct /{slug} link keeps
     // working regardless (BookingController resolves by slug without checking this).

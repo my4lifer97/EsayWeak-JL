@@ -365,6 +365,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<string>("City")
                         .HasColumnType("text");
 
+                    b.Property<bool>("CommentsOff")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -690,6 +693,9 @@ namespace BarberSaas.Api.Migrations
 
                     b.Property<string>("Caption")
                         .HasColumnType("text");
+
+                    b.Property<bool>("CommentsOff")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("CoverUrl")
                         .HasColumnType("text");
@@ -1108,6 +1114,52 @@ namespace BarberSaas.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("PlatformAdmins");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.PostComment", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CustomerAccountId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PostId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerAccountId");
+
+                    b.HasIndex("PostId", "CreatedAt");
+
+                    b.ToTable("PostComments");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.PostLike", b =>
+                {
+                    b.Property<string>("PostId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccountId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("PostId", "CustomerAccountId");
+
+                    b.HasIndex("CustomerAccountId");
+
+                    b.ToTable("PostLikes");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.PresetSchedule", b =>
@@ -1966,6 +2018,43 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.PostComment", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.CustomerAccount", "CustomerAccount")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("BarberSaas.Api.Models.BusinessPost", "Post")
+                        .WithMany("Comments")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CustomerAccount");
+
+                    b.Navigation("Post");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.PostLike", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.CustomerAccount", "CustomerAccount")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberSaas.Api.Models.BusinessPost", "Post")
+                        .WithMany("Likes")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CustomerAccount");
+
+                    b.Navigation("Post");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.PresetSchedule", b =>
                 {
                     b.HasOne("BarberSaas.Api.Models.Business", "Business")
@@ -2250,6 +2339,13 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("SchedulePresets");
 
                     b.Navigation("WorkingHours");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.BusinessPost", b =>
+                {
+                    b.Navigation("Comments");
+
+                    b.Navigation("Likes");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.BusinessTypeDefinition", b =>

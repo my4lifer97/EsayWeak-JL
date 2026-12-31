@@ -54,6 +54,8 @@ public record SettingsDto(
     bool CancelApprovalNotifyViaWhatsApp, string? CancelApprovalWhatsAppNumber,
     bool CancelApprovalNotifyViaEmail, string? CancelApprovalEmail, string OwnerEmail,
     string? Instagram, string? PublicWhatsApp, double? Latitude, double? Longitude,
+    // Comments under the posts, all of them at once.
+    bool PostComments,
     // Tells the app that this server confirms alert contacts with a code (OwnerContactService).
     bool ContactCodes = true,
     // The person's own name, from the request the account was opened with; null for one opened without.
@@ -79,7 +81,7 @@ public record UpdateSettingsRequest(
     bool CancelApprovalNotifyViaWhatsApp = true, string? CancelApprovalWhatsAppNumber = null,
     bool CancelApprovalNotifyViaEmail = false, string? CancelApprovalEmail = null,
     // Sent by the app only.
-    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null);
+    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, bool PostComments = true);
 
 
 public record BookAppointmentRequest(
@@ -162,9 +164,11 @@ public record PublicBusinessDto(
     string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0,
     bool TakesMessages = true);
 
-public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false);
+public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false,
+    // CommentsOpen: for a customer, may they be read and written; for the owner, this post's own switch.
+    int LikeCount = 0, bool Liked = false, int CommentCount = 0, bool CommentsOpen = true);
 // Null leaves a value as it is; an empty caption removes it.
-public record UpdatePostRequest(string? Caption, bool? Pinned);
+public record UpdatePostRequest(string? Caption, bool? Pinned, bool? CommentsOpen = null);
 
 // Where the customer is, for BusinessesController.Near. In the body, not the address, so it stays out of logs.
 public record NearRequest(double Lat, double Lng, string? BusinessTypeKey = null);

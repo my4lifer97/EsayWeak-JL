@@ -32,6 +32,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AppChatBlock> AppChatBlocks => Set<AppChatBlock>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<BusinessPost> BusinessPosts => Set<BusinessPost>();
+    public DbSet<PostLike> PostLikes => Set<PostLike>();
+    public DbSet<PostComment> PostComments => Set<PostComment>();
     public DbSet<QuickReply> QuickReplies => Set<QuickReply>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportTicketMessage> SupportTicketMessages => Set<SupportTicketMessage>();
@@ -114,6 +116,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AppChatBlock>().HasKey(x => new { x.BusinessId, x.CustomerAccountId });
 
         b.Entity<BusinessPost>().HasIndex(x => new { x.BusinessId, x.CreatedAt });
+        b.Entity<PostLike>().HasKey(x => new { x.PostId, x.CustomerAccountId });
+        b.Entity<PostComment>().HasIndex(x => new { x.PostId, x.CreatedAt });
         b.Entity<PushDevice>().HasIndex(x => x.Token);
         b.Entity<PushDevice>().HasIndex(x => x.BusinessId);
         b.Entity<PushDevice>().HasIndex(x => x.CustomerAccountId);
@@ -386,6 +390,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<BusinessPost>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PostLike>()
+            .HasOne(x => x.Post).WithMany(x => x.Likes)
+            .HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PostLike>()
+            .HasOne(x => x.CustomerAccount).WithMany()
+            .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PostComment>()
+            .HasOne(x => x.Post).WithMany(x => x.Comments)
+            .HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<PostComment>()
+            .HasOne(x => x.CustomerAccount).WithMany()
+            .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PushDevice>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);

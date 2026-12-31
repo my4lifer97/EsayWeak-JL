@@ -21,43 +21,49 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
     public async Task<IActionResult> GetPublic(string slug)
     {
         var id = await db.Businesses.Where(b => b.Slug == slug && b.EmailVerified).Select(b => b.Id).FirstOrDefaultAsync();
-        return id is null ? NotFound(new { error = "Not found" }) : Ok(await List(id));
+        return id is null ? NotFound(new { error = "Not found" }) : Ok(await List(id, User.FindFirst("type")?.Value == "customer" ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null));
     }
 
     private const int FeedPosts = 12;
     private static readonly TimeSpan FeedFor = TimeSpan.FromDays(60);
-    public record FeedPostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, string BusinessSlug, string BusinessName, string? Logo);
+    public record FeedPostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, string BusinessSlug, string BusinessName, string? Logo,
+        int LikeCount = 0, bool Liked = false, int CommentCount = 0, bool CommentsOpen = true);
 
-    // What is new from the businesses this customer follows.
+    // The posts of the businesses this customer follows, newest first. With `take` it goes on for as long as
+    // there are posts: `before` is the time of the last one shown. Without it, only the few new ones (the older app).
     [HttpGet("api/customer/feed")]
     [Authorize(Policy = "CustomerOnly")]
-    public async Task<IActionResult> Feed()
+    public async Task<IActionResult> Feed([FromQuery] int? take = null, [FromQuery] DateTime? before = null)
     {
         var accountId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        var since = DateTime.UtcNow - FeedFor;
+        DateTime? since = take is null ? DateTime.UtcNow - FeedFor : null;
+        var count = Math.Clamp(take ?? FeedPosts, 1, 30);
         return Ok(await db.BusinessPosts
-            .Where(p => p.CreatedAt > since && p.Business.EmailVerified && !p.Business.IsDisabled && p.Business.Follows.Any(f => f.CustomerAccountId == accountId))
-            .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(FeedPosts)
-            .Select(p => new FeedPostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.Business.Slug, p.Business.Name, p.Business.Logo))
+            .Where(p => (since == null || p.CreatedAt > since) && (before == null || p.CreatedAt < before) && p.Business.EmailVerified && !p.Business.IsDisabled && p.Business.Follows.Any(f => f.CustomerAccountId == accountId))
+            .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(count)
+            .Select(p => new FeedPostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.Business.Slug, p.Business.Name, p.Business.Logo,
+                p.Likes.Count, p.Likes.Any(l => l.CustomerAccountId == accountId), p.CommentsOff || p.Business.CommentsOff ? 0 : p.Comments.Count, !p.CommentsOff && !p.Business.CommentsOff))
             .ToListAsync());
     }
 
     [HttpGet("api/admin/posts")]
     [Authorize(Policy = "BusinessOnly")]
-    public async Task<IActionResult> GetOwn() => Ok(await List(BusinessId));
+    public async Task<IActionResult> GetOwn() => Ok(await List(BusinessId, null, forOwner: true));
 
     // At most PostMedia.MaxPosts, so there are no pages.
-    private Task<List<PostDto>> List(string businessId) => db.BusinessPosts
+    private Task<List<PostDto>> List(string businessId, string? accountId, bool forOwner = false) => db.BusinessPosts
         .Where(p => p.BusinessId == businessId)
         .OrderByDescending(p => p.PinnedAt != null).ThenByDescending(p => p.PinnedAt).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
-        .Select(p => new PostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.PinnedAt != null))
+        .Select(p => new PostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.PinnedAt != null,
+            p.Likes.Count, accountId != null && p.Likes.Any(l => l.CustomerAccountId == accountId),
+            !forOwner && (p.CommentsOff || p.Business.CommentsOff) ? 0 : p.Comments.Count, !p.CommentsOff && (forOwner || !p.Business.CommentsOff)))
         .ToListAsync();
 
     [HttpPost("api/admin/posts")]
     [Authorize(Policy = "BusinessOnly")]
     [RequestSizeLimit(PostMedia.MaxRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = PostMedia.MaxRequestBytes)]
-    public async Task<IActionResult> Create(IFormFile? file, IFormFile? cover, [FromForm] string? caption)
+    public async Task<IActionResult> Create(IFormFile? file, IFormFile? cover, [FromForm] string? caption, [FromForm] bool commentsOpen = true)
     {
         if (caption is { Length: > PostMedia.MaxCaptionLength })
             return BadRequest(new { error = $"The text can be at most {PostMedia.MaxCaptionLength} characters" });
@@ -77,14 +83,14 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         var post = new BusinessPost
         {
             BusinessId = BusinessId, IsVideo = photo is null, SizeBytes = size,
-            Caption = TextClean.Note(caption),
+            Caption = TextClean.Note(caption), CommentsOff = !commentsOpen,
             Url = await Save(file, ext),
             CoverUrl = coverExt is null ? null : await Save(cover!, coverExt),
         };
         db.BusinessPosts.Add(post);
         await db.SaveChangesAsync();
         this.SetActivityDetail(post.IsVideo ? "Shared a video on the business page" : "Shared a photo on the business page");
-        return StatusCode(201, new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt));
+        return StatusCode(201, new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, CommentsOpen: commentsOpen));
     }
 
     [HttpPatch("api/admin/posts/{id}")]
@@ -96,6 +102,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         var post = await db.BusinessPosts.FirstOrDefaultAsync(p => p.Id == id && p.BusinessId == BusinessId);
         if (post is null) return NotFound(new { error = "Not found" });
         if (req.Caption is not null) post.Caption = TextClean.Note(req.Caption);
+        if (req.CommentsOpen is { } open) post.CommentsOff = !open;
         if (req.Pinned is { } pin && pin != post.PinnedAt.HasValue)
         {
             if (pin && await db.BusinessPosts.CountAsync(p => p.BusinessId == BusinessId && p.PinnedAt != null) >= PostMedia.MaxPinned)
@@ -104,7 +111,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         }
         await db.SaveChangesAsync();
         this.SetActivityDetail("Changed a post on the business page");
-        return Ok(new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, post.PinnedAt.HasValue));
+        return Ok(new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, post.PinnedAt.HasValue, CommentsOpen: !post.CommentsOff));
     }
 
     [HttpDelete("api/admin/posts/{id}")]
