@@ -18,7 +18,7 @@ it('saves who may talk and the private WhatsApp number', async () => {
   render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>)
 
   // While talking is off there is nothing to be told about.
-  const talk = await screen.findByRole('switch', { name: 'Customers can ask to talk to me' })
+  const talk = await screen.findByRole('switch', { name: 'Customers can write to me' })
   expect(screen.queryByRole('switch', { name: 'Notify me via WhatsApp' })).toBeNull()
   fireEvent.click(talk)
   fireEvent.click(screen.getByRole('switch', { name: 'Notify me via WhatsApp' }))

@@ -11,7 +11,7 @@ import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Row, StatusBadge } from '../ui'
 import { dayName, dots } from '../util'
 import { fullName, statusOf, useCustomers, type OwnerAppt, type OwnerCustomer } from './data'
-import { useMessage } from './parts'
+import { useBlock, useMessage } from './parts'
 
 const visitsOf = (c: OwnerCustomer, lang: string) => (c.visits === 0 ? tr(lang, 'noVisitYet') : `${c.visits} ${tr(lang, c.visits === 1 ? 'visit1' : 'visitsW')}`)
 
@@ -70,7 +70,7 @@ export function CustomerCard() {
 function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
-  const message = useMessage(c, lang)
+  const message = useMessage(c, lang), setBlocked = useBlock(lang)
   const list = useQuery({
     queryKey: ['appointments', 'customer', c.id],
     queryFn: () => api.get<OwnerAppt[]>('/admin/appointments', { params: { filter: 'all', customerId: c.id, take: 200 } }).then((r) => r.data),
@@ -99,6 +99,12 @@ function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
         <button type="button" className="a-btn soft" onClick={() => void message.open()}><Icon n="chat" s={18} />{tr(lang, 'message')}</button>
         <a className="a-btn soft" href={`tel:${c.phone}`}><Icon n="phone" s={18} />{tr(lang, 'call')}</a>
       </div>
+      {c.accountId && (
+        <div className="flex flex-col gap-2">
+          {c.blocked && <p className="a-mu text-center m-0">{tr(lang, 'blockedO')}</p>}
+          <button type="button" className={`a-btn ${c.blocked ? 'soft' : 'danger'}`} onClick={() => void setBlocked(c.accountId!, !c.blocked)}>{tr(lang, c.blocked ? 'unblock' : 'block')}</button>
+        </div>
+      )}
       {list.isLoading ? <Loading lang={lang} /> : list.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
         : <>{rows(tr(lang, 'comingW'), coming)}{rows(tr(lang, 'before'), over)}</>}
       {message.sheet}

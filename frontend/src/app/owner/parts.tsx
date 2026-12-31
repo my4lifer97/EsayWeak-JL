@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
+import { apiError } from '../../lib/apiError'
 import { tr } from '../strings'
 import { Sheet, toast } from '../ui'
 
@@ -29,4 +31,16 @@ export function useMessage(customer: { id: string; phone: string }, lang: string
 export function MessageBtn({ customer, lang, className }: { customer: { id: string; phone: string }; lang: string; className: string }) {
   const { open, sheet } = useMessage(customer, lang)
   return <><button type="button" className={className} onClick={() => void open()}>{tr(lang, 'message')}</button>{sheet}</>
+}
+
+// Blocks a customer from writing, or lets them write again. No question first: one tap undoes it.
+export function useBlock(lang: string) {
+  const queryClient = useQueryClient()
+  return async (accountId: string, blocked: boolean) => {
+    try {
+      await api.post(`/admin/app-chats/${accountId}/block`, { blocked })
+      toast(tr(lang, blocked ? 'blockedNow' : 'unblockedNow'))
+    } catch (err) { toast(apiError(err) ?? tr(lang, 'loadFail')) }
+    await Promise.all(['app-chat', 'app-chats', 'owner-customers'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+  }
 }

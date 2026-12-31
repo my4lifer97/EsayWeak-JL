@@ -11,11 +11,12 @@ import { itemName } from '../../lib/i18n'
 import { Attached } from '../customer/Bookings'
 import { Nothing } from '../customer/parts'
 import Icon from '../icons'
-import Chat, { ChatList, EndTalk, useChatPage, type ChatPage } from '../shared/Chat'
+import Chat, { ChatList, useChatPage, type ChatPage } from '../shared/Chat'
 import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Menu, toast } from '../ui'
 import { websiteUrl } from './Hub'
 import { useComing, useOwnerChats, useServices, useSettings } from './data'
+import { useBlock } from './parts'
 
 export function OwnerChats() {
   const { language: lang } = useAuth()
@@ -24,8 +25,7 @@ export function OwnerChats() {
   const [fresh, setFresh] = useState(false)
   const { data = [], isLoading, isError, refetch } = useOwnerChats(q.trim())
   const { data: settings } = useSettings()
-  // Someone waiting for an answer to talk counts as unread too.
-  const waiting = data.filter((c) => c.unread > 0 || c.talk === 'asked')
+  const waiting = data.filter((c) => c.unread > 0)
   const rows = fresh ? waiting : data
   return (
     <div className="a-screen tabbed">
@@ -39,7 +39,7 @@ export function OwnerChats() {
         <p className="a-mu m-0">{tr(lang, settings?.chatbotInquiryEnabled === false ? 'offO' : 'introO')}</p>
         {isLoading ? <Loading lang={lang} /> : isError && data.length === 0 ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : rows.length === 0 ? <Nothing icon="chat" title={tr(lang, q ? 'noCustomersFound' : fresh ? 'noneThere' : 'noChatsO')} />
-          : <ChatList side="owner" rows={rows} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
+          : <ChatList rows={rows} lang={lang} onOpen={(c) => navigate(`/admin/app-chats/${c.id}`)} />}
       </div>
     </div>
   )
@@ -60,10 +60,11 @@ export function OwnerThread() {
   const { data: page } = useChatPage<ChatPage & { customer: Person }>(api, 'owner', base)
   const who = page?.customer
   const talking = page?.talk === 'open'
+  const setBlocked = useBlock(lang)
   const { data: coming = [] } = useComing()
   const next = who?.customerId ? coming.find((a) => a.customer.id === who.customerId && a.status === 'CONFIRMED') : undefined
   const [draft, setText] = useState(() => drafts.get(draftKey) ?? '')
-  const [open, setOpen] = useState<'ready' | 'book' | 'end' | null>(null)
+  const [open, setOpen] = useState<'ready' | 'book' | null>(null)
   const [tools, setTools] = useState<Element | null>(null)
   const [links, setLinks] = useState<Element | null>(null)
   const queryClient = useQueryClient()
@@ -85,7 +86,7 @@ export function OwnerThread() {
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/admin/chats" right={<button type="button" className="a-ic" aria-label={tr(lang, 'actions')} disabled={!who} aria-haspopup="menu" onClick={(e) => setTools(e.currentTarget)}><Icon n="plus" /></button>} title={
         <span className="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold truncate">{who?.name}</span><span className="block a-mu font-normal">{tr(lang, 'customer')}</span></span></span>} />
-      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" name={who?.name ?? ''} lang={lang} draft={draft} onDraft={setDraft}
+      <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" lang={lang} draft={draft} onDraft={setDraft} onUnblock={() => void setBlocked(accountId, false)}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/admin/appointments/${next.id}`)} />} />
       {tools && who && <Menu at={tools} label={tr(lang, 'actions')} onClose={() => setTools(null)} items={[
         { icon: 'cal', title: tr(lang, 'chatsBookAppointment'), onClick: () => setOpen('book') },
@@ -94,13 +95,12 @@ export function OwnerThread() {
         { icon: 'list', title: tr(lang, 'chatsCustomerAppointments'), onClick: () => navigate(`/admin/appointments?show=all&q=${encodeURIComponent(who.phone)}`) },
         ...(talking ? [{ icon: 'chat', title: tr(lang, 'chatsReady'), onClick: () => setOpen('ready') } as const] : []),
         { icon: 'phone', title: tr(lang, 'call'), sub: <bdi dir="ltr">{who.phone}</bdi>, onClick: () => { window.location.href = `tel:${who.phone}` } },
-        ...(talking ? [{ icon: 'check', title: tr(lang, 'endTalk'), onClick: () => setOpen('end') } as const] : []),
+        { icon: page?.blocked ? 'check' : 'x', title: tr(lang, page?.blocked ? 'unblock' : 'block'), onClick: () => void setBlocked(accountId, !page?.blocked) },
       ]} />}
       {links && <Menu at={links} label={tr(lang, 'chatsSendLink')} onClose={() => setLinks(null)} items={[
         { icon: 'share', title: tr(lang, 'anySvc'), onClick: () => void sendLink() },
         ...services.filter((s) => s.isBookable).map((s) => ({ key: s.id, icon: 'tag', title: itemName(s, lang), onClick: () => void sendLink({ id: s.id, name: itemName(s, lang) }) }) as const),
       ]} />}
-      {open === 'end' && <EndTalk http={api} base={base} side="owner" lang={lang} onClose={() => setOpen(null)} />}
       {open === 'ready' && who && <ReadyMessagesModal lang={lang} phone={who.phone} onClose={() => setOpen(null)} onPick={(text) => { setDraft(text); setOpen(null) }} />}
       {open === 'book' && who && (
         <NewAppointmentModal lang={lang} onClose={() => { setOpen(null); refresh() }} initialCustomer={customerOf(who)} />

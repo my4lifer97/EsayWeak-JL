@@ -106,18 +106,17 @@ public class AppChatNoticeTests : IntegrationTestBase
         Assert.Empty((await Get($"/api/customer/chats/{shop.Slug}/messages", dana.Token)).GetProperty("messages").EnumerateArray());
         await Send(HttpMethod.Post, $"/api/admin/app-chats/{dana.CustomerId}/read", shop.Token);
         Assert.Equal(3, await Unread("/api/admin/app-chats/unread-count", shop.Token));
-        // Asking to talk is, and it is all that the chat shows.
-        await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/talk", dana.Token);
-        Assert.Contains("Dana Levi", Assert.Single((await Get("/api/admin/app-chats", shop.Token)).EnumerateArray()).GetProperty("lastText").GetString());
+        // What people write is, and it is all that the chat shows.
+        await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/messages", dana.Token, new { text = "Sorry" });
+        Assert.Equal("Sorry", Assert.Single((await Get("/api/admin/app-chats", shop.Token)).EnumerateArray()).GetProperty("lastText").GetString());
         Assert.Single((await Get($"/api/admin/app-chats/{dana.CustomerId}/messages", shop.Token)).GetProperty("messages").EnumerateArray());
 
         // The answer is unread in the customer's chats and is no notification; reading one leaves the other.
-        await Send(HttpMethod.Post, $"/api/admin/app-chats/{dana.CustomerId}/talk", shop.Token, new { approve = true });
-        Assert.DoesNotContain(await CustomerNotices(shop, dana), n => n.Kind.StartsWith("talk"));
+        await Send(HttpMethod.Post, $"/api/admin/app-chats/{dana.CustomerId}/messages", shop.Token, new { text = "No problem" });
         await Send(HttpMethod.Post, "/api/customer/notifications/read", dana.Token);
         var row = Assert.Single((await Get("/api/customer/chats", dana.Token)).EnumerateArray());
         Assert.Equal(1, row.GetProperty("unread").GetInt32());
-        Assert.StartsWith(I18nService.T("EN", "chat.talkOpened.title"), row.GetProperty("lastText").GetString());
+        Assert.Equal("No problem", row.GetProperty("lastText").GetString());
         var unread = await Get("/api/customer/chats/unread-count", dana.Token);
         Assert.Equal((1, 0), (unread.GetProperty("count").GetInt32(), unread.GetProperty("notices").GetInt32()));
         await Send(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/read", dana.Token);
@@ -158,8 +157,8 @@ public class AppChatNoticeTests : IntegrationTestBase
         Assert.Contains("Dana Levi booked Cut", theirs[0].GetProperty("text").GetString());
         await Send(HttpMethod.Post, "/api/admin/app-notifications/read", two.Token);
         Assert.Equal(1, await Unread("/api/admin/app-chats/unread-count", one.Token));
-        // A request to talk waits for an answer in the chats.
-        await Send(HttpMethod.Post, $"/api/customer/chats/{one.Slug}/talk", dana.Token);
+        // A message waits for an answer in the chats.
+        await Send(HttpMethod.Post, $"/api/customer/chats/{one.Slug}/messages", dana.Token, new { text = "Hi" });
         await Send(HttpMethod.Post, "/api/admin/app-notifications/read", one.Token);
         var left = await Get("/api/admin/app-chats/unread-count", one.Token);
         Assert.Equal((1, 0), (left.GetProperty("count").GetInt32(), left.GetProperty("notices").GetInt32()));
@@ -305,11 +304,6 @@ public class AppChatNoticeTests : IntegrationTestBase
         var shop = await SeedShop("notice-file");
         var dana = await LoginCustomerViaWhatsAppAsync(Phone, "Dana", "Levi");
         var other = await LoginCustomerViaWhatsAppAsync("+972501250002");
-        using (var talk = Db())
-        {
-            talk.AppChatTalks.Add(new AppChatTalk { BusinessId = shop.Id, CustomerAccountId = dana.CustomerId, OpenUntil = DateTime.UtcNow.AddHours(1) });
-            await talk.SaveChangesAsync();
-        }
         using var form = new MultipartFormDataContent { { new ByteArrayContent("%PDF-1.4 price list"u8.ToArray()), "file", "prices.pdf" } };
         var send = new HttpRequestMessage(HttpMethod.Post, $"/api/customer/chats/{shop.Slug}/attachment") { Content = form };
         send.Headers.Authorization = new AuthenticationHeaderValue("Bearer", dana.Token);

@@ -258,7 +258,7 @@ export function Chats() {
                 <button type="button" className={`a-chip ${fresh ? 'on' : ''}`} aria-pressed={fresh} onClick={() => setFresh(true)}>{tr(lang, 'unreadF')}{unread > 0 && <span className="a-count ms-2">{unread}</span>}</button>
               </div>
               <p className="a-mu m-0">{tr(lang, 'introC')}</p>
-              {rows.length === 0 ? <Nothing icon="chat" title={tr(lang, 'noneThere')} /> : <ChatList side="customer" rows={rows} lang={lang} onOpen={(c) => navigate(`/account/chats/${c.id}`)} />}
+              {rows.length === 0 ? <Nothing icon="chat" title={tr(lang, 'noneThere')} /> : <ChatList rows={rows} lang={lang} onOpen={(c) => navigate(`/account/chats/${c.id}`)} />}
             </>
           )}
       </div>

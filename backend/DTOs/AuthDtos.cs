@@ -129,7 +129,8 @@ public record AppointmentDetailDto(
     string? RecurringSeriesId = null);
 
 public record CustomerSummary(string Id, string Name, string FamilyName, string Phone);
-public record CustomerListItemDto(string Id, string Name, string FamilyName, string Phone, int Visits, string? LastVisit, string? NextVisit);
+// AccountId: null for someone without an app account, who can't write there and so can't be blocked.
+public record CustomerListItemDto(string Id, string Name, string FamilyName, string Phone, int Visits, string? LastVisit, string? NextVisit, string? AccountId, bool Blocked);
 public record ItemSummary(
     string Id, string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price,
     string PhotoMode = "None", List<ItemGalleryPhotoDto>? GalleryPhotos = null, bool IsBookable = true);

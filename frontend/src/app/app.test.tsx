@@ -97,9 +97,9 @@ describe('customer sign-in', () => {
 
 describe('chat', () => {
   const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: '1', fromOwner: true, text: 'Hello', isRead: true, createdAt: new Date().toISOString(), attachment: null, ...over })
-  function openChat(http: { get: unknown; post: unknown }, onDraft = vi.fn(), draft = '', side: 'customer' | 'owner' = 'customer') {
+  function openChat(http: { get: unknown; post: unknown }, onDraft = vi.fn(), draft = '', side: 'customer' | 'owner' = 'customer', onUnblock?: () => void) {
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Chat http={http as AxiosInstance} base="/customer/chats/joe" files="/customer/chats/attachments" side={side} name="Dana" lang="EN" draft={draft} onDraft={onDraft} />
+      <Chat http={http as AxiosInstance} base="/customer/chats/joe" files="/customer/chats/attachments" side={side} lang="EN" draft={draft} onDraft={onDraft} onUnblock={onUnblock} />
       <Routes><Route path="/joe/book" element={<p>Booking screen</p>} /><Route path="*" element={null} /></Routes>
     </QueryClientProvider></MemoryRouter>)
     return onDraft
@@ -112,10 +112,10 @@ describe('chat', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/customer/chats/joe/read'))
   })
 
-  it('has no way to ask where the owner switched talking off', async () => {
-    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({})], hasOlder: false, talk: 'none', mayAsk: false } }), post: vi.fn() })
+  it('has no message box where the customer may not write', async () => {
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({})], hasOlder: false, talk: 'none' } }), post: vi.fn() })
     expect(await screen.findByText(/doesn't take messages/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ask to talk to the business' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   it('sends the draft and empties the box', async () => {
@@ -124,18 +124,6 @@ describe('chat', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }))
     expect(post).toHaveBeenCalledWith('/customer/chats/joe/messages', { text: 'I am late' })
     await waitFor(() => expect(onDraft).toHaveBeenCalledWith(''))
-  })
-
-  it('shows what is about talking, and leaves what happened to a booking to Notifications', async () => {
-    const booked = { kind: 'booked', title: 'You are booked', appointmentId: 'a1', actions: ['move' as const, 'cancel' as const], url: null, over: false }
-    const ended = { kind: 'talkEnded', title: 'Chat ended', appointmentId: null, actions: ['book' as const], url: '/joe/book', over: false }
-    const post = vi.fn()
-    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [message({ text: 'Ask again any time', notice: ended }), message({ id: '2', text: 'Cut at 17:00', notice: booked, isRead: false })], hasOlder: false, talk: 'none' } }), post })
-    expect(await screen.findByText('Ask again any time')).toBeInTheDocument()
-    expect(screen.queryByText('Cut at 17:00')).toBeNull()
-    expect(post).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Book' }))
-    expect(screen.getByText('Booking screen')).toBeInTheDocument()
   })
 
   it('opens a booking link inside the app and leaves other sites to the browser', async () => {
@@ -148,32 +136,12 @@ describe('chat', () => {
     expect(await screen.findByText('Booking screen')).toBeInTheDocument()
   })
 
-  const closed = (talk: string) => vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false, talk } })
-
-  it('lets a customer only ask to talk while the chat is closed', async () => {
-    const post = vi.fn().mockResolvedValue({})
-    openChat({ get: closed('none'), post })
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask to talk to the business' }))
-    expect(post).toHaveBeenCalledWith('/customer/chats/joe/talk')
+  it('tells the owner that a customer is blocked, and offers to undo it', async () => {
+    const onUnblock = vi.fn()
+    openChat({ get: vi.fn().mockResolvedValue({ data: { messages: [], hasOlder: false, talk: 'none', blocked: true } }), post: vi.fn() }, vi.fn(), '', 'owner', onUnblock)
+    await userEvent.click(await screen.findByRole('button', { name: 'Unblock' }))
+    expect(onUnblock).toHaveBeenCalled()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'On my way' })).not.toBeInTheDocument()
-  })
-
-  it('lets the customer take the request back', async () => {
-    const post = vi.fn().mockResolvedValue({})
-    openChat({ get: closed('asked'), post })
-    expect(await screen.findByText(/opens once Dana approves/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel the request' }))
-    expect(post).toHaveBeenCalledWith('/customer/chats/joe/talk/end')
-  })
-
-  it.each([['Approve', true], ['Not now', false]])('lets the owner answer a request: %s', async (button, approve) => {
-    const post = vi.fn().mockResolvedValue({})
-    openChat({ get: closed('asked'), post }, vi.fn(), '', 'owner')
-    expect(await screen.findByText('Dana wants to talk to you')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: button }))
-    expect(post).toHaveBeenCalledWith('/customer/chats/joe/talk', { approve })
   })
 
   it('keeps the draft when sending fails', async () => {

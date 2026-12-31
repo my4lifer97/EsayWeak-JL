@@ -75,6 +75,24 @@ namespace BarberSaas.Api.Migrations
                     b.ToTable("ActivityLogs");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.AppChatBlock", b =>
+                {
+                    b.Property<string>("BusinessId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerAccountId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BusinessId", "CustomerAccountId");
+
+                    b.HasIndex("CustomerAccountId");
+
+                    b.ToTable("AppChatBlocks");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.AppChatMessage", b =>
                 {
                     b.Property<string>("Id")
@@ -124,27 +142,6 @@ namespace BarberSaas.Api.Migrations
                     b.HasIndex("BusinessId", "CustomerAccountId", "CreatedAt");
 
                     b.ToTable("AppChatMessages");
-                });
-
-            modelBuilder.Entity("BarberSaas.Api.Models.AppChatTalk", b =>
-                {
-                    b.Property<string>("BusinessId")
-                        .HasColumnType("text");
-
-                    b.Property<string>("CustomerAccountId")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("AskedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("OpenUntil")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("BusinessId", "CustomerAccountId");
-
-                    b.HasIndex("CustomerAccountId");
-
-                    b.ToTable("AppChatTalks");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.Appointment", b =>
@@ -1713,6 +1710,25 @@ namespace BarberSaas.Api.Migrations
                     b.Navigation("ImpersonatedByPlatformAdmin");
                 });
 
+            modelBuilder.Entity("BarberSaas.Api.Models.AppChatBlock", b =>
+                {
+                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BarberSaas.Api.Models.CustomerAccount", "CustomerAccount")
+                        .WithMany()
+                        .HasForeignKey("CustomerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Business");
+
+                    b.Navigation("CustomerAccount");
+                });
+
             modelBuilder.Entity("BarberSaas.Api.Models.AppChatMessage", b =>
                 {
                     b.HasOne("BarberSaas.Api.Models.ChatAttachment", "Attachment")
@@ -1733,25 +1749,6 @@ namespace BarberSaas.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Attachment");
-
-                    b.Navigation("Business");
-
-                    b.Navigation("CustomerAccount");
-                });
-
-            modelBuilder.Entity("BarberSaas.Api.Models.AppChatTalk", b =>
-                {
-                    b.HasOne("BarberSaas.Api.Models.Business", "Business")
-                        .WithMany()
-                        .HasForeignKey("BusinessId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("BarberSaas.Api.Models.CustomerAccount", "CustomerAccount")
-                        .WithMany()
-                        .HasForeignKey("CustomerAccountId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
 
                     b.Navigation("Business");
 

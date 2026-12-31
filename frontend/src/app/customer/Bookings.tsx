@@ -5,7 +5,7 @@ import { apiError } from '../../lib/apiError'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
 import { mediaUrl } from '../../lib/media'
-import Chat, { EndTalk, useChatPage } from '../shared/Chat'
+import Chat from '../shared/Chat'
 import Icon from '../icons'
 import { tr } from '../strings'
 import { Avatar, Head, LoadFailed, Loading, Menu, Pop, Row, Sheet, StatusBadge, toast } from '../ui'
@@ -242,30 +242,26 @@ export function Thread() {
   const { data: all = [] } = useBookings('all')
   const mine = all.filter((a) => a.businessSlug === slug && isOpen(a)).sort((x, y) => (x.date + x.startTime).localeCompare(y.date + y.startTime))
   const next = mine[0]
-  const [ending, setEnding] = useState(false)
   const [menu, setMenu] = useState<{ kind: 'mine' | 'prices' | 'place'; at: Element } | null>(null)
   const services = b?.items ?? []
 
   const [draft, setDraft] = useState(() => drafts.get(draftKey) ?? '')
   const base = `/customer/chats/${slug}`
-  const talk = useChatPage(customerApi, 'customer', base).data?.talk
   return (
     <div className="a-screen" style={{ paddingBottom: 0 }}>
       <Head lang={lang} back="/account/chats" title={
         <button type="button" className="flex items-center gap-3 text-start max-w-full" onClick={() => navigate(`/${slug}`)}>
           <Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><span className="min-w-0"><span className="block text-[17px] font-semibold truncate">{b?.name}</span><span className="block a-mu font-normal">{tr(lang, 'owner')}</span></span>
         </button>} />
-      <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" name={b?.name ?? ''} lang={lang}
+      <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" lang={lang}
         tools={[
           ...(b?.acceptsBookings !== false ? [{ icon: 'plus', label: 'mBook', onClick: () => navigate(`/${slug}/book`) } as const] : []),
           { icon: 'cal', label: 'mMine', onClick: (e) => setMenu({ kind: 'mine', at: e.currentTarget }) },
           { icon: 'list', label: 'mPrices', onClick: (e) => setMenu({ kind: 'prices', at: e.currentTarget }) },
           { icon: 'pin', label: 'mPlace', onClick: (e) => setMenu({ kind: 'place', at: e.currentTarget }) },
-          ...(talk === 'open' ? [{ icon: 'x', label: 'endTalk', onClick: () => setEnding(true) } as const] : []),
         ]}
         draft={draft} onDraft={(v) => { setDraft(v); drafts.set(draftKey, v) }}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onClick={() => navigate(`/account/bookings/${next.id}`)} />} />
-      {ending && <EndTalk http={customerApi} base={base} side="customer" lang={lang} onClose={() => setEnding(false)} />}
       {menu?.kind === 'mine' && <Menu at={menu.at} label={tr(lang, 'mMine')} onClose={() => setMenu(null)} items={mine.length === 0 ? [{ title: tr(lang, 'noneHere') }]
         : mine.map((a) => ({ key: a.id, icon: 'cal', title: <>{dayName(a.date, lang)}, <bdi dir="ltr">{a.startTime}</bdi></>, sub: itemName(a.item, lang), onClick: () => navigate(`/account/bookings/${a.id}`) }))} />}
       {menu?.kind === 'prices' && <Menu at={menu.at} label={tr(lang, 'mPrices')} onClose={() => setMenu(null)} items={services.map((s) => ({

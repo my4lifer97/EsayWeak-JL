@@ -233,14 +233,14 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   (`PlaceFinder.NamesOf`).
 - **Notifications** tab (`shared/Notifications.tsx`, `side`), for both sides: the newest automatic messages.
   What happened to a booking is only here, never in the chat (owner, 2026-12-27), with its answer buttons (coming, move,
-  cancel, book the freed time, decide, book again). The chat and the Chats list keep only what people wrote and the `talk*`
-  messages (`AppChatService.InChat`), which are not notifications; reading one of the two leaves the other unread.
+  cancel, book the freed time, decide, book again). The chat and the Chats list keep only what people wrote
+  (`AppChatService.InChat`); reading one of the two leaves the other unread.
   Customer `GET /api/customer/notifications`; owner `GET /api/admin/app-notifications`, only what customers did.
   `unread-count` says how many are `notices`; they are counted on that tab, not on Chats. The customer's Profile
   opens from the picture on Home.
 - **Customer Home** order: next booking, Quick book + Businesses, `GET /api/customer/feed` (new posts of followed
   businesses), my places, near you. No search box there. **Booking** opens on the first day with a free time.
-- **Owner Today**: a new owner sees what is missing (services, hours) first; at most two requests to talk are open.
+- **Owner Today**: a new owner sees what is missing (services, hours) first.
 - **Owner screens kept short** (owner, 2026-12-26): `owner/Hours.tsx` replaces the website's `SchedulePage` in the app: one
   line a day (edits the Default preset), days off (a holiday is one row), special hours (`PresetEditorModal` with
   `words`). `owner/Customers.tsx` (`GET /api/admin/customers`, `appointments?customerId=`) lists who booked, with visits;
@@ -259,15 +259,15 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   write to each other inside the app, no WhatsApp number needed; photos and documents (documents open in the
   phone's browser through `AppChatFileLinks`, a 5-minute address); the screens poll every 4 s.
   Separate from `ChatMessage` (the WhatsApp chat of a phone number). Table: migration `AddAppChat`.
-- **Asking to talk** (`AppChatTalk`): nobody writes freely in the app chat (owner, 2026-12-23), like Inquiry mode.
-  The customer asks (`POST .../{slug}/talk`), the owner approves or declines (`POST .../{accountId}/talk`), and
-  only then both can write (`AppChatService.SendAsync` answers 409 otherwise). It ends with the owner's finish
-  (optionally with the services list), the customer's own end, or a day without a message. The page and the lists carry
-  `talk`: `none`, `asked`, `open`. Automatic booking messages and their buttons don't need an open chat. The
-  request also goes to the Inquiry email / WhatsApp the owner chose. Migration `AddChatTalks`, `docs/add-chat-talks.sql`.
+- **Open chat and blocking** (owner, 2026-12-31; replaces asking to talk of 2026-12-23): a customer writes whenever they like,
+  no request and no approval. The owner blocks one person with a tap (`AppChatBlock`, `POST /api/admin/app-chats/{accountId}/block`
+  `{ blocked }`): from the chat, the customer's page, or the followers list (`GET /api/admin/followers`, Expo app only). A blocked customer
+  can't write to that business and is told only that it doesn't take messages; their bookings go on. The page carries `talk`
+  (`open` / `none`) and, for the owner, `blocked`. The Inquiry email / WhatsApp goes out for the first message after a quiet day.
+  Migration `AddChatBlocks`, `docs/add-chat-blocks.sql`. Table `AppChatTalks` and the old `talk*` messages stay in the database, unused.
 - **Talking on or off** (owner, 2026-12-26): `Business.ChatbotInquiryEnabled`, the same switch as WhatsApp questions, off until
-  the owner turns it on (`owner/Settings.tsx` `ChatSettings`). Off: nobody can ask (`mayAsk`, `takesMessages`), open chats end
-  (`CloseAllAsync`), booking messages go on. No suggested replies above the message box. `InquiryNotifyViaWhatsApp` and
+  the owner turns it on (`owner/Settings.tsx` `ChatSettings`). Off: nobody writes in the app chat (`takesMessages`), booking messages go on.
+  No suggested replies above the message box. `InquiryNotifyViaWhatsApp` and
   `CancelApprovalNotifyViaWhatsApp` reach the owner's private WhatsApp also when they use the app (`AddOwnerWhatsApp`: from
   the business's linked number, else the platform's).
 - **Automatic messages** (`AppChatNotices`): every booking, move, cancellation, cancel request and answer,

@@ -29,7 +29,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
     public DbSet<AppChatMessage> AppChatMessages => Set<AppChatMessage>();
-    public DbSet<AppChatTalk> AppChatTalks => Set<AppChatTalk>();
+    public DbSet<AppChatBlock> AppChatBlocks => Set<AppChatBlock>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<BusinessPost> BusinessPosts => Set<BusinessPost>();
     public DbSet<QuickReply> QuickReplies => Set<QuickReply>();
@@ -111,7 +111,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AppChatMessage>()
             .HasIndex(x => new { x.CustomerAccountId, x.CreatedAt });
         b.Entity<AppChatMessage>().HasIndex(x => x.AppointmentId);
-        b.Entity<AppChatTalk>().HasKey(x => new { x.BusinessId, x.CustomerAccountId });
+        b.Entity<AppChatBlock>().HasKey(x => new { x.BusinessId, x.CustomerAccountId });
 
         b.Entity<BusinessPost>().HasIndex(x => new { x.BusinessId, x.CreatedAt });
         b.Entity<PushDevice>().HasIndex(x => x.Token);
@@ -377,10 +377,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AppChatMessage>()
             .HasOne(x => x.Attachment).WithMany()
             .HasForeignKey(x => x.AttachmentId).OnDelete(DeleteBehavior.SetNull);
-        b.Entity<AppChatTalk>()
+        b.Entity<AppChatBlock>()
             .HasOne(x => x.Business).WithMany()
             .HasForeignKey(x => x.BusinessId).OnDelete(DeleteBehavior.Cascade);
-        b.Entity<AppChatTalk>()
+        b.Entity<AppChatBlock>()
             .HasOne(x => x.CustomerAccount).WithMany()
             .HasForeignKey(x => x.CustomerAccountId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<BusinessPost>()

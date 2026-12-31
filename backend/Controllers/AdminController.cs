@@ -188,7 +188,7 @@ public class AdminController(
     }
 
     [HttpPatch("settings")]
-    public async Task<IActionResult> UpdateSettings([FromBody] JsonElement body, [FromServices] AppChatService appChat, [FromServices] OwnerContactService contacts)
+    public async Task<IActionResult> UpdateSettings([FromBody] JsonElement body, [FromServices] OwnerContactService contacts)
     {
         var b = await db.Businesses.FindAsync(BusinessId);
         if (b is null) return NotFound();
@@ -351,7 +351,6 @@ public class AdminController(
             await db.WhatsAppConversationStates
                 .Where(s => s.BusinessId == b.Id && s.ChatbotMode == ServiceListPrompt.InquiryMode)
                 .ExecuteDeleteAsync();
-            await appChat.CloseAllAsync(b.Id);
         }
 
         var changes = new List<string>();
@@ -1321,7 +1320,7 @@ public class AdminController(
 
     // Everyone who ever booked here, for the phone app's Customers screen: who was here last comes first.
     [HttpGet("customers")]
-    public async Task<IActionResult> GetCustomers()
+    public async Task<IActionResult> GetCustomers([FromServices] AppChatService appChat)
     {
         var now = AppClock.Now;
         var today = now.Date;
@@ -1334,11 +1333,13 @@ public class AdminController(
             .Select(g => new { g.Key, Visits = g.Count(a => a.Over), Last = g.Where(a => a.Over).Max(a => (DateTime?)a.Date), Next = g.Where(a => !a.Over).Min(a => (DateTime?)a.Date) })
             .ToDictionaryAsync(g => g.Key);
         var customers = await db.Customers.Where(c => c.BusinessId == BusinessId)
-            .Select(c => new { c.Id, c.Name, c.FamilyName, c.Phone }).ToListAsync();
+            .Select(c => new { c.Id, c.Name, c.FamilyName, c.Phone, c.CustomerAccountId }).ToListAsync();
+        var blocked = await appChat.BlockedAccountsAsync(BusinessId);
         return Ok(customers
             .Select(c => (c, v: visits.GetValueOrDefault(c.Id)))
             .OrderByDescending(x => x.v?.Last ?? x.v?.Next ?? DateTime.MinValue).ThenBy(x => x.c.Name)
-            .Select(x => new CustomerListItemDto(x.c.Id, x.c.Name, x.c.FamilyName, x.c.Phone, x.v?.Visits ?? 0, x.v?.Last?.ToString("yyyy-MM-dd"), x.v?.Next?.ToString("yyyy-MM-dd"))));
+            .Select(x => new CustomerListItemDto(x.c.Id, x.c.Name, x.c.FamilyName, x.c.Phone, x.v?.Visits ?? 0, x.v?.Last?.ToString("yyyy-MM-dd"), x.v?.Next?.ToString("yyyy-MM-dd"),
+                x.c.CustomerAccountId, x.c.CustomerAccountId is { } account && blocked.Contains(account))));
     }
 
     [HttpGet("customers/search")]

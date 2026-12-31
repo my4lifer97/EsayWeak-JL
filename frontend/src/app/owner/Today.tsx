@@ -1,21 +1,17 @@
 import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import NewAppointmentModal from '../../components/admin/NewAppointmentModal'
 import { useAuth } from '../../lib/auth'
 import { formatDay } from '../../lib/dateLocale'
 import { itemName } from '../../lib/i18n'
 import { localToday } from '../../lib/localDate'
-import { api } from '../../lib/api'
-import { apiError } from '../../lib/apiError'
 import Icon from '../icons'
 import { PushOffer } from '../PushOffer'
-import { TalkAnswer, type ChatRow } from '../shared/Chat'
 import { tr } from '../strings'
-import { Avatar, Hello, LoadFailed, Loading, Row, toast } from '../ui'
+import { Avatar, Hello, LoadFailed, Loading, Row } from '../ui'
 import { dayName } from '../util'
-import { fullName, useComing, useOwnerChats, useSchedule, useServices, useSettings, type OwnerAppt } from './data'
+import { fullName, useComing, useSchedule, useServices, useSettings, type OwnerAppt } from './data'
 import { shareLink } from '../Pickers'
 import { websiteUrl } from './Hub'
 import { When } from '../customer/parts'
@@ -35,7 +31,6 @@ export default function Today() {
   const { data = [], isLoading, isLoadingError, isSuccess, dataUpdatedAt, refetch } = useComing()
   const known = isSuccess || dataUpdatedAt > 0
   const asks = data.filter((a) => a.pendingCancellationApproval && a.status === 'CONFIRMED')
-  const talks = (useOwnerChats().data ?? []).filter((c) => c.talk === 'asked')
   const today = data.filter((a) => a.date.slice(0, 10) === localToday())
   // With nothing left today, the day is not empty of news: show what comes next.
   const later = today.some((a) => a.status === 'CONFIRMED') ? [] : data.filter((a) => a.date.slice(0, 10) > localToday()).slice(0, 3)
@@ -56,7 +51,7 @@ export default function Today() {
       </div>
       <div className="a-body" style={{ paddingTop: 20 }}>
         <Start lang={lang} />
-        {!known || (talks.length > 0 && asks.length === 0) ? null : asks.length === 0 ? <p className="m-0 flex items-center gap-2 a-mu"><Icon n="check" s={18} className="a-ac" />{tr(lang, 'noAsk')}</p> : (allAsks ? asks : asks.slice(0, 2)).map((a) => (
+        {!known ? null : asks.length === 0 ? <p className="m-0 flex items-center gap-2 a-mu"><Icon n="check" s={18} className="a-ac" />{tr(lang, 'noAsk')}</p> : (allAsks ? asks : asks.slice(0, 2)).map((a) => (
           <div key={a.id} className="a-ask">
             <div className="a-ac text-sm font-semibold">{tr(lang, 'asksCancel')}</div>
             <div className="mt-0.5 text-[20px] font-semibold wrap-anywhere">{fullName(a.customer)}</div>
@@ -69,8 +64,6 @@ export default function Today() {
         ))}
         {/* The first ones only: the day itself must stay in sight. */}
         {!allAsks && asks.length > 2 && <button type="button" className="a-btn soft" onClick={() => setAllAsks(true)}>{asks.length === 3 ? tr(lang, 'oneCancel') : `${asks.length - 2} ${tr(lang, 'moreCancels')}`}</button>}
-        {known && talks.slice(0, 2).map((c) => <TalkCard key={c.id} c={c} lang={lang} />)}
-        {known && talks.length > 2 && <button type="button" className="a-btn soft" onClick={() => navigate('/admin/chats')}>{talks.length === 3 ? tr(lang, 'oneAsk') : `${talks.length - 2} ${tr(lang, 'moreAsks')}`}</button>}
         {known && <PushOffer side="owner" lang={lang} />}
         <h2 className="a-h2">{tr(lang, 'today')}</h2>
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
@@ -113,29 +106,6 @@ function Start({ lang }: { lang: string }) {
       <h2 className="a-h2 mb-3">{tr(lang, 'startHere')}</h2>
       <div className="a-rows">{steps.map(([ok, label, to], i) => <Row key={to} icon={ok ? 'check' : i ? 'clock' : 'tag'} tile={ok ? 'var(--t-green)' : undefined} title={tr(lang, label)} onClick={() => navigate(to)} />)}</div>
     </section>
-  )
-}
-
-// Someone who wants to talk. Approving opens the chat right away.
-function TalkCard({ c, lang }: { c: ChatRow; lang: string }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  const path = `/admin/app-chats/${c.id}`
-  async function run(call: () => Promise<unknown>) {
-    setBusy(true)
-    try { await call() } catch (err) { toast(apiError(err) ?? tr(lang, 'loadFail')) }
-    await queryClient.invalidateQueries({ queryKey: ['app-chats', 'owner'] })
-    setBusy(false)
-  }
-  return (
-    <div className="a-ask">
-      <button type="button" className="block w-full text-start mb-3" onClick={() => navigate(path)}>
-        <span className="block a-ac text-sm font-semibold">{tr(lang, 'tagAsk')}</span>
-        <span className="block mt-0.5 text-[20px] font-semibold wrap-anywhere">{c.name}</span>
-      </button>
-      <TalkAnswer http={api} base={path} lang={lang} busy={busy} run={run} onApproved={() => navigate(path)} />
-    </div>
   )
 }
 
