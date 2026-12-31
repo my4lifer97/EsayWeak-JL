@@ -91,4 +91,4 @@ jobs:
         run: |
           cd shots && git init -q -b attach-pictures && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pictures of the Expo app, made-up data"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" expo-pictures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" attach-pictures
