@@ -1,0 +1,280 @@
+Starting project at /Users/runner/work/EsayWeak-JL/EsayWeak-JL/mobile
+Using src/app as the root directory for Expo Router.
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+› Opening exp://127.0.0.1:8090?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1 on iPhone 16 Pro
+- Fetching Expo Go
+- Installing Expo Go on iPhone 16 Pro
+› Opening the iOS simulator, this might take a moment.
+Starting project at /Users/runner/work/EsayWeak-JL/EsayWeak-JL/mobile
+Using src/app as the root directory for Expo Router.
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+Waiting on http://localhost:8081
+
+Logs for your project will appear below.
+iOS Bundled 119344ms node_modules/expo-router/entry.js (3067 modules)
+iOS Bundled 1304ms node_modules/expo-router/entry.js (1 module)
+ WARN  Require cycle: src/owner/Hours.tsx -> src/owner/SpecialHours.tsx -> src/owner/Hours.tsx
+
+Require cycles are allowed, but can result in uninitialized values. Consider refactoring to remove the need for a cycle.
+ LOG  STEP 260.7 picked [["image",800,1000,"image/jpeg",18294],["video",360,640,"video/mp4",29021]]
+ LOG  STEP 260.8 render 800 1000
+ LOG  STEP 268.1 rendered 800 1000
+ LOG  STEP 268.2 saved 7E2-C02D732686F9.jpg
+ LOG  STEP 438.3 picked [["image",4032,3024,"image/heic",2808983]]
+ LOG  STEP 438.4 render 4032 3024
+ LOG  STEP 549.2 rendered 1600 1200
+ LOG  STEP 549.4 saved 3A9-6396E10E49B4.jpg
+GET /api/admin/settings 
+GET /api/customer/chats/cedar/messages 
+GET /api/cedar/info 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+UPLOAD /api/customer/chats/cedar/attachment 27527 --_WqvrI.-tAA850ky63l_i_CcuEJb7EdYfZtspqKuL3pbmqhBU9sDinTjIyIV5CYnFZg2Dl..content-disposition: form-data; name="file"; filename="photo.jpg"..content-type: image/jpeg..........JFIF.....H.H......Exif..MM.*.............................J...........R.(...........i.........Z.......H.......H...............
+UPLOAD /api/customer/chats/cedar/attachment 29263 --QyJDcE10Y5g8VwXQMAjeU1ms9jwFIBhqWsJsDn1M3JVq8HcO1DZk-5ZGbIpRh6hqhgl-pB..content-disposition: form-data; name="file"; filename="v.mp4"..content-type: video/mp4........ftypmp42....isommp41mp42....mdat......hS..........E....H..,. .#..x264 - core 164 r3108 31e19f9 - H.264/MPEG-4 AVC codec - Copyleft 2
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+UPLOAD /api/customer/chats/cedar/attachment 1021526 --ppNFCJX-C0NjwF8b8M-ZDxT4NGokuF8pouOYMThSCz6.XwKL_J3gdHjCMj98khJqwRiUQQ..content-disposition: form-data; name="file"; filename="photo.jpg"..content-type: image/jpeg..........JFIF.....H.H......Exif..MM.*.............................J...........R.(...........i.........Z.......H.......H...............
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/chats/cedar/messages 
+GET /api/customer/appointments?filter=all 

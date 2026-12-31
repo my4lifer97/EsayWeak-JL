@@ -1,0 +1,37 @@
+Running on iPhone 16 Pro - iOS 26.2 - 15ADD702-F910-4481-A923-7A030B0B44DB
+ > Flow taps
+Tap on (Optional) "שליחת תמונה, מסמך או משהו אחר"... COMPLETED
+Tap on (Optional) "תמונות וסרטונים"... COMPLETED
+Wait for animation to end within 8000 ms... COMPLETED
+Tap on point (18%,50%)... COMPLETED
+Tap on point (50%,50%)... COMPLETED
+Take screenshot t1a-picked... COMPLETED
+Tap on (Optional) "Add|Done|הוסף|הוספה|סיום"... COMPLETED
+Assert that (Optional) "אפשר להוסיף כמה מילים" is visible... WARNED
+Take screenshot t1b-sheet... COMPLETED
+Tap on point (50%,90%)... COMPLETED
+Wait for animation to end within 6000 ms... COMPLETED
+Take screenshot t1c-sent... COMPLETED
+Tap on (Optional) "שליחת תמונה, מסמך או משהו אחר"... COMPLETED
+Tap on (Optional) "תמונות וסרטונים"... COMPLETED
+Wait for animation to end within 8000 ms... COMPLETED
+Tap on point (84%,50%)... COMPLETED
+Take screenshot t2a-picked... COMPLETED
+Tap on (Optional) "Add|Done|הוסף|הוספה|סיום"... COMPLETED
+Assert that (Optional) "אפשר להוסיף כמה מילים" is visible... WARNED
+Take screenshot t2b-sheet... COMPLETED
+Tap on point (50%,90%)... COMPLETED
+Wait for animation to end within 6000 ms... COMPLETED
+Take screenshot t2c-sent... COMPLETED
+bin
+lib
+13:56  up 29 mins, 1 user, load averages: 252.09 225.02 212.89
+4
+ %CPU COMM
+ 60.7 /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/usr/libexec/diagnosticd
+ 42.9 /usr/libexec/diagnosticd
+ 40.7 /Library/Developer/CoreSimulator/Volumes/iOS_23C54/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/PrivateFrameworks/ApplePushService.framework/apsd
+ 22.3 /var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/provjobd1149146842
+ 13.2 (diskutil)
+ 12.9 /sbin/launchd
+  6.4 /usr/libexec/storagekitd
