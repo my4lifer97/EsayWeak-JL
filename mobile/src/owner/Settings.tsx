@@ -202,7 +202,7 @@ export function AlertSettings() {
   )
 }
 
-// May customers ask to talk, and where the owner hears of it: the website's Chats settings.
+// May customers write, and where the owner hears of it: the website's Chats settings.
 export function ChatSettings() {
   return (
     <Form title="chatSet">{(v, set, lang, saved) => (

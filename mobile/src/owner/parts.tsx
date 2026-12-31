@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { apiError } from '../lib/apiError'
 import { call } from '../lib/native'
-import { B, ltr, Sheet, T, toast, useGo } from '../kit/ui'
+import { B, Icon, ltr, Sheet, T, toast, useGo } from '../kit/ui'
 import type { CustomerSelection } from './CustomerPicker'
 import { tr } from '../strings'
 import { SITE_URL } from '../util'
@@ -31,6 +33,23 @@ export function useMessage(customer: { id: string; phone: string }, lang: string
 export function MessageBtn({ customer, lang, c }: { customer: { id: string; phone: string }; lang: string; c: string }) {
   const { open, sheet } = useMessage(customer, lang)
   return <><B c={c} onPress={() => void open()}>{tr(lang, 'message')}</B>{sheet}</>
+}
+
+// Blocks a customer from writing, or lets them write again. No question first: one tap undoes it.
+export function useBlock(lang: string) {
+  const queryClient = useQueryClient()
+  return async (accountId: string, blocked: boolean) => {
+    try {
+      await api.post(`/admin/app-chats/${accountId}/block`, { blocked })
+      toast(tr(lang, blocked ? 'blockedNow' : 'unblockedNow'))
+    } catch (err) { toast(apiError(err) ?? tr(lang, 'loadFail')) }
+    await Promise.all(['app-chat', 'app-chats', 'owner-customers', 'followers'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+  }
+}
+export function BlockBtn({ accountId, blocked, lang, c = '' }: { accountId: string; blocked?: boolean; lang: string; c?: string }) {
+  const setBlocked = useBlock(lang), [busy, setBusy] = useState(false)
+  async function tap() { setBusy(true); await setBlocked(accountId, !blocked); setBusy(false) }
+  return <B c={`a-btn ${blocked ? 'soft' : 'danger'} ${c}`} disabled={busy} onPress={() => void tap()}><Icon n={blocked ? 'check' : 'block'} s={18} />{tr(lang, blocked ? 'unblock' : 'block')}</B>
 }
 
 // Who a weekly booking is for when it is started from a chat: taken once by the page that opens.

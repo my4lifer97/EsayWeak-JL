@@ -62,7 +62,7 @@ export default function Hub() {
           </B>
           <V c="flex-1 flex justify-around" s={{ paddingTop: 54, gap: 2 }}>
             <Stat value={posts?.length ?? '–'} label={tr(lang, 'tabPosts')} onPress={() => show('posts')} />
-            <Stat value={b?.followerCount ?? '–'} label={tr(lang, b?.followerCount === 1 ? 'follower1' : 'followersW')} />
+            <Stat value={b?.followerCount ?? '–'} label={tr(lang, b?.followerCount === 1 ? 'follower1' : 'followersW')} onPress={() => go('/admin/followers')} />
             <Stat value={<><Icon n="star" s={16} c="a-star" /><T>{b?.ratingCount ? b.ratingAverage.toFixed(1) : tr(lang, 'newW')}</T></>} label={tr(lang, 'ratingW')} onPress={() => go('/admin/reviews')} />
           </V>
         </V>

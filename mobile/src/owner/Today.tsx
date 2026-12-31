@@ -1,22 +1,18 @@
 import { Fragment, useState } from 'react'
 import { View } from 'react-native'
-import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { api } from '../lib/api'
-import { apiError } from '../lib/apiError'
 import { useAuth } from '../lib/auth'
 import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
 import { localToday } from '../lib/localDate'
-import { Avatar, B, Body, H2, Hello, Icon, LoadFailed, Loading, ltr, Row, Screen, T, toast, useColors, useGo, V } from '../kit/ui'
+import { Avatar, B, Body, H2, Hello, Icon, LoadFailed, Loading, ltr, Row, Screen, T, useColors, useGo, V } from '../kit/ui'
 import { useShare } from '../kit/pickers'
-import { TalkAnswer, type ChatRow } from '../shared/Chat'
 import { tr } from '../strings'
 import { when } from '../customer/parts'
 import { Reach } from '../customer/Storefront'
 import { Dot } from '../customer/Visit'
 import { NewAppointment } from './BookingSheets'
-import { fullName, useComing, useOwnerChats, useSchedule, useServices, useSettings, type OwnerAppt } from './data'
+import { fullName, useComing, useSchedule, useServices, useSettings, type OwnerAppt } from './data'
 import { MessageBtn, websiteUrl } from './parts'
 import { useOwnerLanguage } from './saving'
 
@@ -33,7 +29,6 @@ export default function Today() {
   const { data = [], isLoading, isLoadingError, isSuccess, dataUpdatedAt, refetch } = useComing()
   const known = isSuccess || dataUpdatedAt > 0
   const asks = data.filter((a) => a.pendingCancellationApproval && a.status === 'CONFIRMED')
-  const talks = (useOwnerChats().data ?? []).filter((c) => c.talk === 'asked')
   const today = data.filter((a) => a.date.slice(0, 10) === localToday())
   // With nothing left today, the day is not empty of news: show what comes next.
   const later = today.some((a) => a.status === 'CONFIRMED') ? [] : data.filter((a) => a.date.slice(0, 10) > localToday()).slice(0, 3)
@@ -53,7 +48,7 @@ export default function Today() {
       </V>
       <Body pt={20}>
         <Start lang={lang} />
-        {!known || (talks.length > 0 && asks.length === 0) ? null : asks.length === 0 ? <V c="flex items-center gap-2"><Icon n="check" s={18} c="a-ac" /><T c="a-mu flex-1">{tr(lang, 'noAsk')}</T></V> : (allAsks ? asks : asks.slice(0, 2)).map((a) => (
+        {!known ? null : asks.length === 0 ? <V c="flex items-center gap-2"><Icon n="check" s={18} c="a-ac" /><T c="a-mu flex-1">{tr(lang, 'noAsk')}</T></V> : (allAsks ? asks : asks.slice(0, 2)).map((a) => (
           <V key={a.id} c="a-ask">
             <T c="text-sm font-semibold text-ask">{tr(lang, 'asksCancel')}</T>
             <T c="mt-0.5 text-[20px] font-semibold">{fullName(a.customer)}</T>
@@ -63,8 +58,6 @@ export default function Today() {
         ))}
         {/* The first ones only: the day itself must stay in sight. */}
         {!allAsks && asks.length > 2 && <B c="a-btn soft" onPress={() => setAllAsks(true)}>{asks.length === 3 ? tr(lang, 'oneCancel') : `${asks.length - 2} ${tr(lang, 'moreCancels')}`}</B>}
-        {known && talks.slice(0, 2).map((c) => <TalkCard key={c.id} c={c} lang={lang} />)}
-        {known && talks.length > 2 && <B c="a-btn soft" onPress={() => go('/admin/chats')}>{talks.length === 3 ? tr(lang, 'oneAsk') : `${talks.length - 2} ${tr(lang, 'moreAsks')}`}</B>}
         <H2>{tr(lang, 'today')}</H2>
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : today.length === 0 ? <V c="a-card"><T c="a-mu">{tr(lang, 'freeDay')}</T></V>
@@ -101,25 +94,6 @@ function Start({ lang }: { lang: string }) {
   return (
     <V c="gap-3"><H2>{tr(lang, 'startHere')}</H2>
       <V c="a-rows">{steps.map(([ok, label, to], i) => <Row key={to} icon={ok ? 'check' : i ? 'clock' : 'tag'} tile={ok ? C.green : undefined} title={tr(lang, label)} onPress={() => go(to)} />)}</V></V>
-  )
-}
-
-// Someone who wants to talk. Approving opens the chat right away.
-function TalkCard({ c, lang }: { c: ChatRow; lang: string }) {
-  const go = useGo(), queryClient = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  const path = `/admin/app-chats/${c.id}`
-  async function run(work: () => Promise<unknown>) {
-    setBusy(true)
-    try { await work() } catch (err) { toast(apiError(err) ?? tr(lang, 'loadFail')) }
-    await queryClient.invalidateQueries({ queryKey: ['app-chats', 'owner'] })
-    setBusy(false)
-  }
-  return (
-    <V c="a-ask gap-3">
-      <B onPress={() => go(path)}><T c="a-ac text-sm font-semibold">{tr(lang, 'tagAsk')}</T><T c="mt-0.5 text-[20px] font-semibold">{c.name}</T></B>
-      <TalkAnswer http={api} base={path} lang={lang} busy={busy} run={run} onApproved={() => go(path)} />
-    </V>
   )
 }
 

@@ -7,28 +7,22 @@ import { apiError } from '../lib/apiError'
 import { API_URL } from '../lib/config'
 import { openExternal } from '../lib/native'
 import { getToken } from '../lib/store'
-import { Avatar, B, Badge, bdi, Chips, Count, Icon, Input, LoadFailed, Loading, ltr, Sheet, T, toast, useColors, useEnv, useGo, V, type At, type IconName, type Scroller } from '../kit/ui'
+import { Avatar, B, Badge, bdi, Chips, Count, Icon, Input, LoadFailed, Loading, ltr, T, toast, useColors, useEnv, useGo, V, type At, type IconName, type Scroller } from '../kit/ui'
 import { Lift } from '../kit/keyboard'
 import { tr, type AnyKey } from '../strings'
 import { appPath, messageTime, splitLinks, type Side } from '../util'
 import { FORM, toForm, useFilePick, type Picked } from './files'
 
-// An automatic message, told in this side's words. `actions` are what this side can still do about
-// it; the server leaves out the ones that no longer apply. What happened to a booking is only on
-// Notifications; the chat shows the ones about talking itself.
+// What an automatic message (Notifications) can still be answered with; the server leaves out the ones that no longer apply.
 export type NoticeAction = 'book' | 'coming' | 'move' | 'cancel' | 'again' | 'take' | 'decide'
-export type Notice = { kind: string; title: string; appointmentId: string | null; actions: NoticeAction[]; url: string | null; over: boolean }
 export type ChatMessage = {
   id: string; fromOwner: boolean; text: string; isRead: boolean; createdAt: string
   attachment: { id: string; fileName: string; contentType: string } | null
-  notice?: Notice | null
 }
-// An older server still sends the ones about bookings here too.
-const inChat = (m: ChatMessage) => !m.notice || m.notice.kind.startsWith('talk')
-// Nobody writes until the customer has asked to talk and the owner approved.
-export type Talk = 'none' | 'asked' | 'open'
-// mayAsk false: the owner switched talking off. Automatic messages still arrive.
-export type ChatPage = { messages: ChatMessage[]; hasOlder: boolean; talk: Talk; mayAsk?: boolean }
+// Anyone writes whenever they like ('open'), unless the owner switched the chat off or blocked this customer.
+export type Talk = 'none' | 'open'
+// blocked: only the owner is told.
+export type ChatPage = { messages: ChatMessage[]; hasOlder: boolean; talk: Talk; blocked?: boolean }
 
 export const useChatPage = <P extends ChatPage = ChatPage>(http: AxiosInstance, side: Side, base: string) => useQuery<P>({
   queryKey: ['app-chat', side, base], queryFn: () => http.get(`${base}/messages`).then((r) => r.data), refetchInterval: 4000,
@@ -36,11 +30,11 @@ export const useChatPage = <P extends ChatPage = ChatPage>(http: AxiosInstance, 
 
 // One conversation between a customer and a business, the same on both sides. `base` is this chat's
 // address on the server and `files` where its attachments live; both differ per side.
-export default function Chat({ http, base, files, side, name, lang, top, tools, draft, onDraft }: {
+export default function Chat({ http, base, files, side, name, lang, top, tools, draft, onDraft, onUnblock }: {
   http: AxiosInstance; base: string; files: string; side: Side; name: string; lang: string
-  top?: ReactNode; tools?: { icon: IconName; label: AnyKey; onPress: (at: At) => void }[]; draft: string; onDraft: (text: string) => void
+  top?: ReactNode; tools?: { icon: IconName; label: AnyKey; onPress: (at: At) => void }[]; draft: string; onDraft: (text: string) => void; onUnblock?: () => void
 }) {
-  const queryClient = useQueryClient(), C = useColors(), { sab, focused } = useEnv(), go = useGo()
+  const queryClient = useQueryClient(), C = useColors(), { sab, focused } = useEnv()
   const { data, isLoading, isError, refetch } = useChatPage(http, side, base)
   const talk = data?.talk ?? 'none'
   const [older, setOlder] = useState<Pick<ChatPage, 'messages' | 'hasOlder'> | null>(null)
@@ -51,13 +45,12 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
   const known = new Set(latest.map((m) => m.id))
   const messages = [...(older?.messages.filter((m) => !known.has(m.id)) ?? []), ...latest]
   const hasOlder = older ? older.hasOlder : !!data?.hasOlder
-  const shown = messages.filter(inChat)
-  const lastId = latest.filter(inChat).at(-1)?.id
+  const lastId = latest.at(-1)?.id
   // A new message brings the end into view; older ones loaded on top don't.
   useLayoutEffect(() => { low.current = true; const timer = setTimeout(() => box.current?.scrollToEnd({ animated: false }), 30); return () => clearTimeout(timer) }, [lastId, talk])
 
   // Seen: tell the server, and take the number off the Chats tab.
-  const unseen = focused && latest.some((m) => inChat(m) && !m.isRead && m.fromOwner !== (side === 'owner'))
+  const unseen = focused && latest.some((m) => !m.isRead && m.fromOwner !== (side === 'owner'))
   useEffect(() => {
     if (!unseen) return
     http.post(`${base}/read`).then(() => queryClient.invalidateQueries({ queryKey: ['app-chats', side] })).catch(() => {})
@@ -66,7 +59,7 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
   async function send(run: () => Promise<unknown>) {
     setBusy(true)
     try { await run(); return true } catch (err) { toast(apiError(err) ?? tr(lang, 'notSent')); return false } finally {
-      // Also after a refusal: the other side may have just ended the chat.
+      // Also after a refusal: the owner may have just blocked this customer.
       await refetch()
       void queryClient.invalidateQueries({ queryKey: ['app-chats', side] })
       setBusy(false)
@@ -96,10 +89,9 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
         contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 }}>
         {top}
         {hasOlder && <B c="a-btn link self-center" onPress={() => void loadOlder()}>{tr(lang, 'older')}</B>}
-        {shown.length === 0 && <T c="a-mu text-center py-10">{tr(lang, talk === 'open' ? 'sayHi' : side === 'owner' ? 'introO' : data?.mayAsk === false ? 'offC' : 'introC')}</T>}
-        {shown.map((m) => {
+        {messages.length === 0 && talk === 'open' && <T c="a-mu text-center py-10">{tr(lang, 'sayHi')}</T>}
+        {messages.map((m) => {
           const mine = m.fromOwner === (side === 'owner')
-          if (m.notice) return <NoticeCard key={m.id} notice={m.notice} text={m.text} at={m.createdAt} lang={lang} onBook={(url) => go(url)} />
           return (
             <V key={m.id} ink={mine ? C.onAccent : C.ink} s={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', paddingVertical: 10, paddingHorizontal: 13, borderRadius: 20, backgroundColor: mine ? C.accent : C.surface, boxShadow: C.lift, ...(mine ? { borderTopEndRadius: 6 } : { borderTopStartRadius: 6 }) }}>
               {m.attachment && <Attachment http={http} side={side} url={`${files}/${m.attachment.id}`} file={m.attachment} lang={lang} />}
@@ -110,14 +102,12 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
         })}
       </ScrollView>
       <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 + sab, borderTopWidth: 1, borderTopColor: C.rule, backgroundColor: C.bg }}>
-        {talk === 'asked' ? (
-          <V c="pt-1 gap-3" role="status">
-            <T c="font-medium">{tr(lang, side === 'owner' ? 'wantsTalk' : 'askWait').replace('{name}', bdi(name))}</T>
-            {side === 'owner' ? <TalkAnswer http={http} base={base} lang={lang} busy={busy} run={send} /> : <B c="a-btn soft" disabled={busy} onPress={() => void send(() => http.post(`${base}/talk/end`))}>{tr(lang, 'askUndo')}</B>}
+        {data?.blocked ? (
+          <V c="gap-2 py-1" role="status">
+            <T c="a-mu text-center">{tr(lang, 'blockedO')}</T>
+            <B c="a-btn soft" onPress={onUnblock}>{tr(lang, 'unblock')}</B>
           </V>
-        ) : talk === 'none' ? (side === 'owner' || data?.mayAsk === false ? <T c="a-mu text-center py-2">{tr(lang, data?.mayAsk !== false ? 'closedO' : side === 'owner' ? 'offO' : 'offC')}</T>
-          : <B c="a-btn lg" disabled={busy} onPress={() => void send(() => http.post(`${base}/talk`))}><Icon n="chat" s={20} />{tr(lang, 'askTalk')}</B>
-        ) : (
+        ) : talk === 'none' ? <T c="a-mu text-center py-2">{tr(lang, side === 'owner' ? 'offO' : 'offC')}</T> : (
           <V c="flex items-end gap-2">
             <B c="a-ic" s={{ width: 52, height: 52 }} disabled={busy} label={tr(lang, 'sendFile')} onPress={pick}><Icon n="cam" /></B>
             <Input multiline c="flex-1" value={draft} onChange={onDraft} label={tr(lang, 'write')} placeholder={tr(lang, 'write')} maxLength={2000} s={{ minHeight: 52, maxHeight: 130 }} />
@@ -130,46 +120,9 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
   )
 }
 
-export function TalkAnswer({ http, base, lang, busy, run, onApproved }: { http: AxiosInstance; base: string; lang: string; busy: boolean; run: (call: () => Promise<unknown>) => Promise<unknown>; onApproved?: () => void }) {
-  const answer = (approve: boolean) => void run(async () => { await http.post(`${base}/talk`, { approve }); if (approve) onApproved?.() })
-  return <V c="flex gap-2"><B c="a-btn flex-1" disabled={busy} onPress={() => answer(true)}>{tr(lang, 'approve')}</B><B c="a-btn soft flex-1" disabled={busy} onPress={() => answer(false)}>{tr(lang, 'notNow')}</B></V>
-}
-
-// Ends an open chat. The owner can send the services list with the goodbye.
-export function EndTalk({ http, base, side, lang, onClose }: { http: AxiosInstance; base: string; side: Side; lang: string; onClose: () => void }) {
-  const queryClient = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  async function end(sendServiceList: boolean) {
-    setBusy(true)
-    try { await (side === 'owner' ? http.post(`${base}/finish`, { sendServiceList }) : http.post(`${base}/talk/end`)) } catch (err) { toast(apiError(err) ?? tr(lang, 'loadFail')) }
-    for (const key of ['app-chat', 'app-chats']) void queryClient.invalidateQueries({ queryKey: [key] })
-    onClose()
-  }
-  return (
-    <Sheet title={tr(lang, 'endTalk')} onClose={onClose}>
-      <T c="a-mu">{tr(lang, side === 'owner' ? 'endTalkQ' : 'endTalkC')}</T>
-      <B c="a-btn lg" disabled={busy} onPress={() => void end(false)}>{tr(lang, 'chatsFinishOnly')}</B>
-      {side === 'owner' && <B c="a-btn lg soft" disabled={busy} onPress={() => void end(true)}>{tr(lang, 'chatsFinishWithServices')}</B>}
-    </Sheet>
-  )
-}
-
 export const ICONS: Record<string, IconName> = {
-  talkAsked: 'chat', talkOpened: 'chat', talkWithdrawn: 'x', talkDeclined: 'x', talkEnded: 'check', talkEndedServices: 'check',
   asksCancel: 'help', cancelDeclined: 'cal', coming: 'check', reminderTomorrow: 'bell', reminderSoon: 'bell', slotOpen: 'wait',
   customerMoved: 'swap', ownerMoved: 'swap', customerCancelled: 'x', ownerCancelled: 'x', ownerCancelledSeries: 'x', cancelApproved: 'x', ownerBookedSeries: 'repeat',
-}
-
-function NoticeCard({ notice, text, at, lang, onBook }: { notice: Notice; text: string; at: string; lang: string; onBook: (url: string) => void }) {
-  const { url } = notice
-  return (
-    <V c="a-notice">
-      <V c="flex items-center gap-2 font-semibold"><Icon n={ICONS[notice.kind] ?? 'cal'} s={19} c="a-ac" /><T c="flex-1">{notice.title}</T></V>
-      <T auto c="mt-1.5 text-[15px] leading-snug">{text}</T>
-      <T c="a-mu text-[12px] mt-1.5">{ltr(messageTime(at, lang))}</T>
-      {url && notice.actions.includes('book') && <B c="a-btn soft mt-3" onPress={() => onBook(url)}>{tr(lang, 'mBook')}</B>}
-    </V>
-  )
 }
 
 // Links can be tapped. For a customer, one to our own site (a booking link) opens that screen of the app.
@@ -204,8 +157,8 @@ function Attachment({ http, url, file, lang, side }: { http: AxiosInstance; url:
   return <B c="flex items-center gap-2 mb-1 min-h-[32px]" onPress={() => void open()}><Icon n="doc" s={18} /><T c="underline text-[15px]">{file.fileName || tr(lang, 'file')}</T></B>
 }
 
-export type ChatRow = { id: string; name: string; logo?: string | null; lastText: string; lastFromOwner: boolean; lastHasFile: boolean; lastAt: string; unread: number; talk: Talk }
-export function ChatList({ rows, side, lang, onOpen }: { rows: ChatRow[]; side: Side; lang: string; onOpen: (row: ChatRow) => void }) {
+export type ChatRow = { id: string; name: string; logo?: string | null; lastText: string; lastFromOwner: boolean; lastHasFile: boolean; lastAt: string; unread: number; talk: Talk; blocked?: boolean }
+export function ChatList({ rows, lang, onOpen }: { rows: ChatRow[]; lang: string; onOpen: (row: ChatRow) => void }) {
   return rows.map((c) => (
     <B key={c.id} c="a-card flex items-center gap-3" onPress={() => onOpen(c)}>
       <Avatar name={c.name} url={c.logo} s={50} />
@@ -213,7 +166,7 @@ export function ChatList({ rows, side, lang, onOpen }: { rows: ChatRow[]; side: 
         <V c="flex items-baseline gap-2"><T c="flex-1 truncate text-[17px] font-medium">{c.name}</T><T c="a-mu flex-none">{bdi(messageTime(c.lastAt, lang))}</T></V>
         <V c="flex items-center gap-2 mt-1 min-h-[22px]">
           <T auto c="flex-1 truncate a-mu">{c.lastText || (c.lastHasFile ? tr(lang, 'file') : '')}</T>
-          {c.talk !== 'none' && <Badge look={c.talk === 'open' ? 'ok' : 'ask'}>{tr(lang, c.talk === 'open' ? 'chatsOpenBadge' : side === 'owner' ? 'tagAsk' : 'tagWait')}</Badge>}
+          {c.blocked && <Badge look="off">{tr(lang, 'blockedW')}</Badge>}
           {c.unread > 0 && <Count n={c.unread} />}
         </V>
       </V>

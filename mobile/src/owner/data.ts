@@ -19,7 +19,7 @@ export type Settings = {
   maxBookingsPerDay: number | null; maxBookingsPerWeek: number | null; waitlistEnabled: boolean; requireApprovalOnCustomerCancel: boolean
   cancelApprovalNotifyViaWhatsApp: boolean; cancelApprovalWhatsAppNumber: string | null
   cancelApprovalNotifyViaEmail: boolean; cancelApprovalEmail: string | null; ownerEmail: string
-  // The same switch and alerts as on the website: may customers ask to talk, and how the owner hears of it.
+  // The same switch and alerts as on the website: may customers write, and how the owner hears of it.
   chatbotInquiryEnabled: boolean; inquiryNotifyViaWhatsApp: boolean; inquiryWhatsAppNumber: string | null
   inquiryNotifyViaEmail: boolean; inquiryEmail: string | null
   city: string | null; addressLine: string | null; mapUrl: string | null; isListed: boolean
@@ -43,9 +43,11 @@ const get = <T,>(url: string) => () => api.get<T>(url).then((r) => r.data)
 // The keys the website's own owner pages use, so both refresh each other.
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: get<Settings>('/admin/settings') })
 export const useServices = () => useQuery({ queryKey: ['services'], queryFn: get<OwnerItem[]>('/admin/items') })
-export type OwnerCustomer = { id: string; name: string; familyName: string; phone: string; visits: number; lastVisit: string | null; nextVisit: string | null }
+export type OwnerCustomer = { id: string; name: string; familyName: string; phone: string; visits: number; lastVisit: string | null; nextVisit: string | null; accountId?: string | null; blocked?: boolean }
 // Missing on an older server; the screens then leave customers out.
 export const useCustomers = () => useQuery({ queryKey: ['owner-customers'], queryFn: get<OwnerCustomer[]>('/admin/customers') })
+export type Follower = { accountId: string; name: string; customerId: string | null; blocked: boolean }
+export const useFollowers = () => useQuery({ queryKey: ['followers'], queryFn: get<Follower[]>('/admin/followers') })
 export const useSchedule = () => useQuery({ queryKey: ['schedule'], queryFn: get<Schedule>('/admin/schedule') })
 
 // Appointments between two days (yyyy-MM-dd), cancelled ones left out.

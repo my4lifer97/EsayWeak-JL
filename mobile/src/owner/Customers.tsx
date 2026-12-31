@@ -5,12 +5,12 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { itemName } from '../lib/i18n'
 import { call } from '../lib/native'
-import { Avatar, B, Body, Grid, H2, Head, Icon, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, StatusBadge, T, useGo, useQ, V } from '../kit/ui'
+import { Avatar, B, Badge, Body, Grid, H2, Head, Icon, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, StatusBadge, T, useGo, useQ, V } from '../kit/ui'
 import { tr } from '../strings'
 import { dayName, dots } from '../util'
 import { NewAppointment } from './BookingSheets'
-import { fullName, statusOf, useCustomers, type OwnerAppt, type OwnerCustomer } from './data'
-import { useMessage } from './parts'
+import { fullName, statusOf, useCustomers, useFollowers, type OwnerAppt, type OwnerCustomer } from './data'
+import { BlockBtn, useMessage } from './parts'
 
 const visitsOf = (c: OwnerCustomer, lang: string) => (c.visits === 0 ? tr(lang, 'noVisitYet') : `${c.visits} ${tr(lang, c.visits === 1 ? 'visit1' : 'visitsW')}`)
 
@@ -33,9 +33,46 @@ export function Customers() {
               {found.length === 0 ? <Nothing icon="search" title={tr(lang, 'custNoMatch')} /> : (
                 <V c="a-rows">
                   {found.slice(0, shown).map((c) => (
-                    <Row key={c.id} start={<Avatar name={fullName(c)} s={46} />} title={fullName(c)} onPress={() => go(`/admin/customers/${c.id}`)}
+                    <Row key={c.id} start={<Avatar name={fullName(c)} s={46} />} title={fullName(c)} onPress={() => go(`/admin/customers/${c.id}`)} end={c.blocked ? <Badge look="off">{tr(lang, 'blockedW')}</Badge> : undefined}
                       sub={dots(visitsOf(c, lang), c.nextVisit ? `${tr(lang, 'nextW')} ${dayName(c.nextVisit, lang)}` : c.lastVisit && `${tr(lang, 'lastW')} ${dayName(c.lastVisit, lang)}`)} />
                   ))}
+                  {found.length > shown && <B c="a-btn soft" onPress={() => setShown(shown + 60)}>{tr(lang, 'more')}</B>}
+                </V>
+              )}
+            </>
+          )}
+      </Body>
+    </Screen>
+  )
+}
+
+// Everyone who follows the business, the newest first. One tap blocks someone from writing.
+export function Followers() {
+  const { language: lang } = useAuth()
+  const go = useGo()
+  const { data = [], isLoading, isLoadingError, refetch } = useFollowers()
+  const [text, setText] = useState(''), [shown, setShown] = useState(60)
+  const q = text.trim().toLowerCase()
+  const found = data.filter((f) => f.name.toLowerCase().includes(q))
+  return (
+    <Screen head={<Head lang={lang} back="/admin/business" title={tr(lang, 'followersT')} />}>
+      <Body>
+        {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
+          : data.length === 0 ? <Nothing icon="heart" title={tr(lang, 'follNone')} sub={tr(lang, 'follNoneS')} />
+          : (
+            <>
+              <Search value={text} onChange={setText} label={tr(lang, 'follFind')} lang={lang} />
+              {found.length === 0 ? <Nothing icon="search" title={tr(lang, 'noneThere')} /> : (
+                <V c="a-rows">
+                  {found.slice(0, shown).map((f) => {
+                    const who = <><Avatar name={f.name} s={46} /><V c="flex-1"><T c="font-semibold">{f.name}</T>{(f.blocked || !!f.customerId) && <T c="a-mu">{tr(lang, f.blocked ? 'blockedW' : 'customer')}</T>}</V></>
+                    return (
+                      <V key={f.accountId} c="a-row">
+                        {f.customerId ? <B c="flex-1 flex items-center gap-3" onPress={() => go(`/admin/customers/${f.customerId}`)}>{who}</B> : <V c="flex-1 flex items-center gap-3">{who}</V>}
+                        <BlockBtn accountId={f.accountId} blocked={f.blocked} lang={lang} />
+                      </V>
+                    )
+                  })}
                   {found.length > shown && <B c="a-btn soft" onPress={() => setShown(shown + 60)}>{tr(lang, 'more')}</B>}
                 </V>
               )}
@@ -90,6 +127,12 @@ function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
         <B c="a-btn soft" onPress={() => void message.open()}><Icon n="chat" s={18} />{tr(lang, 'message')}</B>
         <B c="a-btn soft" onPress={() => call(c.phone)}><Icon n="phone" s={18} />{tr(lang, 'call')}</B>
       </Grid>
+      {c.accountId && (
+        <V c="gap-2">
+          {c.blocked && <T c="a-mu text-center">{tr(lang, 'blockedO')}</T>}
+          <BlockBtn accountId={c.accountId} blocked={c.blocked} lang={lang} />
+        </V>
+      )}
       {list.isLoading ? <Loading lang={lang} /> : list.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void list.refetch()} />
         : <>{rows(tr(lang, 'comingW'), coming)}{rows(tr(lang, 'before'), over)}</>}
       {message.sheet}

@@ -5,7 +5,7 @@ import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { itemName } from '../lib/i18n'
 import { Avatar, B, BackBtn, Body, Count, Head, LangMenu, LangPill, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, Seg, Sheet, T, ThemeBtn, toast, useAppLang, useBack, useColors, useEnv, useGo, useQ, useStartOver, V, Menu, Pop, type At, Icon } from '../kit/ui'
-import Chat, { ChatList, EndTalk, useChatPage } from '../shared/Chat'
+import Chat, { ChatList } from '../shared/Chat'
 import { useDraft } from '../lib/drafts'
 import { tr } from '../strings'
 import { rememberSide } from '../util'
@@ -31,7 +31,7 @@ export function Chats() {
               <Search value={q} onChange={setQ} label={tr(lang, 'searchBusinessesPlaceholder')} lang={lang} />
               <Seg value={fresh ? 'new' : 'all'} onChange={(k) => setFresh(k === 'new')} items={[['all', tr(lang, 'all')], ['new', <V key="n" c="flex items-center gap-2"><T>{tr(lang, 'unreadF')}</T>{unread > 0 && <Count n={unread} />}</V>]]} />
               <T c="a-mu">{tr(lang, 'introC')}</T>
-              {rows.length === 0 ? <Nothing icon="chat" title={tr(lang, 'noneThere')} /> : <ChatList side="customer" rows={rows} lang={lang} onOpen={(c) => go(`/account/chats/${c.id}`)} />}
+              {rows.length === 0 ? <Nothing icon="chat" title={tr(lang, 'noneThere')} /> : <ChatList rows={rows} lang={lang} onOpen={(c) => go(`/account/chats/${c.id}`)} />}
             </>
           )}
       </Body>
@@ -96,11 +96,9 @@ export function Thread() {
   const { data: all = [] } = useBookings('all')
   const mine = all.filter((a) => a.businessSlug === slug && isOpen(a)).sort((x, y) => (x.date + x.startTime).localeCompare(y.date + y.startTime))
   const next = mine[0]
-  const [ending, setEnding] = useState(false)
   const [menu, setMenu] = useState<{ kind: 'mine' | 'prices' | 'place'; at: At } | null>(null)
   const [draft, setDraft] = useDraft(`${user?.id} ${slug}`)
   const base = `/customer/chats/${slug}`
-  const talk = useChatPage(customerApi, 'customer', base).data?.talk
   const close = () => setMenu(null)
   return (
     <V c="flex-1" s={{ paddingTop: sat }}>
@@ -112,11 +110,9 @@ export function Thread() {
           { icon: 'cal', label: 'mMine', onPress: (at) => setMenu({ kind: 'mine', at }) },
           { icon: 'list', label: 'mPrices', onPress: (at) => setMenu({ kind: 'prices', at }) },
           { icon: 'pin', label: 'mPlace', onPress: (at) => setMenu({ kind: 'place', at }) },
-          ...(talk === 'open' ? [{ icon: 'x', label: 'endTalk', onPress: () => setEnding(true) } as const] : []),
         ]}
         draft={draft} onDraft={setDraft}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onPress={() => go(`/account/bookings/${next.id}`)} />} />
-      {ending && <EndTalk http={customerApi} base={base} side="customer" lang={lang} onClose={() => setEnding(false)} />}
       {menu?.kind === 'mine' && <Menu at={menu.at} label={tr(lang, 'mMine')} onClose={close} items={mine.length === 0 ? [{ title: tr(lang, 'noneHere') }]
         : mine.map((a) => ({ key: a.id, icon: 'cal', title: when(a.date, a.startTime, lang), sub: itemName(a.item, lang), onClick: () => go(`/account/bookings/${a.id}`) }))} />}
       {menu?.kind === 'prices' && <Menu at={menu.at} label={tr(lang, 'mPrices')} onClose={close} items={(b?.items ?? []).map((s) => ({
