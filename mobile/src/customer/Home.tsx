@@ -1,21 +1,31 @@
+import { useState } from 'react'
 import { View } from 'react-native'
 import { useCustomerAuth } from '../lib/customerAuth'
-import { Avatar, B, Body, H2, Hello, Icon, LoadFailed, Loading, Logo, Screen, Slider, T, useAppLang, useGo, V } from '../kit/ui'
-import { Sign, Still } from '../shared/Posts'
+import { Avatar, B, Body, H2, Hello, Icon, listOf, LoadFailed, Loading, Logo, Screen, Slider, T, useAppLang, useEnv, useGo, V } from '../kit/ui'
+import { PostCard, useSeen } from '../shared/Posts'
 import { tr } from '../strings'
-import { LinearGradient } from 'expo-linear-gradient'
-import { useFeed, useMyPlaces, type MyPlace } from './data'
-import NearYou from './NearYou'
+import { useFeed, useMyPlaces, type FeedPost, type MyPlace } from './data'
 import { BookingTicket } from './parts'
 
-// Home answers in this order: when is my next booking, how do I book, what is new at my businesses, what is close by.
+// Home answers in this order: when is my next booking, how do I book, my businesses, and under them
+// everything they share, for as long as one scrolls. What is close by is on Businesses.
 export default function Home() {
   const { user } = useCustomerAuth()
   const { lang, setLang } = useAppLang('customer')
   const go = useGo()
   const { next, places, isLoading, failed, retry } = useMyPlaces()
+  const { focused } = useEnv(), { seen, watch } = useSeen(), [muted, setMuted] = useState(true)
+  const feed = useFeed(), ready = !isLoading && !failed
+  // A post shared meanwhile moves the pages, so one can come twice.
+  const posts = [...new Map((feed.data?.pages.flat() ?? []).map((p) => [p.id, p])).values()]
+  const list = listOf<FeedPost>({
+    data: ready ? posts : [], id: (p) => p.id, extraData: [seen, muted, focused, lang], ...watch,
+    item: (p) => <PostCard post={p} slug={p.businessSlug} name={p.businessName} logo={p.logo} lang={lang} on={focused && seen === p.id} muted={muted} onMute={() => setMuted(!muted)} onName={() => go(`/${p.businessSlug}`)} />,
+    onEndReached: () => { if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage() },
+    foot: feed.isFetchingNextPage ? <Loading pad lang={lang} /> : null,
+  })
   return (
-    <Screen tabbed head={(low) => <Hello low={low} lang={lang} onLang={setLang} name={user?.name ?? ''} first={user?.name ?? ''} mark={<Logo s={30} />}
+    <Screen tabbed list={list} head={(low) => <Hello low={low} lang={lang} onLang={setLang} name={user?.name ?? ''} first={user?.name ?? ''} mark={<Logo s={30} />}
       start={<B label={tr(lang, 'me')} onPress={() => go('/account/me')}><Avatar name={user?.name ?? ''} s={46} /></B>} />}>
       {/* Only for someone new: whoever has booked before wants their booking at the top. */}
       {!isLoading && !failed && places.length === 0 && (
@@ -37,35 +47,15 @@ export default function Home() {
         </V>
         {isLoading ? <Loading lang={lang} /> : failed ? <LoadFailed lang={lang} onRetry={retry} /> : (
           <>
-            <Feed lang={lang} />
             {places.length > 0 && <V c="gap-3"><H2>{tr(lang, 'places')}</H2><PlaceRow places={places} /></V>}
-            <NearYou lang={lang} />
+            <H2>{tr(lang, 'feedT')}</H2>
+            {feed.isLoading ? <Loading lang={lang} /> : feed.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void feed.refetch()} /> : posts.length === 0 && (
+              <V c="a-card gap-3.5"><T>{tr(lang, 'feedNone')}</T><B c="a-btn soft" onPress={() => go('/browse?tab=other')}>{tr(lang, 'findPlace')}</B></V>
+            )}
           </>
         )}
       </Body>
     </Screen>
-  )
-}
-
-// The newest photos and videos of the businesses they follow.
-function Feed({ lang }: { lang: string }) {
-  const go = useGo()
-  const { data = [] } = useFeed()
-  if (data.length === 0) return null
-  return (
-    <V c="gap-1.5">
-      <H2>{tr(lang, 'feedT')}</H2>
-      <Slider>
-        {data.map((p) => (
-          <B key={p.id} c="bg-up" s={{ width: 132, height: 176, borderRadius: 22, overflow: 'hidden' }} label={[p.businessName, p.caption].filter(Boolean).join(': ')} onPress={() => go(`/${p.businessSlug}?tab=posts&post=${p.id}`)}>
-            <Still post={p} />{p.isVideo && <Sign n="play" />}
-            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.72)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 84, justifyContent: 'flex-end' }}>
-              <V c="flex items-center gap-2 p-2.5"><Avatar name={p.businessName} url={p.logo} s={26} /><T c="flex-1 truncate text-[13px] font-semibold" ink="#fff">{p.businessName}</T></V>
-            </LinearGradient>
-          </B>
-        ))}
-      </Slider>
-    </V>
   )
 }
 

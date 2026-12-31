@@ -82,7 +82,7 @@ function Posts({ b, lang, books }: { b: BusinessInfo; lang: string; books: boole
   return (
     <>
       <PostGrid posts={data} lang={lang} onOpen={setOpen} />
-      {open && <PostView posts={data} at={open} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)} foot={books && <B c="a-btn lg" onPress={() => { setOpen(null); go(`/${b.slug}/book`) }}>{tr(lang, 'bookBtn')}</B>} />}
+      {open && <PostView posts={data} at={open} slug={b.slug} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)} foot={books && <B c="a-btn lg" onPress={() => { setOpen(null); go(`/${b.slug}/book`) }}>{tr(lang, 'bookBtn')}</B>} />}
     </>
   )
 }

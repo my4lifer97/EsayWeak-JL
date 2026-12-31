@@ -87,7 +87,7 @@ export default function Hub() {
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
       <Body pt={16}>
-        {tab === 'posts' && <Posts name={name} logo={s?.logo} lang={lang} adding={adding} />}
+        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} />}
         {tab === 'services' && <ServicesTab lang={lang} type={b?.businessTypeKey} />}
         {tab === 'tools' && <Tools lang={lang} />}
       </Body>

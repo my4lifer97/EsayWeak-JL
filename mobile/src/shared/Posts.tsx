@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useEvent } from 'expo'
+import { useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { useVideoPlayer, VideoView } from 'expo-video'
+import { apiError } from '../lib/apiError'
+import { customerApi } from '../lib/customerApi'
+import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { mediaUrl } from '../lib/media'
-import { Avatar, B, BackBtn, Icon, T, useColors, useEnv, V, type IconName } from '../kit/ui'
+import { Avatar, B, BackBtn, Icon, T, toast, useColors, useEnv, useGo, V, type IconName } from '../kit/ui'
 import { dirOf } from '../kit/env'
 import { Portal } from '../kit/overlay'
 import { tr } from '../strings'
-import type { Post } from '../customer/data'
+import { patchPost, type Post } from '../customer/data'
+import Comments from './Comments'
 
 // The photos and videos of a business: three in a row, and one under the other once one is opened.
 type Picture = Pick<Post, 'isVideo' | 'url' | 'coverUrl'>
@@ -43,37 +48,82 @@ export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: 
   )
 }
 
-type ViewProps = { posts: Post[]; at: string; name: string; logo?: string | null; lang: string; onClose: () => void; foot?: ReactNode; tools?: (p: Post) => ReactNode }
+// Which post is the one being looked at: only its video plays.
+export function useSeen(first = '') {
+  const [seen, setSeen] = useState(first)
+  const [watch] = useState(() => ({ viewabilityConfig: { itemVisiblePercentThreshold: 55 }, onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item: Post }[] }) => setSeen(viewableItems[0]?.item.id ?? '') }))
+  return { seen, watch }
+}
+
+// `own`: the owner looking at their own posts.
+type ViewProps = { posts: Post[]; at: string; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; onClose: () => void; foot?: ReactNode; tools?: (p: Post) => ReactNode }
 export function PostView(props: ViewProps) { return <Portal onClose={props.onClose}><Viewer {...props} /></Portal> }
-function Viewer({ posts, at, name, logo, lang, onClose, foot, tools }: ViewProps) {
-  const C = useColors(), { rtl, sat, sab } = useEnv(), win = useWindowDimensions()
+function Viewer({ posts, at, slug, own, name, logo, lang, onClose, foot, tools }: ViewProps) {
+  const C = useColors(), { rtl, sat, sab } = useEnv()
   const [muted, setMuted] = useState(false)
-  const [seen, setSeen] = useState<string>(at)
+  const { seen, watch } = useSeen(at)
   const list = useRef<FlatList<Post>>(null)
   const start = Math.max(0, posts.findIndex((p) => p.id === at))
-  const [watch] = useState(() => ({ viewabilityConfig: { itemVisiblePercentThreshold: 60 }, onViewableItemsChanged: ({ viewableItems }: { viewableItems: { item: Post }[] }) => { if (viewableItems[0]) setSeen(viewableItems[0].item.id) } }))
   return (
     <View {...dirOf(rtl)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
       <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{name}</T></V>
       <FlatList ref={list} data={posts} extraData={[seen, muted]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
         initialNumToRender={start + 2} windowSize={5} viewabilityConfig={watch.viewabilityConfig} onViewableItemsChanged={watch.onViewableItemsChanged}
         onLayout={() => { if (start) setTimeout(() => list.current?.scrollToIndex({ index: start, animated: false }), 50) }} onScrollToIndexFailed={(e) => { setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 200) }}
-        renderItem={({ item: p }) => (
-          <View style={{ marginBottom: 14 }}>
-            <V c="flex items-center gap-3 px-4 py-3"><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{name}</T><T c="a-mu">{formatDay(new Date(p.createdAt), lang, 'short')}</T></V>{tools?.(p)}</V>
-            {p.isVideo ? <Video post={p} lang={lang} muted={muted} onMute={() => setMuted(!muted)} on={seen === p.id} max={win.height * 0.68} /> : <Media post={p} max={win.height * 0.68} label={p.caption ?? tr(lang, 'postP')} />}
-            {p.caption && <T auto c="px-4 py-3">{p.caption}</T>}
-          </View>
-        )} />
+        renderItem={({ item: p }) => <PostCard post={p} slug={slug} own={own} name={name} logo={logo} lang={lang} on={seen === p.id} muted={muted} onMute={() => setMuted(!muted)} tools={tools?.(p)} />} />
       {foot && <V c="px-5 pt-3" s={{ paddingBottom: 14 + sab, backgroundColor: C.surface }}>{foot}</V>}
     </View>
   )
 }
 
+// One post: whose it is, the photo or video, likes and comments, and what was written about it.
+export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName }: {
+  post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void
+}) {
+  const max = useWindowDimensions().height * 0.6
+  const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth()
+  const [talk, setTalk] = useState(false), sending = useRef(false)
+  const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
+  async function like(liked: boolean) {
+    if (!isAuthenticated) { go(`/login?next=${encodeURIComponent(`/${slug}`)}`); return }
+    if (sending.current || !!p.liked === liked) return
+    sending.current = true
+    // Shown at once; put back when it could not be sent.
+    patchPost(client, p.id, () => ({ liked, likeCount: Math.max(0, likes + (liked ? 1 : -1)) }))
+    try {
+      const { likeCount } = (await customerApi.post<{ likeCount: number }>(`/customer/posts/${p.id}/like`, { liked })).data
+      patchPost(client, p.id, () => ({ likeCount }))
+    } catch (err) {
+      patchPost(client, p.id, () => ({ liked: !liked, likeCount: likes }))
+      toast(apiError(err) ?? tr(lang, 'somethingWentWrong'))
+    } finally { sending.current = false }
+  }
+  const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{name}</T><T c="a-mu">{formatDay(new Date(p.createdAt), lang, 'short')}</T></V></>
+  const count = (n: number) => n > 0 && <T c="font-semibold text-[15px]">{n}</T>
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <V c="flex items-center gap-3 px-4 py-3">{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
+      {p.isVideo ? <Video post={p} lang={lang} muted={muted} onMute={onMute} on={on} max={max} /> : <Media post={p} max={max} label={p.caption ?? tr(lang, 'postP')} onTwice={own || p.likeCount === undefined ? undefined : () => void like(true)} />}
+      {p.likeCount !== undefined && (
+        <V c="flex items-center gap-5 px-4 pt-1">
+          {own ? <V c="flex items-center gap-1.5 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[15px]">{likes}</T></V>
+            : <B c={`flex items-center gap-1.5 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
+          {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
+          {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
+        </V>
+      )}
+      {p.caption && <T auto c="px-4 pt-1.5 pb-2">{p.caption}</T>}
+      {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} onClose={() => setTalk(false)} />}
+    </View>
+  )
+}
+
 // As wide as the screen and as tall as the photo is, up to `max`.
-function Media({ post, max, label }: { post: Post; max: number; label: string }) {
-  const [ratio, setRatio] = useState(0.8), { width } = useWindowDimensions()
-  return <Image source={mediaUrl(post.url)} accessibilityLabel={label} contentFit="contain" transition={150} onLoad={(e) => setRatio(e.source.width / e.source.height)} style={{ width: '100%', height: Math.min(max, Math.min(width, 620) / ratio), backgroundColor: '#000' }} />
+function Media({ post, max, label, onTwice }: { post: Post; max: number; label: string; onTwice?: () => void }) {
+  const [ratio, setRatio] = useState(0.8), { width } = useWindowDimensions(), last = useRef(0)
+  const picture = <Image source={mediaUrl(post.url)} accessibilityLabel={label} contentFit="contain" transition={150} onLoad={(e) => setRatio(e.source.width / e.source.height)} style={{ width: '100%', height: Math.min(max, Math.min(width, 620) / ratio), backgroundColor: '#000' }} />
+  // Two quick taps like it.
+  return onTwice ? <Pressable accessible={false} onPress={(e) => { const at = e.nativeEvent.timestamp; if (at - last.current < 350) onTwice(); last.current = at }}>{picture}</Pressable> : picture
 }
 
 // Plays while it is on the screen and stops when scrolled away. The app's own buttons, not the phone's player.
@@ -87,7 +137,7 @@ function Video({ post, lang, muted, onMute, on, max }: { post: Post; lang: strin
   useEffect(() => { if (on) player.play(); else player.pause() }, [player, on])
   const size = videoTrack?.size, ratio = size && size.height > 0 ? size.width / size.height : 0.8
   return (
-    <View style={{ width: '100%', height: Math.min(max, Math.min(width, 620) / ratio), backgroundColor: '#000' }}>
+    <View style={{ width: '100%', height: Math.min(max, Math.min(width, 620) / ratio), backgroundColor: '#000', overflow: 'hidden' }}>
       {!isPlaying && !time && post.coverUrl && <Image source={mediaUrl(post.coverUrl)} style={StyleSheet.absoluteFill} contentFit="contain" />}
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
       <B flat s={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} label={tr(lang, isPlaying ? 'pauseW' : 'playW')} onPress={() => { if (player.playing) player.pause(); else player.play() }}>

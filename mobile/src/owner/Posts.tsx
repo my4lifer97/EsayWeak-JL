@@ -5,18 +5,24 @@ import { Image } from 'expo-image'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { api } from '../lib/api'
 import { apiError } from '../lib/apiError'
-import { Area, B, Icon, LoadFailed, Loading, Menu, Quiet, Sheet, T, toast, type At } from '../kit/ui'
+import { Area, B, Icon, LoadFailed, Loading, Menu, Quiet, Sheet, SwitchLine, T, toast, Toggle, V, type At } from '../kit/ui'
 import type { Post } from '../customer/data'
 import { coverOf, FORM, MAX_VIDEO_BYTES, toForm, useFilePick, type Picked } from '../shared/files'
 import { PostGrid, PostView } from '../shared/Posts'
 import { tr } from '../strings'
+import { useSettings } from './data'
+import { useSaveSettings } from './saving'
 
 export const useOwnPosts = () => useQuery({ queryKey: ['posts', 'own'], queryFn: () => api.get<Post[]>('/admin/posts').then((r) => r.data) })
 
 // The posts on the owner's page. `adding` changes each time the page's New post button is tapped.
-export function Posts({ name, logo, lang, adding }: { name: string; logo?: string | null; lang: string; adding: At | null }) {
+export function Posts({ slug, name, logo, lang, adding }: { slug: string; name: string; logo?: string | null; lang: string; adding: At | null }) {
   const queryClient = useQueryClient()
   const { data: posts = [], isLoading, isLoadingError, refetch } = useOwnPosts()
+  // Undefined on a server without comments.
+  const comments = useSettings().data?.postComments, save = useSaveSettings()
+  const [saving, setSaving] = useState(false)
+  async function allow(postComments: boolean) { setSaving(true); await save({ postComments }); setSaving(false) }
   const [file, setFile] = useState<Picked | null>(null), [open, setOpen] = useState<string | null>(null)
   const [more, setMore] = useState<{ at: At; post: Post } | null>(null)
   const [editing, setEditing] = useState<{ post: Post; step: 'text' | 'delete' } | null>(null)
@@ -35,23 +41,31 @@ export function Posts({ name, logo, lang, adding }: { name: string; logo?: strin
       setEditing(null)
     } catch (err) { toast(apiError(err) ?? tr(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
-  const patch = (p: Post, body: { caption?: string; pinned?: boolean }) => void change(() => api.patch(`/admin/posts/${p.id}`, body))
+  const patch = (p: Post, body: { caption?: string; pinned?: boolean; commentsOpen?: boolean }) => void change(() => api.patch(`/admin/posts/${p.id}`, body))
   const post = editing?.post
   return (
     <>
       {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} /> : (
         <>
+          {comments !== undefined && posts.length > 0 && (
+            <V c="a-card flex items-center gap-3 py-3">
+              <Icon n="chat" c="a-ac" />
+              <V c="flex-1"><T c="font-semibold">{tr(lang, 'cmAllowAll')}</T><T c="a-mu">{tr(lang, comments ? 'cmAllowOn' : 'cmAllowOff')}</T></V>
+              <Toggle label={tr(lang, 'cmAllowAll')} on={comments} disabled={saving} onChange={(v) => void allow(v)} />
+            </V>
+          )}
           <PostGrid posts={posts} lang={lang} onOpen={setOpen} first={<B c="flex-1 items-center justify-center gap-1 a-ac text-sm font-semibold" label={tr(lang, 'addPost')} onPress={pick}><Icon n="plus" s={30} /><T>{tr(lang, 'addIt')}</T></B>} />
           {posts.length === 0 && <Quiet c="">{tr(lang, 'noPostsO')}</Quiet>}
         </>
       )}
       {picker}
-      {file && <NewPost file={file} lang={lang} onClose={() => setFile(null)} onDone={() => { setFile(null); toast(tr(lang, 'postDone')); void refresh() }} />}
-      {open && <PostView posts={posts} at={open} name={name} logo={logo} lang={lang} onClose={() => setOpen(null)}
+      {file && <NewPost file={file} lang={lang} comments={!!comments} onClose={() => setFile(null)} onDone={() => { setFile(null); toast(tr(lang, 'postDone')); void refresh() }} />}
+      {open && <PostView own posts={comments === false ? posts.map((p) => ({ ...p, commentsOpen: false })) : posts} at={open} slug={slug} name={name} logo={logo} lang={lang} onClose={() => setOpen(null)}
         tools={(p) => <B c="a-ic" label={tr(lang, 'postMore')} onPress={(at) => setMore({ at, post: p })}><Icon n="more" /></B>} />}
       {more && <Menu at={more.at} label={tr(lang, 'postMore')} onClose={() => setMore(null)} items={[
         { icon: 'edit', title: tr(lang, 'editText'), onClick: () => { setText(more.post.caption ?? ''); setEditing({ post: more.post, step: 'text' }) } },
         { icon: 'tack', title: tr(lang, more.post.pinned ? 'unpinIt' : 'pinIt'), disabled: busy, onClick: () => patch(more.post, { pinned: !more.post.pinned }) },
+        ...(comments ? [{ icon: 'chat' as const, title: tr(lang, more.post.commentsOpen ? 'cmClose' : 'cmOpen'), disabled: busy, onClick: () => patch(more.post, { commentsOpen: !more.post.commentsOpen }) }] : []),
         { icon: 'trash', title: tr(lang, 'deleteW'), danger: true, onClick: () => setEditing({ post: more.post, step: 'delete' }) },
       ]} />}
       {editing && post && (
@@ -73,9 +87,9 @@ export function Posts({ name, logo, lang, adding }: { name: string; logo?: strin
   )
 }
 
-function NewPost({ file, lang, onClose, onDone }: { file: Picked; lang: string; onClose: () => void; onDone: () => void }) {
+function NewPost({ file, lang, comments, onClose, onDone }: { file: Picked; lang: string; comments: boolean; onClose: () => void; onDone: () => void }) {
   const { height } = useWindowDimensions()
-  const [caption, setCaption] = useState(''), [sent, setSent] = useState<number | null>(null)
+  const [caption, setCaption] = useState(''), [open, setOpen] = useState(true), [sent, setSent] = useState<number | null>(null)
   const player = useVideoPlayer(file.video ? file.uri : null, (p) => { p.loop = true; p.muted = true; p.play() })
   async function share() {
     setSent(0)
@@ -87,7 +101,7 @@ function NewPost({ file, lang, onClose, onDone }: { file: Picked; lang: string; 
         if (!still) { toast(tr(lang, 'badVideo')); setSent(null); return }
         files.cover = await coverOf(still)
       }
-      await api.post('/admin/posts', await toForm(files, { caption }), { ...FORM, onUploadProgress: (e) => setSent(Math.min(100, Math.round((e.loaded / (e.total || file.size || e.loaded || 1)) * 100))) })
+      await api.post('/admin/posts', await toForm(files, { caption, commentsOpen: String(open) }), { ...FORM, onUploadProgress: (e) => setSent(Math.min(100, Math.round((e.loaded / (e.total || file.size || e.loaded || 1)) * 100))) })
       onDone()
     } catch (err) { toast(apiError(err) ?? tr(lang, 'photoUploadError')); setSent(null) }
   }
@@ -96,6 +110,7 @@ function NewPost({ file, lang, onClose, onDone }: { file: Picked; lang: string; 
     <Sheet title={tr(lang, 'newPost')} onClose={() => { if (!busy) onClose() }}>
       {file.video ? <VideoView player={player} style={look} contentFit="contain" nativeControls={false} /> : <Image source={file.uri} style={look} contentFit="contain" accessible={false} />}
       <Area label={tr(lang, 'captionL')} value={caption} maxLength={1000} editable={!busy} onChange={setCaption} />
+      {comments && <SwitchLine label={tr(lang, 'cmAllow')} on={open} onChange={(v) => { if (!busy) setOpen(v) }} />}
       <B c="a-btn lg" disabled={busy} onPress={() => void share()}>{busy ? `${tr(lang, 'uploading')} ${sent}%` : tr(lang, 'sharePost')}</B>
     </Sheet>
   )

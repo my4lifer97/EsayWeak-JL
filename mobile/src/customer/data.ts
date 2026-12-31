@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { Appointment } from './types'
 import { customerApi } from '../lib/customerApi'
 import type { ChatRow } from '../shared/Chat'
@@ -24,7 +24,10 @@ export type BusinessResult = {
 }
 export type BusinessType = { id: string; key: string; displayNameEn: string; displayNameAr: string; displayNameHe: string }
 
-export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string | null; caption: string | null; createdAt: string; pinned?: boolean }
+export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string | null; caption: string | null; createdAt: string; pinned?: boolean
+  // Missing on an older server, which has no likes and comments. commentsOpen: for the owner, this post's own switch.
+  likeCount?: number; liked?: boolean; commentCount?: number; commentsOpen?: boolean
+}
 
 const get = <T,>(url: string) => () => customerApi.get<T>(url).then((r) => r.data)
 
@@ -46,8 +49,19 @@ export const useChats = () => useQuery({
 })
 
 export type FeedPost = Post & { businessSlug: string; businessName: string; logo: string | null }
-// What is new from the businesses they follow. Missing on an older server.
-export const useFeed = () => useQuery({ queryKey: ['feed'], queryFn: get<FeedPost[]>('/customer/feed') })
+// The posts of the businesses they follow, newest first, a page at a time.
+const FEED = 10
+export const useFeed = () => useInfiniteQuery({
+  queryKey: ['feed'], initialPageParam: '',
+  queryFn: ({ pageParam }) => get<FeedPost[]>(`/customer/feed?take=${FEED}${pageParam && `&before=${encodeURIComponent(pageParam)}`}`)(),
+  getNextPageParam: (last) => (last.length === FEED ? last[FEED - 1].createdAt : undefined),
+})
+// Changes a post wherever it is shown, without loading it again.
+export function patchPost(client: QueryClient, id: string, change: (p: Post) => Partial<Post>) {
+  const all = <T extends Post>(list: T[]) => list.map((p) => (p.id === id ? { ...p, ...change(p) } : p))
+  client.setQueriesData<InfiniteData<FeedPost[]>>({ queryKey: ['feed'] }, (d) => d && { ...d, pages: d.pages.map(all) })
+  client.setQueriesData<Post[]>({ queryKey: ['posts'] }, (d) => d && all(d))
+}
 
 export function typeLabel(types: BusinessType[] | undefined, key: string | null | undefined, lang: string) {
   const type = types?.find((x) => x.key === key)

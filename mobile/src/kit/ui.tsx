@@ -1,5 +1,5 @@
-import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
-import { Animated, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
+import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
+import { Animated, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type FlatListProps, type NativeScrollEvent, type NativeSyntheticEvent, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePreventRemove } from 'expo-router'
@@ -31,10 +31,13 @@ export { useColors, useTheme } from './theme'
 // ── A screen ────────────────────────────────────────────────────────────────────────────────────
 
 // Its head stays, the rest scrolls. `bar` holds the main button at the bottom, `tabbed` leaves room for the tabs,
-// `sticky` names the children that stop under the head.
-export function Screen({ head, children, tabbed, bar, sticky, onScroll, scroll, end = 40, bare }: {
+// `sticky` names the children that stop under the head. `list` goes on under the children for as long as there is more,
+// and draws only what is near the screen.
+type List = Pick<FlatListProps<unknown>, 'data' | 'extraData' | 'onEndReached' | 'viewabilityConfig' | 'onViewableItemsChanged'> & { item: (x: unknown) => ReactElement; id: (x: unknown) => string; foot?: ReactElement | null }
+export const listOf = <X,>(list: Omit<List, 'data' | 'item' | 'id' | 'onViewableItemsChanged'> & { data: X[]; item: (x: X) => ReactElement; id: (x: X) => string; onViewableItemsChanged?: (e: { viewableItems: { item: X }[] }) => void }) => list as unknown as List
+export function Screen({ list, head, children, tabbed, bar, sticky, onScroll, scroll, end = 40, bare }: {
   head?: ReactNode | ((low: boolean) => ReactNode); children?: ReactNode; tabbed?: boolean; bar?: ReactNode; sticky?: number[]
-  onScroll?: (y: number) => void; scroll?: Ref<Scroller>; end?: number; bare?: boolean
+  onScroll?: (y: number) => void; scroll?: Ref<Scroller>; end?: number; bare?: boolean; list?: List
 }) {
   const C = useColors(), { sat, sab } = useEnv(), client = useQueryClient()
   const { box, y } = useFieldInView()
@@ -44,16 +47,22 @@ export function Screen({ head, children, tabbed, bar, sticky, onScroll, scroll, 
     await Promise.race([client.refetchQueries({ type: 'active' }), new Promise((r) => setTimeout(r, 8000))]).catch(() => {})
     setBusy(false)
   }
+  const same = {
+    style: { flex: 1 }, keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'interactive', scrollEventThrottle: 16,
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { const at = e.nativeEvent.contentOffset.y; y.current = at; setUnder(at > 4); setLow((was) => (was ? at > 20 : at > 90)); onScroll?.(at) },
+    refreshControl: <RefreshControl refreshing={busy} onRefresh={() => void refresh()} tintColor={C.ac} colors={[C.ac]} progressBackgroundColor={C.surface} />,
+    contentContainerStyle: { flexGrow: 1, paddingBottom: (bar ? 120 : tabbed ? 110 : end) + sab },
+  } as const
   return (
     <Lift off={tabbed} less={sab} style={{ flex: 1 }}>
       {head && <View style={{ paddingTop: bare ? 0 : sat }}>{typeof head === 'function' ? head(low) : head}</View>}
       <View style={{ flex: 1 }}>
-        <ScrollView ref={(el) => { box.current = el; if (typeof scroll === 'function') scroll(el); else if (scroll) scroll.current = el }} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" stickyHeaderIndices={sticky}
-          scrollEventThrottle={16} onScroll={(e) => { const at = e.nativeEvent.contentOffset.y; y.current = at; setUnder(at > 4); setLow((was) => (was ? at > 20 : at > 90)); onScroll?.(at) }}
-          refreshControl={<RefreshControl refreshing={busy} onRefresh={() => void refresh()} tintColor={C.ac} colors={[C.ac]} progressBackgroundColor={C.surface} />}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: (bar ? 120 : tabbed ? 110 : end) + sab }}>
-          {children}
-        </ScrollView>
+        {list ? (
+          <FlatList {...same} data={list.data} extraData={list.extraData} renderItem={({ item }) => list.item(item)} keyExtractor={list.id} ListHeaderComponent={<>{children}</>} ListFooterComponent={list.foot ?? undefined}
+            onEndReached={list.onEndReached} onEndReachedThreshold={1.5} viewabilityConfig={list.viewabilityConfig} onViewableItemsChanged={list.onViewableItemsChanged} initialNumToRender={2} maxToRenderPerBatch={3} windowSize={5} />
+        ) : (
+          <ScrollView {...same} ref={(el) => { box.current = el; if (typeof scroll === 'function') scroll(el); else if (scroll) scroll.current = el }} stickyHeaderIndices={sticky}>{children}</ScrollView>
+        )}
         {under && head && !sticky && <LinearGradient pointerEvents="none" colors={[C.bg, C.bg0]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 14 }} />}
       </View>
       {bar && <Bar>{bar}</Bar>}
