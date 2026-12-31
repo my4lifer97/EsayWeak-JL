@@ -30,7 +30,11 @@ echo.
 echo   1 = the iPhone and this computer are on the same Wi-Fi
 echo   2 = they are not, or 1 did not open on the iPhone
 choice /c 12 /n /t 15 /d 1 /m "  Press 1 or 2: "
-if errorlevel 2 (
+set "HOW=lan"
+if errorlevel 2 set "HOW=tunnel"
+rem While this window is open, changes are fetched every minute and show on the iPhone by themselves.
+start "" /b powershell -NoProfile -Command "while ($true) { Start-Sleep 60; git -C '%DIR%' pull --ff-only -q 2>&1 | Out-Null }"
+if "%HOW%"=="tunnel" (
   call npm install --no-save --no-audit --no-fund @expo/ngrok
   call npx --yes expo start --tunnel
 ) else (
