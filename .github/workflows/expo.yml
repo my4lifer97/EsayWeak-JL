@@ -4,14 +4,14 @@ name: Expo app
 # with made-up data (.github/expo-preview). It signs nothing and sends nothing to Apple or Expo.
 on:
   push:
-    branches: [expo-app]
+    branches: [attach-check]
     paths: ['mobile/**', '.github/expo-preview/**', '.github/workflows/expo.yml']
 
 permissions:
   contents: write # only for the pictures' own branch, below
 
 concurrency:
-  group: expo-pictures
+  group: attach-check
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       EXPO_PUBLIC_API_URL: http://localhost:4400
       EXPO_NO_TELEMETRY: '1'
       # Only the screens whose address matches; empty for all of them.
-      EXPO_PUBLIC_TOUR_ONLY: ''
+      EXPO_PUBLIC_TOUR_ONLY: 'chats'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,11 +76,9 @@ jobs:
             curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o /tmp/maestro.zip && unzip -q /tmp/maestro.zip -d /tmp || true
             export JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$JAVA_HOME_17_arm64}}
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-            [ -z "$EXPO_PUBLIC_TOUR_ONLY" ] && (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
-            curl -s 'http://localhost:4400/next?to=/admin/business'; sleep 8
-            xcrun simctl io booted recordVideo --codec=h264 --force shots/taps.mp4 > /dev/null 2>&1 & rec=$!
-            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 600; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-owner.yaml >> taps.txt 2>&1) || true
-            kill -INT $rec; wait $rec || true
+            xcrun simctl privacy booted grant microphone host.exp.Exponent || true
+            xcrun simctl privacy booted grant photos host.exp.Exponent || true
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
             ls /tmp/maestro >> shots/taps.txt 2>&1 || true
             find ~/.maestro shots -name 't[0-9]*.png' -exec cp {} shots/ \; 2>/dev/null || true
             for f in shots/t*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
@@ -91,6 +89,6 @@ jobs:
       - name: Keep the pictures on their own branch (expo-pictures, replaced every time)
         if: always()
         run: |
-          cd shots && git init -q -b expo-pictures && git add .
+          cd shots && git init -q -b attach-pictures && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pictures of the Expo app, made-up data"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" expo-pictures

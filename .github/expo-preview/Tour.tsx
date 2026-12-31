@@ -16,7 +16,7 @@ setToken('token', 'x'); setToken('customerToken', 'x')
 const PAGES = ['/account/home', '/account/bookings', '/account/bookings/m1', '/account/chats', '/account/chats/cedar', '/account/notifications', '/account/quick', '/account/me', '/account/search', '/browse', '/cedar', '/cedar?tab=services', '/cedar?tab=info', '/cedar?post=p1', '/cedar/book', '/login', '/',
   '/admin/dashboard', '/admin/calendar', '/admin/chats', '/admin/app-chats/a3', '/admin/notifications', '/admin/business', '/admin/schedule', '/admin/customers', '/admin/customers/c9', '/admin/appointments', '/admin/appointments/t1', '/admin/services', '/admin/services?edit=94fbe7d8eadd40f08fb98b09e3303ad6', '/admin/recurring', '/admin/reviews', '/admin/support', '/admin/settings', '/admin/settings/info', '/admin/settings/booking', '/request-business-account',
   // Again, now that everything has been loaded once. The last one is where the taps (taps.yaml) begin.
-  '/account/home', '/account/chats', '/account/chats/cedar', '/account/notifications', '/account/bookings', '/account/bookings/m1']
+  '/account/chats', '/account/chats/cedar']
 const ONLY = new RegExp(process.env.EXPO_PUBLIC_TOUR_ONLY ?? '')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 

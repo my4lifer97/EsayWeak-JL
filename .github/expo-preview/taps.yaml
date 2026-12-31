@@ -1,41 +1,46 @@
 appId: host.exp.Exponent
 ---
-- tapOn: ".*קבע מחדש.*"
-- waitForAnimationToEnd
-- tapOn: ".*14:30.*"
-- takeScreenshot: t02-move-time
-- tapOn: {point: "8%,16%"}
-- waitForAnimationToEnd
-- tapOn: {text: ".*ניווט.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t03-directions
-- tapOn: {point: "50%,92%"}
-- tapOn: {text: ".*בטל תור.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t04-cancel
-- tapOn: {text: ".*לא, להשאיר.*", optional: true}
-- waitForAnimationToEnd
-- tapOn: {text: "חזור", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t05-back
-- tapOn: {text: "בית", optional: true}
-- waitForAnimationToEnd
-- tapOn: {text: ".*עברית.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t06-language
-- tapOn: {text: "English", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t07-english
-- tapOn: {text: "Quick book.*", optional: true}
-- waitForAnimationToEnd
-- tapOn: {text: ".*Haircut and beard.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t08-times
-- tapOn: {text: ".*14:30.*", optional: true}
-- tapOn: {text: "Continue", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t09-details
-- tapOn: {text: "Notes.*", optional: true}
-- tapOn: {point: "50%,46%"}
-- inputText: "Short on the sides"
-- takeScreenshot: t10-typing
+- takeScreenshot: t01-chat
+- tapOn: "שליחת תמונה, מסמך או משהו אחר"
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: t02-menu
+- tapOn: "איש קשר"
+- waitForAnimationToEnd: {timeout: 6000}
+- takeScreenshot: t03-contacts
+- tapOn: {text: ".*Kate.*", optional: true}
+- waitForAnimationToEnd: {timeout: 4000}
+- takeScreenshot: t04-contact-ask
+- tapOn: {text: "שליחה", optional: true}
+- waitForAnimationToEnd: {timeout: 3000}
+- tapOn: {text: "הקלטת הודעה קולית", optional: true}
+- tapOn: {text: "OK|Allow|אישור|אפשר", optional: true}
+- extendedWaitUntil: {visible: "0:03", timeout: 9000, optional: true}
+- takeScreenshot: t05-recording
+- tapOn: {text: "שליחה", optional: true}
+- waitForAnimationToEnd: {timeout: 3000}
+- takeScreenshot: t06-sent
+- tapOn: {text: "הפעלה: הודעה קולית", optional: true}
+- extendedWaitUntil: {visible: "0:02", timeout: 6000, optional: true}
+- takeScreenshot: t07-voice
+- tapOn: {text: "סרטון.*", optional: true}
+- waitForAnimationToEnd: {timeout: 4000}
+- takeScreenshot: t08-video
+- tapOn: {text: "סגור", optional: true}
+- waitForAnimationToEnd: {timeout: 2000}
+- tapOn: {text: "שליחת תמונה, מסמך או משהו אחר", optional: true}
+- tapOn: {text: "תמונות וסרטונים", optional: true}
+- waitForAnimationToEnd: {timeout: 5000}
+- takeScreenshot: t09-photos
+- tapOn: {point: "20%,45%"}
+- tapOn: {point: "50%,45%"}
+- takeScreenshot: t10-picked
+- tapOn: {text: "Add|Done|הוסף|הוספה|סיום", optional: true}
+- waitForAnimationToEnd: {timeout: 6000}
+- takeScreenshot: t11-before-send
+- tapOn: {text: "שליחה.*", optional: true}
+- waitForAnimationToEnd: {timeout: 4000}
+- takeScreenshot: t12-after
+- tapOn: {text: "שליחת תמונה, מסמך או משהו אחר", optional: true}
+- tapOn: {text: "מסמך.*", optional: true}
+- waitForAnimationToEnd: {timeout: 6000}
+- takeScreenshot: t13-files
