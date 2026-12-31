@@ -14,6 +14,9 @@ if not exist "%DIR%\mobile\package.json" (
 ) else (
   git -C "%DIR%" pull --ff-only || echo Could not get the newest version, starting the one that is here.
 )
+rem This file may be a copy on the Desktop: it takes the newest one and starts again, once.
+set "NEW=%DIR%\mobile\Torlink on iPhone.cmd"
+if not defined TORLINK_AGAIN (fc /b "%~f0" "%NEW%" >nul 2>nul || (set "TORLINK_AGAIN=1" & copy /y "%NEW%" "%~f0" >nul & "%~f0" & exit /b))
 cd /d "%DIR%\mobile" || (pause & exit /b 1)
 call npm install --no-audit --no-fund || (pause & exit /b 1)
 
@@ -30,10 +33,9 @@ echo.
 echo   1 = the iPhone and this computer are on the same Wi-Fi
 echo   2 = they are not, or 1 did not open on the iPhone
 choice /c 12 /n /t 15 /d 1 /m "  Press 1 or 2: "
-set "HOW=lan"
-if errorlevel 2 set "HOW=tunnel"
+if errorlevel 2 (set "HOW=tunnel") else (set "HOW=lan")
 rem While this window is open, changes are fetched every minute and show on the iPhone by themselves.
-start "" /b powershell -NoProfile -Command "while ($true) { Start-Sleep 60; git -C '%DIR%' pull --ff-only -q 2>&1 | Out-Null }"
+start "" /b powershell -NoProfile -Command "$p = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $PID)).ParentProcessId; while (Get-Process -Id $p -ErrorAction SilentlyContinue) { git -C '%DIR%' pull --ff-only -q 2>&1 | Out-Null; Start-Sleep 60 }"
 if "%HOW%"=="tunnel" (
   call npm install --no-save --no-audit --no-fund @expo/ngrok
   call npx --yes expo start --tunnel
