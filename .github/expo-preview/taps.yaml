@@ -3,32 +3,23 @@ appId: host.exp.Exponent
 - tapOn: {text: "שליחת תמונה, מסמך או משהו אחר", optional: true}
 - tapOn: {text: "תמונות וסרטונים", optional: true}
 - waitForAnimationToEnd: {timeout: 8000}
-- tapOn: {point: "50%,50%"}
-- tapOn: {point: "84%,50%"}
-- tapOn: {text: "Add|Done|הוסף|הוספה|סיום", optional: true}
-- extendedWaitUntil: {visible: "שליחה \\(2\\)", timeout: 60000, optional: true}
-- takeScreenshot: t01-two
-- tapOn: {text: "שליחה \\(2\\)", optional: true}
-- waitForAnimationToEnd: {timeout: 6000}
-- takeScreenshot: t02-sent
-- tapOn: {text: "שליחת תמונה, מסמך או משהו אחר", optional: true}
-- tapOn: {text: "תמונות וסרטונים", optional: true}
-- waitForAnimationToEnd: {timeout: 8000}
 - tapOn: {point: "18%,50%"}
+- tapOn: {point: "50%,50%"}
+- takeScreenshot: t1a-picked
 - tapOn: {text: "Add|Done|הוסף|הוספה|סיום", optional: true}
-- extendedWaitUntil: {visible: "שליחה", timeout: 60000, optional: true}
-- takeScreenshot: t03-flowers
-- tapOn: {text: "שליחה", optional: true}
+- extendedWaitUntil: {visible: "אפשר להוסיף כמה מילים", timeout: 90000, optional: true}
+- takeScreenshot: t1b-sheet
+- tapOn: {point: "50%,90%"}
 - waitForAnimationToEnd: {timeout: 6000}
-- takeScreenshot: t04-sent
+- takeScreenshot: t1c-sent
 - tapOn: {text: "שליחת תמונה, מסמך או משהו אחר", optional: true}
 - tapOn: {text: "תמונות וסרטונים", optional: true}
 - waitForAnimationToEnd: {timeout: 8000}
-- takeScreenshot: t05-library
-- tapOn: {text: "Video.*", optional: true}
+- tapOn: {point: "84%,50%"}
+- takeScreenshot: t2a-picked
 - tapOn: {text: "Add|Done|הוסף|הוספה|סיום", optional: true}
-- extendedWaitUntil: {visible: "שליחה", timeout: 60000, optional: true}
-- takeScreenshot: t06-video
-- tapOn: {text: "שליחה", optional: true}
+- extendedWaitUntil: {visible: "אפשר להוסיף כמה מילים", timeout: 200000, optional: true}
+- takeScreenshot: t2b-sheet
+- tapOn: {point: "50%,90%"}
 - waitForAnimationToEnd: {timeout: 6000}
-- takeScreenshot: t07-sent
+- takeScreenshot: t2c-sent

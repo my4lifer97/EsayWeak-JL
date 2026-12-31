@@ -60,7 +60,7 @@ jobs:
           sleep 20; kill %2 || true; sleep 2
           xcrun simctl privacy booted grant microphone host.exp.Exponent || true
           xcrun simctl privacy booted grant photos host.exp.Exponent || true
-          xcrun simctl addmedia booted ../.github/expo-preview/v.mp4 || true
+          xcrun simctl addmedia booted ../.github/expo-preview/v.mp4 ../.github/expo-preview/0.jpg || true
           (npx expo start --localhost > expo.log 2>&1 &)
           for i in $(seq 1 20); do sleep 3; curl -s http://localhost:8081/status && break; done
           curl -s -m 200 -H 'expo-platform: ios' -H 'accept: application/expo+json,application/json' http://localhost:8081/ > manifest.json || true
@@ -84,6 +84,7 @@ jobs:
             find ~/.maestro shots -name 't[0-9]*.png' -exec cp {} shots/ \; 2>/dev/null || true
             for f in shots/t*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           fi
+          uptime >> shots/taps.txt; sysctl -n hw.ncpu >> shots/taps.txt; ps -Ao pcpu,comm -r | head -8 >> shots/taps.txt
           xcrun simctl io booted screenshot --type=jpeg shots/z-last.jpg > /dev/null || true
           cat install.log expo.log > shots/expo.txt; cat server.log >> shots/expo.txt
           sips -Z 1000 shots/*.jpg > /dev/null

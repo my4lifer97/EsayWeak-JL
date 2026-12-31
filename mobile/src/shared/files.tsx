@@ -22,10 +22,15 @@ export async function toForm(files: Record<string, Picked>, texts: Record<string
 }
 export const FORM = { headers: { 'Content-Type': 'multipart/form-data' } }
 
+const T0 = Date.now(), log = (...x: unknown[]) => console.log('STEP', ((Date.now() - T0) / 1000).toFixed(1), ...x)
 async function jpeg(source: string | ImageRef | VideoThumbnail, width: number, height: number, side: number): Promise<Picked> {
   const work = ImageManipulator.manipulate(source as string)
   if (Math.max(width, height) > side) work.resize(width >= height ? { width: side } : { height: side })
-  const { uri } = await (await work.renderAsync()).saveAsync({ compress: 0.85, format: SaveFormat.JPEG })
+  log('render', width, height)
+  const ready = await work.renderAsync()
+  log('rendered', ready.width, ready.height)
+  const { uri } = await ready.saveAsync({ compress: 0.85, format: SaveFormat.JPEG })
+  log('saved', uri.slice(-20))
   return { uri, name: 'photo.jpg', type: 'image/jpeg' }
 }
 // A still from the start of a video, shown until it plays.
@@ -60,6 +65,7 @@ export async function choose(from: 'camera' | 'photos' | 'files', lang: string, 
     preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
   }
   const got = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options))
+  log('picked', JSON.stringify((got.assets ?? []).map((x) => [x.type, x.width, x.height, x.mimeType, x.fileSize])))
   const all: Picked[] = []
   // One after another: many full-size photos at once are too much for a phone's memory.
   for (const f of got.assets ?? []) {
