@@ -149,7 +149,7 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
     <Body>
       <Ticket date={appt.date} time={appt.startTime} title={appt.businessName} sub={dots(itemName(appt.item, lang), meta(appt.item, lang))} status={appt.status} off={!isOpen(appt)} lang={lang} />
       <V c="a-rows">
-        {confirmed && <Row icon="cal" title={tr(lang, 'rescheduleAppointment')} onPress={() => setSheet('move')} />}
+        {confirmed && appt.canBook !== false && <Row icon="cal" title={tr(lang, 'rescheduleAppointment')} onPress={() => setSheet('move')} />}
         {appt.takesMessages !== false && <Row icon="chat" title={tr(lang, 'message')} onPress={() => go(`/account/chats/${appt.businessSlug}`)} />}
         {b && hasPlace(b) && <Row icon="pin" title={tr(lang, 'directions')} onPress={setWays} />}
       </V>

@@ -35,7 +35,7 @@ export function MessageBtn({ customer, lang, c }: { customer: { id: string; phon
   return <><B c={c} onPress={() => void open()}>{tr(lang, 'message')}</B>{sheet}</>
 }
 
-// Blocks a customer from writing, or lets them write again. No question first: one tap undoes it.
+// Closes the business to a customer (Services/Blocks on the server), or opens it again. No question first: one tap undoes it.
 export function useBlock(lang: string) {
   const queryClient = useQueryClient()
   return async (accountId: string, blocked: boolean) => {

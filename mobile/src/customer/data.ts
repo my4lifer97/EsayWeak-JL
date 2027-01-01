@@ -82,7 +82,8 @@ export function useMyPlaces() {
   const made = (a: Appointment) => a.createdAt ?? at(a)
   const booked = [...open, ...past].sort((a, b) => made(b).localeCompare(made(a)))
   const places = new Map<string, MyPlace>()
-  for (const a of booked) if (!places.has(a.businessSlug)) places.set(a.businessSlug, { slug: a.businessSlug, name: a.businessName })
+  // Not where they can no longer book: closed for bookings, or closed to this customer.
+  for (const a of booked) if (a.canBook !== false && !places.has(a.businessSlug)) places.set(a.businessSlug, { slug: a.businessSlug, name: a.businessName })
   for (const p of places.values()) p.last = past.find((a) => a.businessSlug === p.slug)
   for (const b of followed.data ?? []) places.set(b.slug, { ...places.get(b.slug), slug: b.slug, name: b.name, logo: b.logo })
   return {

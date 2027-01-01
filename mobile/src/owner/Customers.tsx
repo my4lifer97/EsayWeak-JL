@@ -46,7 +46,7 @@ export function Customers() {
   )
 }
 
-// Everyone who follows the business, the newest first. One tap blocks someone from writing.
+// Everyone who follows the business, the newest first. One tap blocks someone.
 export function Followers() {
   const { language: lang } = useAuth()
   const go = useGo()
