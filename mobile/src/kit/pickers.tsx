@@ -141,7 +141,7 @@ export function Select({ label, value, onChange, options, prompt, required, disa
 // The ways to share a link, out of the button that asked for them.
 export function useShare(lang: string): [(at: At, url: string, title: string) => void, ReactNode] {
   const [what, setWhat] = useState<{ at: At; url: string; title: string } | null>(null)
-  return [(at, url, title) => setWhat({ at, url, title }), what && <Menu at={what.at} label={tr(lang, 'shareLink')} onClose={() => setWhat(null)} items={shareItems(lang, what.url, what.title)} />]
+  return [(at, url, title) => setWhat({ at, url, title }), what && <Menu at={what.at} label={tr(lang, 'sharePost')} onClose={() => setWhat(null)} items={shareItems(lang, what.url, what.title)} />]
 }
 function shareItems(lang: string, url: string, title: string): MenuItem[] {
   const text = encodeURIComponent(`${title}\n${url}`), link = encodeURIComponent(url)

@@ -11,8 +11,10 @@ import { formatDay } from '../lib/dateLocale'
 import { mediaUrl } from '../lib/media'
 import { Avatar, B, BackBtn, Icon, T, toast, useColors, useEnv, useGo, V, type IconName } from '../kit/ui'
 import { dirOf } from '../kit/env'
+import { useShare } from '../kit/pickers'
 import { Portal } from '../kit/overlay'
 import { tr } from '../strings'
+import { SITE_URL } from '../util'
 import { patchPost, type Post } from '../customer/data'
 import Comments from './Comments'
 
@@ -82,6 +84,7 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
 }) {
   const max = useWindowDimensions().height * 0.6
   const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth()
+  const [share, shareMenu] = useShare(lang)
   const [talk, setTalk] = useState(false), sending = useRef(false)
   const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
   async function like(liked: boolean) {
@@ -110,9 +113,12 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
             : <B c={`flex items-center gap-1.5 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
           {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
           {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
+          {/* The website's address: it opens this post in the app, or on the website without it. */}
+          <B c="items-center justify-center min-h-[44px] min-w-[44px] ms-auto" label={tr(lang, 'sharePost')} onPress={(at) => share(at, `${SITE_URL}/${slug}?post=${p.id}`, name)}><Icon n="share" s={24} /></B>
         </V>
       )}
       {p.caption && <T auto c="px-4 pt-1.5 pb-2">{p.caption}</T>}
+      {shareMenu}
       {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} onClose={() => setTalk(false)} />}
     </View>
   )

@@ -3,10 +3,11 @@ import { View } from 'react-native'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
-import { B, bdi, Body, H2, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Screen, T, useBack, useGo, usePut, useQ, V, type At, type IconName, type Scroller } from '../kit/ui'
+import { B, bdi, Body, H2, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Screen, T, toast, useBack, useGo, usePut, useQ, V, type At, type IconName, type Scroller } from '../kit/ui'
+import { useShare } from '../kit/pickers'
 import { PostGrid, PostView } from '../shared/Posts'
 import { tr, type AnyKey } from '../strings'
-import { dots } from '../util'
+import { dots, SITE_URL } from '../util'
 import { typeLabel, useBookings, useBusiness, usePosts, useTypes, isOpen, type Appointment, type Business as BusinessInfo } from './data'
 import { useFollow } from './parts'
 import { hasPlace, waysTo } from './place'
@@ -26,6 +27,7 @@ export default function Business() {
   const { data: b, isLoading, error, refetch } = useBusiness(slug)
   const { data: types } = useTypes()
   const { toggle, busy } = useFollow()
+  const [share, shareMenu] = useShare(lang)
   // The Book button stays at hand once the one at the top has been scrolled away.
   const acts = useRef(9999), [low, setLow] = useState(false)
   // Opened for its reviews: they come into view once everything above them has its place.
@@ -50,7 +52,7 @@ export default function Business() {
   const show = (k: string) => put({ tab: k })
   const books = b.acceptsBookings !== false && b.items.some((i) => i.isBookable)
   return (
-    <Screen scroll={box} sticky={[1]} head={<Head lang={lang} back={back} title={b.name} />} onScroll={(y) => setLow(y > acts.current - 10)}
+    <Screen scroll={box} sticky={[1]} head={<Head lang={lang} back={back} title={b.name} right={<B c="a-ic round" label={tr(lang, 'sharePage')} onPress={(at) => share(at, `${SITE_URL}/${b.slug}`, b.name)}><Icon n="share" /></B>} />} onScroll={(y) => setLow(y > acts.current - 10)}
       bar={books && low && <B c="a-btn lg flex-1" onPress={() => go(`/${b.slug}/book`)}><Icon n="cal" s={20} />{tr(lang, 'bookBtn')}</B>}>
       <Front b={b} lang={lang} sub={dots(typeLabel(types, b.businessTypeKey, lang), b.city)} books={books} busy={busy}
         onFollow={() => void toggle(b.slug, b.isFollowed)} onPosts={() => show('posts')} onReviews={() => show('info')} onActs={(y) => { acts.current = y }} />
@@ -67,6 +69,7 @@ export default function Business() {
           </>
         )}
       </Body></View>
+      {shareMenu}
     </Screen>
   )
 }
@@ -74,15 +77,17 @@ export default function Business() {
 function Posts({ b, lang, books }: { b: BusinessInfo; lang: string; books: boolean }) {
   const go = useGo(), q = useQ()
   const { data = [], isLoading, isLoadingError, refetch } = usePosts(b.slug, !!b.postCount)
-  // From the new posts on Home: that one opens right away.
+  // From a shared link: that one opens right away.
   const [open, setOpen] = useState<string | null>(q.post ?? null)
+  const gone = !isLoading && !isLoadingError && !!open && !data.some((p) => p.id === open)
+  useEffect(() => { if (gone) { toast(tr(lang, 'postGone')); setOpen(null) } }, [gone, lang])
   if (isLoading) return <Loading lang={lang} />
   if (isLoadingError) return <LoadFailed lang={lang} onRetry={() => void refetch()} />
   if (data.length === 0) return <Nothing icon="cam" title={tr(lang, 'noPosts')} sub={tr(lang, 'noPostsC')} />
   return (
     <>
       <PostGrid posts={data} lang={lang} onOpen={setOpen} />
-      {open && <PostView posts={data} at={open} slug={b.slug} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)} foot={books && <B c="a-btn lg" onPress={() => { setOpen(null); go(`/${b.slug}/book`) }}>{tr(lang, 'bookBtn')}</B>} />}
+      {open && !gone && <PostView posts={data} at={open} slug={b.slug} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)} foot={books && <B c="a-btn lg" onPress={() => { setOpen(null); go(`/${b.slug}/book`) }}>{tr(lang, 'bookBtn')}</B>} />}
     </>
   )
 }

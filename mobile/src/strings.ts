@@ -129,6 +129,7 @@ export const APP = {
   addPost: ["Add a photo or video", "הוספת תמונה או סרטון", "إضافة صورة أو فيديو"],
   newPost: ["New post", "פוסט חדש", "منشور جديد"],
   captionL: ["Say something about it (optional)", "כמה מילים על זה (לא חובה)", "اكتب شيئًا عنه (اختياري)"],
+  postGone: ["This post is no longer here", "הפוסט הזה כבר לא קיים", "لم يعد هذا المنشور موجودًا"],
   sharePost: ["Share", "שיתוף", "مشاركة"],
   postDone: ["It is on your page", "זה בעמוד שלך", "أصبح في صفحتك"],
   noPostsO: ["Show your work: a photo or a short video. Customers see it on your page.", "מראים מה עושים: תמונה או סרטון קצר. הלקוחות רואים את זה בעמוד שלך.", "اعرض عملك: صورة أو فيديو قصير. يراه الزبائن في صفحتك."],
