@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { itemName } from '../lib/i18n'
 import { Area, Avatar, B, Body, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, T, toast, useColors, useConfirmDialog, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
-import { useShare } from '../kit/pickers'
+import { shareLink } from '../kit/pickers'
 import { Cover } from '../customer/art'
 import { Tabs, type TabItem } from '../customer/Business'
 import { typeLabel, useBusiness, useTypes } from '../customer/data'
@@ -35,7 +35,6 @@ export default function Hub() {
   const { data: posts } = useOwnPosts()
   const { save: saveLogo, busy: logoBusy } = useLogo(lang)
   const [pickLogo, logoMenu] = useFilePick(lang, (f) => void saveLogo(f))
-  const [share, shareMenu] = useShare(lang)
   const [edit, setEdit] = useState<Edit | null>(null), [adding, setAdding] = useState<At | null>(null)
   const name = s?.name ?? user?.name ?? ''
   const wanted = q.tab ?? localStorage.getItem(TAB)
@@ -78,12 +77,12 @@ export default function Hub() {
           <B c="a-btn lg" onPress={post}><Icon n="plus" s={20} />{tr(lang, 'newPost')}</B>
           <V c="flex gap-2.5">
             <B c="a-btn soft flex-1" onPress={() => go('/admin/settings/info')}><Icon n="edit" s={18} />{tr(lang, 'editPage')}</B>
-            <B c="a-btn soft flex-1" onPress={(at) => share(at, websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>
+            <B c="a-btn soft flex-1" onPress={() => shareLink(lang, websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>
           </V>
         </V>
         {s && <V c="flex justify-center gap-6">{reach('whats', 'WhatsApp', !!s.publicWhatsApp, 'whats')}{reach('insta', 'Instagram', !!s.instagram, 'insta')}{reach('pin', tr(lang, 'locationT'), placed, 'place')}</V>}
         {s && tab !== 'tools' && <Guide s={s} placed={placed} posted={posts && posts.length > 0} lang={lang} onEdit={setEdit} onPost={post} onLogo={pickLogo} />}
-        {logoMenu}{shareMenu}
+        {logoMenu}
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
       <Body pt={16}>

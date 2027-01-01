@@ -1,19 +1,18 @@
 import { useState, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { Platform, Share, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import { addMonths, format, getDaysInMonth, isValid, parseISO, startOfMonth, startOfWeek } from 'date-fns'
 import { dateLocale } from '../lib/dateLocale'
-import { openInItsApp } from '../lib/native'
 import { tr } from '../strings'
 import { B, Grid, T, V } from './box'
 import { dirOf, useEnv } from './env'
 import Icon from './icons'
-import { Menu, Pop, toast, type MenuItem } from './overlay'
+import { Menu, Pop, toast } from './overlay'
 import { useChecked } from './ui'
 import type { At } from './refs'
 import { fade, useColors } from './theme'
 
-// The app's own date, time, list and share windows, in place of the phone's.
+// The app's own date, time and list windows, in place of the phone's.
 
 type DatePickProps = {
   lang: string; value: string; min?: string; max?: string; canClear?: boolean; onPick: (v: string) => void
@@ -138,20 +137,11 @@ export function Select({ label, value, onChange, options, prompt, required, disa
   )
 }
 
-// The ways to share a link, out of the button that asked for them.
-export function useShare(lang: string): [(at: At, url: string, title: string) => void, ReactNode] {
-  const [what, setWhat] = useState<{ at: At; url: string; title: string } | null>(null)
-  return [(at, url, title) => setWhat({ at, url, title }), what && <Menu at={what.at} label={tr(lang, 'sharePost')} onClose={() => setWhat(null)} items={shareItems(lang, what.url, what.title)} />]
-}
-function shareItems(lang: string, url: string, title: string): MenuItem[] {
-  const text = encodeURIComponent(`${title}\n${url}`), link = encodeURIComponent(url)
-  const go = (to: string) => () => openInItsApp(to)
-  async function copy() { try { await Clipboard.setStringAsync(url); toast(tr(lang, 'copied')) } catch { toast(url) } }
-  return [
-    { icon: 'doc', title: tr(lang, 'copyLink'), onClick: () => void copy() },
-    { icon: 'chat', title: 'WhatsApp', onClick: go(`https://wa.me/?text=${text}`) },
-    { icon: 'phone', title: tr(lang, 'viaSms'), onClick: go(`sms:&body=${text}`) },
-    { icon: 'mail', title: tr(lang, 'viaMail'), onClick: go(`mailto:?subject=${encodeURIComponent(title)}&body=${link}`) },
-    { icon: 'globe', title: 'Facebook', onClick: go(`https://www.facebook.com/sharer/sharer.php?u=${link}`) },
-  ]
+// The phone's own share window, as in every other app (owner, 2027-01-01). An iPhone gets the address
+// alone, so that Copy gives only the link; Android has one text for everything.
+export function shareLink(lang: string, url: string, title: string) {
+  Share.share(Platform.OS === 'ios' ? { url } : { title, message: `${title}\n${url}` }, { subject: title, dialogTitle: title }).catch(async () => {
+    // No share window here (a computer's browser): the link is copied.
+    try { await Clipboard.setStringAsync(url); toast(tr(lang, 'copied')) } catch { toast(url) }
+  })
 }

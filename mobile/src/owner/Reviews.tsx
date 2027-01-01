@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth'
 import { dateLocale } from '../lib/dateLocale'
 import { t } from '../lib/i18n'
 import { Area, B, Badge, Body, Head, Icon, LoadFailed, Loading, Nothing, Screen, Sheet, T, toast, useConfirmDialog, V } from '../kit/ui'
-import { useShare } from '../kit/pickers'
+import { shareLink } from '../kit/pickers'
 import { Reply, Stars } from '../customer/Reviews'
 import { tr } from '../strings'
 import { useSettings } from './data'
@@ -23,7 +23,6 @@ export default function Reviews() {
   const client = useQueryClient()
   const { user, language: lang } = useAuth()
   const { data: s } = useSettings()
-  const [share, shareMenu] = useShare(lang)
   const [ask, dialog] = useConfirmDialog(lang)
   const [at, setAt] = useState<Review | null>(null), [draft, setDraft] = useState(''), [busy, setBusy] = useState(false)
   const { data: reviews = [], isLoading, isLoadingError, refetch } = useQuery<Review[]>({ queryKey: ['admin-reviews'], queryFn: () => api.get('/admin/reviews').then((r) => r.data) })
@@ -38,7 +37,7 @@ export default function Reviews() {
     <Screen head={<Head lang={lang} back="/admin/business" title={t(lang, 'reviews')} />}>
       <Body>
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : reviews.length === 0 ? <Nothing icon="star" title={t(lang, 'noReviews')} sub={tr(lang, 'revNoneS')} action={<B c="a-btn" onPress={(el) => share(el, websiteUrl(user?.slug), s?.name ?? '')}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>} />
+          : reviews.length === 0 ? <Nothing icon="star" title={t(lang, 'noReviews')} sub={tr(lang, 'revNoneS')} action={<B c="a-btn" onPress={() => shareLink(lang, websiteUrl(user?.slug), s?.name ?? '')}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>} />
           : reviews.map((r) => {
             const item = (lang === 'AR' ? r.itemNameAr : lang === 'HE' ? r.itemNameHe : null) || r.itemName
             return (
@@ -60,7 +59,7 @@ export default function Reviews() {
           {at.ownerReply && <B c="a-btn soft a-red" disabled={busy} onPress={() => void remove(at)}>{t(lang, 'deleteReply')}</B>}
         </Sheet>
       )}
-      <View>{shareMenu}{dialog}</View>
+      <View>{dialog}</View>
     </Screen>
   )
 }

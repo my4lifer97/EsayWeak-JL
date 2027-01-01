@@ -6,7 +6,7 @@ import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
 import { localToday } from '../lib/localDate'
 import { Avatar, B, Body, H2, Hello, Icon, LoadFailed, Loading, ltr, Row, Screen, T, useColors, useGo, V } from '../kit/ui'
-import { useShare } from '../kit/pickers'
+import { shareLink } from '../kit/pickers'
 import { tr } from '../strings'
 import { when } from '../customer/parts'
 import { Reach } from '../customer/Storefront'
@@ -19,7 +19,6 @@ import { useOwnerLanguage } from './saving'
 export default function Today() {
   const { user, language: lang } = useAuth()
   const go = useGo(), C = useColors()
-  const [share, shareMenu] = useShare(lang)
   const [adding, setAdding] = useState(false), [allAsks, setAllAsks] = useState(false)
   const setLang = useOwnerLanguage()
   const { data: s } = useSettings()
@@ -43,7 +42,7 @@ export default function Today() {
           <Reach icon="plus" label={tr(lang, 'qNew')} onPress={() => setAdding(true)} />
           <Reach icon="clock" label={tr(lang, 'hoursT')} onPress={() => go('/admin/schedule')} />
           <Reach icon="list" label={tr(lang, 'appointments')} onPress={() => go('/admin/appointments')} />
-          <Reach icon="share" label={tr(lang, 'qShare')} onPress={(at) => share(at, websiteUrl(user?.slug), name)} />
+          <Reach icon="share" label={tr(lang, 'qShare')} onPress={() => shareLink(lang, websiteUrl(user?.slug), name)} />
         </V>
       </V>
       <Body pt={20}>
@@ -78,7 +77,6 @@ export default function Today() {
         ))}
       </Body>
       {adding && <NewAppointment lang={lang} defaultDate={localToday()} onClose={() => setAdding(false)} />}
-      {shareMenu}
     </Screen>
   )
 }
