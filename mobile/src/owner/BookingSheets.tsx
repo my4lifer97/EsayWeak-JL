@@ -6,8 +6,9 @@ import { api } from '../lib/api'
 import { itemName, t } from '../lib/i18n'
 import { Area, B, bdi, Err, Grid, ltr, Quiet, Sheet, T, Tick, V } from '../kit/ui'
 import { DateField, Select, TimeField } from '../kit/pickers'
+import { tr } from '../strings'
 import CustomerPicker, { type CustomerSelection, type Person } from './CustomerPicker'
-import { fullName, useServices, useSettings } from './data'
+import { fullName, useServices, useSettings, type OwnerAppt } from './data'
 
 export type Slot = { start: string; end: string }
 
@@ -109,19 +110,38 @@ export function Reschedule({ lang, appointmentId, itemId, onClose, onDone }: { l
 }
 
 export function CancelOptions({ lang, appointmentId, waitlistEnabled, pending, onClose, onDone }: {
-  // pending: the customer asked to cancel and the owner is deciding, so "keep the appointment" is offered too.
+  // pending: the customer asked to cancel and the owner is deciding, so "freeze the time" is offered too.
   lang: string; appointmentId: string; waitlistEnabled: boolean; pending?: boolean; onClose: () => void; onDone: () => void
 }) {
   const [replacing, setReplacing] = useState(false), [who, setWho] = useState<CustomerSelection | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [tell, setTell] = useState(true)
   const { data: waiting = [] } = useQuery<Person[]>({ queryKey: ['appointment-waitlist', appointmentId], queryFn: () => api.get(`/admin/appointments/${appointmentId}/waitlist`).then((r) => r.data) })
   const { data: settings } = useSettings()
+  const queryClient = useQueryClient()
   const url = `/admin/appointments/${appointmentId}`
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError('')
     try { await action(); onDone() } catch (err) { setError(apiError(err) ?? t(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
   const cancel = (notifyWaitlist: boolean) => void run(() => api.patch(url, { status: 'CANCELLED', notifyWaitlist, notifyCustomer: tell }))
+  // Closed first and cancelled after, so the time is never open to others in between.
+  async function freeze() {
+    const { data: a } = await api.get<OwnerAppt>(url)
+    let block: string | undefined
+    try {
+      block = (await api.post<{ id: string }>('/admin/schedule/blocked', { date: a.date.slice(0, 10), startTime: a.startTime, endTime: a.endTime, reason: tr(lang, 'frozen') })).data.id
+    } catch (err) {
+      // 409: this time is closed already, for example by a first try that was cut off.
+      if ((err as { response?: { status?: number } }).response?.status !== 409) throw err
+    }
+    try {
+      await api.patch(url, { status: 'CANCELLED', notifyWaitlist: false, notifyCustomer: tell })
+    } catch (err) {
+      // Refused, so still booked: open the time again. Without an answer it may well be cancelled, and stays closed.
+      if (block && (err as { response?: unknown }).response) await api.delete(`/admin/schedule/blocked/${block}`).catch(() => {})
+      throw err
+    } finally { void queryClient.invalidateQueries({ queryKey: ['schedule'] }) }
+  }
   function replace() {
     if (!who) return
     const target = 'waitlistEntryId' in who ? { waitlistEntryId: who.waitlistEntryId } : 'customerId' in who ? { customerId: who.customerId } : who
@@ -136,7 +156,7 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, pending, o
       {settings?.whatsAppNumber && <Tick label={t(lang, 'notifyCustomerWhatsApp')} on={tell} onChange={setTell} />}
       {!replacing ? (
         <>
-          {pending && choice(t(lang, 'keepAppointment'), t(lang, 'keepAppointmentHint'), () => void run(() => api.post(`${url}/keep?notifyCustomer=${tell}`)))}
+          {pending && choice(tr(lang, 'freezeB'), tr(lang, 'freezeH'), () => void run(freeze))}
           {waitlistEnabled && choice(t(lang, 'offerToWaitlist'), t(lang, 'offerToWaitlistHint'), () => cancel(true), true)}
           {choice(t(lang, 'cancelSilently'), waitlistEnabled && t(lang, 'cancelSilentlyHint'), () => cancel(false))}
           {choice(t(lang, 'replaceCustomer'), t(lang, 'replaceCustomerHint'), () => setReplacing(true))}
