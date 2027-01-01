@@ -13,11 +13,11 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: t06-failed
-- tapOn: {text: '.*wasn.t sent.*New one', optional: true}
+- tapOn: {point: '50%,53%'}
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: t07-menu
-- tapOn: {text: 'Try again', optional: true}
+- tapOn: {text: 'Try again|ניסיון נוסף', optional: true}
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: t08-again
