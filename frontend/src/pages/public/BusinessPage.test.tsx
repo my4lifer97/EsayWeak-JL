@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import BusinessPage from './BusinessPage'
+import { STORES } from '../../lib/appLinks'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
 
@@ -21,11 +22,11 @@ const info = {
   ratingCount: 12, ratingAverage: 4.6,
 }
 
-function renderPage() {
+function renderPage(at = '/joe') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/joe']}>
+      <MemoryRouter initialEntries={[at]}>
         <Routes>
           <Route path="/:slug" element={<BusinessPage />} />
           <Route path="/login" element={<div>LOGIN PAGE</div>} />
@@ -96,5 +97,47 @@ describe('BusinessPage (public storefront)', () => {
     expect(screen.getByText('30 min')).toBeInTheDocument()
     expect(screen.getByText('₪50')).toBeInTheDocument()
     expect(screen.getByText('Consultation')).toBeInTheDocument()
+  })
+
+  describe('a link shared from the app', () => {
+    const posts = [
+      { id: 'p1', isVideo: false, url: '/api/uploads/1.jpg', coverUrl: null, caption: 'Fresh fade', createdAt: '2026-12-31T10:00:00Z' },
+      { id: 'p2', isVideo: false, url: '/api/uploads/2.jpg', moreUrls: ['/api/uploads/3.jpg'], coverUrl: null, caption: null, createdAt: '2026-12-30T10:00:00Z' },
+    ]
+    const service = { id: 'i', nameEn: 'Cut', nameAr: '', nameHe: '', durationMinutes: 30, price: 50, isBookable: true }
+    beforeEach(() => {
+      vi.mocked(useCustomerAuth).mockReturnValue({ isAuthenticated: false, language: 'EN' } as ReturnType<typeof useCustomerAuth>)
+      vi.mocked(customerApi.get).mockImplementation((url: string) =>
+        url === '/joe/info' ? Promise.resolve({ data: { ...info, items: [service], postCount: 2 } })
+          : url === '/businesses/joe/posts' ? Promise.resolve({ data: posts }) : Promise.reject(new Error(url)))
+    })
+
+    it('opens on that post, with booking under it', async () => {
+      renderPage('/joe?post=p1')
+      expect(await screen.findByText('Fresh fade')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Book an Appointment' })).toHaveAttribute('href', '/joe/book')
+      expect(screen.queryByText('Reviews Section')).not.toBeInTheDocument()
+      // Not in the store yet: no link to the app.
+      expect(screen.queryByText('Book here in the app')).not.toBeInTheDocument()
+    })
+
+    it('shows every photo of a post with several', async () => {
+      renderPage('/joe?post=p2')
+      expect(await screen.findByRole('img', { name: 'Photo (2/2)' })).toBeInTheDocument()
+    })
+
+    it('links to the app once it is in the store', async () => {
+      STORES.ios = 'https://apps.apple.com/app/id1'
+      try {
+        renderPage('/joe')
+        expect(await screen.findByRole('link', { name: 'Book here in the app' })).toHaveAttribute('href', 'https://apps.apple.com/app/id1')
+      } finally { STORES.ios = '' }
+    })
+
+    it('shows the business when the post was deleted', async () => {
+      renderPage('/joe?post=gone')
+      expect(await screen.findByText(/no longer here/)).toBeInTheDocument()
+      expect(screen.getByText('Joe the Barber')).toBeInTheDocument()
+    })
   })
 })

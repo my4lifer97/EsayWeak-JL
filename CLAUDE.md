@@ -222,6 +222,11 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   answers, deletes, and blocks the writer (`AppChatBlock`, the same block as in the chat). Comments open or close for all posts
   (`Business.CommentsOff`, setting `postComments`) and for each (`BusinessPost.CommentsOff`); closed hides them from customers and keeps
   them. Migration `AddPostTalk`, `docs/add-post-talk.sql`.
+- **Sharing** (owner, 2027-01-01; share buttons in the Expo app only): a post is shared as `/{slug}?post={id}` and a business as
+  `/{slug}`, on the website's address. Without the app it opens `pages/public/BusinessPage.tsx`, which shows that post
+  (`components/customer/BusinessPosts.tsx`) with booking at the bottom. The link to the app there appears once `lib/appLinks.ts` has a
+  store address. Opening the app itself from the link needs an installed app (Expo Go can't) and
+  `/.well-known/apple-app-site-association` on the website with the Apple team ID.
 - **Owner's page** (owner, 2026-12-26, "control his page like Instagram"): the Business tab (`owner/Hub.tsx`) is the public
   page with everything changed by a tap: logo, text, WhatsApp, Instagram, place, posts (`owner/Posts.tsx`: add, edit text, pin up
   to 3, delete), a guide to the next missing step, and the daily tools on its third tab. Migration `AddPostPins`,

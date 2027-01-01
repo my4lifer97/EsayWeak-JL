@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatPrice } from '../../lib/price'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { Link, useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { customerApi } from '../../lib/customerApi'
 import { useCustomerAuth } from '../../lib/customerAuth'
@@ -11,10 +11,12 @@ import LanguageSwitcher from '../../components/customer/LanguageSwitcher'
 import ThemeToggle from '../../components/ThemeToggle'
 import AppointmentCard, { type Appointment } from '../../components/customer/AppointmentCard'
 import BusinessReviews from '../../components/customer/BusinessReviews'
+import { PostCard, PostGrid, type Post } from '../../components/customer/BusinessPosts'
 import StarRating from '../../components/customer/StarRating'
 import NotFoundPage from '../NotFoundPage'
 import RouteErrorPage from '../../components/RouteErrorPage'
 import { useDocumentTitle } from '../../lib/documentTitle'
+import { appLink } from '../../lib/appLinks'
 
 type BusinessInfo = {
   slug: string; name: string; description: string | null; logo: string | null
@@ -27,6 +29,7 @@ type BusinessInfo = {
   openingHours?: { date: string; dayOfWeek: number; startTime: string | null; endTime: string | null }[]
   // False for a disabled business, an expired subscription or an ended trial.
   acceptsBookings?: boolean
+  postCount?: number
 }
 
 export default function BusinessPage() {
@@ -43,6 +46,15 @@ export default function BusinessPage() {
     queryFn: () => customerApi.get(`/${slug}/info`).then((r) => r.data),
   })
   useDocumentTitle(business?.name)
+
+  // A link someone shared from the app: /:slug?post=<id> opens on that post.
+  const postId = useSearchParams()[0].get('post')
+  const { data: posts = [], isLoading: postsLoading } = useQuery<Post[]>({
+    queryKey: ['business-posts', slug],
+    queryFn: () => customerApi.get(`/businesses/${slug}/posts`).then((r) => r.data),
+    enabled: !!business?.postCount,
+  })
+  const post = posts.find((p) => p.id === postId)
 
   const { data: myAppointments = [] } = useQuery<Appointment[]>({
     queryKey: ['business-appointments', slug],
@@ -74,7 +86,7 @@ export default function BusinessPage() {
     } finally { setFollowLoading(false) }
   }
 
-  if (isLoading) {
+  if (isLoading || (postId && postsLoading)) {
     return (
       <div className="min-h-screen bg-cream flex items-center justify-center">
         <div className="text-muted">{t(lang, 'loading')}</div>
@@ -84,16 +96,60 @@ export default function BusinessPage() {
   // An unknown slug gets the real 404 page; any other failure (500, offline) isn't "not found".
   if (!business) return (businessError as { response?: { status?: number } } | null)?.response?.status === 404 ? <NotFoundPage /> : <RouteErrorPage />
 
+  const books = business.acceptsBookings !== false && business.items.some((i) => i.isBookable)
+  const app = appLink()
+  const top = (
+    <div className="flex items-center justify-between mb-6">
+      <BackButton lang={lang} />
+      <div className="flex items-center gap-2">
+        <LanguageSwitcher />
+        <ThemeToggle lang={lang} />
+      </div>
+    </div>
+  )
+  // Stays at the bottom of the screen: the app, and on a shared post also booking here on the website.
+  const bar = (app || (post && books)) && (
+    <div className="sticky bottom-0 bg-cream border-t border-line p-3">
+      <div className="max-w-lg mx-auto space-y-2">
+        {post && books && (
+          <Link to={`/${slug}/book`} className="block w-full text-center bg-coral hover:bg-coral-dark text-white font-bold py-3.5 rounded-2xl transition-colors">
+            {t(lang, 'bookAppointment')}
+          </Link>
+        )}
+        {app && (
+          <a href={app} className="block w-full text-center bg-surface border border-coral/40 text-coral-dark hover:bg-coral-tint font-semibold py-3 rounded-2xl transition-colors">
+            {t(lang, 'bookInApp')}
+          </a>
+        )}
+      </div>
+    </div>
+  )
+
+  if (post) {
+    const others = posts.filter((p) => p !== post)
+    return (
+      <div className="min-h-screen bg-cream text-ink" dir={dir}>
+        <div className="max-w-lg mx-auto px-4 py-10">
+          {top}
+          <PostCard post={post} slug={slug!} name={business.name} logo={business.logo} lang={lang} />
+          <Link to={`/${slug}`} className="block text-center text-coral-dark hover:text-coral font-semibold py-4">{t(lang, 'toBusinessPage')}</Link>
+          {others.length > 0 && (
+            <>
+              <h2 className="text-sm font-semibold text-muted mb-2">{t(lang, 'morePosts')}</h2>
+              <PostGrid posts={others} slug={slug!} lang={lang} />
+            </>
+          )}
+        </div>
+        {bar}
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-cream text-ink" dir={dir}>
       <div className="max-w-lg mx-auto px-4 py-10">
-        <div className="flex items-center justify-between mb-6">
-          <BackButton lang={lang} />
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <ThemeToggle lang={lang} />
-          </div>
-        </div>
+        {top}
+        {postId && <p className="text-muted text-sm text-center bg-surface border border-line rounded-2xl p-4 mb-6">{t(lang, 'postGone')}</p>}
         <div className="text-center mb-8">
           {business.logo ? (
             <img src={mediaUrl(business.logo)} alt={business.name}
@@ -145,7 +201,7 @@ export default function BusinessPage() {
           {business.acceptsBookings === false && business.items.some((i) => i.isBookable) && (
             <p className="text-muted text-sm text-center bg-surface border border-line rounded-2xl p-4">{t(lang, 'bookingUnavailable')}</p>
           )}
-          {business.acceptsBookings !== false && business.items.some((i) => i.isBookable) && (
+          {books && (
             <button onClick={() => navigate(`/${slug}/book`)}
               className="flex items-center justify-center gap-2 w-full bg-coral hover:bg-coral-dark text-white font-bold py-4 rounded-2xl transition-colors">
               ✂️ {t(lang, 'bookAppointment')}
@@ -214,6 +270,13 @@ export default function BusinessPage() {
           </div>
         )}
 
+        {posts.length > 0 && (
+          <div className="mt-6">
+            <h2 className="text-sm font-semibold text-muted mb-2">{t(lang, 'postsTitle')}</h2>
+            <PostGrid posts={posts} slug={slug!} lang={lang} />
+          </div>
+        )}
+
         <BusinessReviews
           slug={slug!}
           lang={lang}
@@ -221,6 +284,7 @@ export default function BusinessPage() {
           openForm={location.hash === '#reviews'}
         />
       </div>
+      {bar}
     </div>
   )
 }
