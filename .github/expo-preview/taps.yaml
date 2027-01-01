@@ -1,50 +1,14 @@
 appId: host.exp.Exponent
 ---
-- tapOn: ".*הזזת התור.*"
-- waitForAnimationToEnd
-- tapOn: ".*14:30.*"
-- takeScreenshot: t02-move-time
-- tapOn: {point: "8%,16%"}
-- waitForAnimationToEnd
-- tapOn: {text: ".*ניווט.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t03-directions
-- tapOn: {point: "50%,92%"}
-- tapOn: {text: ".*ביטול התור.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t04-cancel
-- tapOn: {text: ".*לא, להשאיר.*", optional: true}
-- waitForAnimationToEnd
-- tapOn: {text: "חזרה", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t05-back
-- tapOn: {text: "בית", optional: true}
-- waitForAnimationToEnd
-- tapOn: {text: ".*(עברית|שפה).*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t06-language
-- tapOn: {text: "English", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t07-english
-- tapOn: {text: "Quick book.*", optional: true}
-- waitForAnimationToEnd
-- tapOn: {text: ".*Haircut and beard.*", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t08-times
-- tapOn: {text: ".*14:30.*", optional: true}
-- tapOn: {text: "Continue", optional: true}
-- waitForAnimationToEnd
-- takeScreenshot: t09-details
-- tapOn: {text: "Notes.*", optional: true}
-- tapOn: {point: "50%,46%"}
-- inputText: "Short on the sides"
-- takeScreenshot: t10-typing
-# The phone's own back: one step at a time, the chosen time kept.
-- tapOn: {point: "50%,20%"}
-- waitForAnimationToEnd
-- swipe: {start: "0%,55%", end: "85%,55%", duration: 400}
-- waitForAnimationToEnd
-- takeScreenshot: t11-swipe-to-times
-- swipe: {start: "0%,55%", end: "85%,55%", duration: 400}
-- waitForAnimationToEnd
-- takeScreenshot: t12-swipe-again
+- waitForAnimationToEnd:
+    timeout: 4000
+- swipe: {start: '50%,70%', end: '50%,55%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- swipe: {start: '50%,75%', end: '50%,32%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- doubleTapOn: {point: '50%,45%', delay: 60}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t05-double

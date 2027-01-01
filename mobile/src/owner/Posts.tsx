@@ -92,6 +92,7 @@ export function Posts({ slug, name, logo, lang, adding, onAsked }: { slug: strin
 
 function NewPost({ first, lang, comments, onClose, onDone }: { first: Picked[]; lang: string; comments: boolean; onClose: () => void; onDone: () => void }) {
   const { height } = useWindowDimensions()
+  console.log('PIC sheet', first.length)
   const [files, setFiles] = useState(first), file = files[0], left = MAX_PHOTOS - files.length
   const [pick, picker] = useFilePick(lang, (_, all) => setFiles((was) => [...was, ...all].slice(0, MAX_PHOTOS)), { many: left })
   const [caption, setCaption] = useState(''), [open, setOpen] = useState(true), [sent, setSent] = useState<number | null>(null)

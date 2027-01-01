@@ -25,13 +25,15 @@ export const FORM = { headers: { 'Content-Type': 'multipart/form-data' } }
 async function jpeg(source: string | ImageRef | VideoThumbnail, width: number, height: number, side: number): Promise<Picked> {
   const work = ImageManipulator.manipulate(source as string)
   if (Math.max(width, height) > side) work.resize(width >= height ? { width: side } : { height: side })
-  const { uri } = await (await work.renderAsync()).saveAsync({ compress: 0.85, format: SaveFormat.JPEG })
+  const t0 = Date.now(); console.log('PIC start', width, height)
+  const drawn = await work.renderAsync(); console.log('PIC drawn', Date.now() - t0)
+  const { uri } = await drawn.saveAsync({ compress: 0.85, format: SaveFormat.JPEG }); console.log('PIC saved', Date.now() - t0)
   return { uri, name: 'photo.jpg', type: 'image/jpeg' }
 }
 // A photo the phone never finishes drawing must end in a message, not in nothing.
 const inTime = <X,>(work: Promise<X>) => {
   let timer: ReturnType<typeof setTimeout>
-  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('photo took too long')), 60000) })]).finally(() => clearTimeout(timer))
+  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('photo took too long')), 900000) })]).finally(() => clearTimeout(timer))
 }
 // A still from the start of a video, shown until it plays.
 export const coverOf = async (still: VideoThumbnail) => ({ ...(await jpeg(still, still.width, still.height, 900)), name: 'cover.jpg' })

@@ -1,40 +1,28 @@
 appId: host.exp.Exponent
 ---
-# Opened and closed a few times: the first opening is too slow on the build machine to see it move.
-- repeat:
-    times: 3
-    commands:
-      - tapOn: "Instagram"
-      - extendedWaitUntil: {visible: "שמור שינויים", timeout: 6000, optional: true}
-      - tapOn: {point: "50%,8%"}
-      - extendedWaitUntil: {notVisible: "שמור שינויים", timeout: 6000, optional: true}
-- tapOn: "WhatsApp"
-- extendedWaitUntil: {visible: "שמור שינויים", timeout: 6000, optional: true}
-- takeScreenshot: t21-open
-- inputText: "0501234567"
-- tapOn: "שמור שינויים"
-- extendedWaitUntil: {notVisible: "שמור שינויים", timeout: 8000, optional: true}
-- tapOn: "WhatsApp"
-- extendedWaitUntil: {visible: "שמור שינויים", timeout: 6000, optional: true}
-- takeScreenshot: t22-again
-- eraseText: 15
-- tapOn: "שמור שינויים"
-- extendedWaitUntil: {notVisible: "שמור שינויים", timeout: 8000, optional: true}
-- tapOn: "WhatsApp"
-- extendedWaitUntil: {visible: "שמור שינויים", timeout: 6000, optional: true}
-- takeScreenshot: t25-empty
-- tapOn: {point: "50%,8%"}
-- extendedWaitUntil: {notVisible: "שמור שינויים", timeout: 6000, optional: true}
-- tapOn: {text: "הגדרות", optional: true}
-- extendedWaitUntil: {visible: "התראות.*", timeout: 6000, optional: true}
-- tapOn: {text: "התראות.*", optional: true}
-- extendedWaitUntil: {visible: "עדכן אותי באימייל", timeout: 6000, optional: true}
-- tapOn: {point: "9%,47%"}
-- waitForAnimationToEnd: {timeout: 3000}
-- takeScreenshot: t26-settings
-- tapOn: {text: "חזור", optional: true}
-- waitForAnimationToEnd: {timeout: 3000}
-- takeScreenshot: t27-leave
-- tapOn: {text: "לצאת בלי לשמור", optional: true}
-- waitForAnimationToEnd: {timeout: 3000}
-- takeScreenshot: t28-left
+- waitForAnimationToEnd:
+    timeout: 4000
+- swipe: {start: '50%,70%', end: '50%,55%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: {text: 'פוסט חדש', optional: true}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t06-first
+- tapOn: {point: '50%,12%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: {text: 'פוסט חדש', optional: true}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t07-menu
+- tapOn: {text: 'בחירה מהתמונות|מהתמונות.*|.*גלריה.*', optional: true}
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: t08-library
+- tapOn: {point: '83%,45%'}
+- tapOn: {point: '50%,45%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t09-chosen
+- tapOn: {text: 'Add|הוסף|הוספה|Done', optional: true}

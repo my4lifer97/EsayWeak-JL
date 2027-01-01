@@ -4,14 +4,14 @@ name: Expo app
 # with made-up data (.github/expo-preview). It signs nothing and sends nothing to Apple or Expo.
 on:
   push:
-    branches: [expo-app]
+    branches: [feed-check]
     paths: ['mobile/**', '.github/expo-preview/**', '.github/workflows/expo.yml']
 
 permissions:
   contents: write # only for the pictures' own branch, below
 
 concurrency:
-  group: expo-pictures
+  group: feed-pictures
   cancel-in-progress: true
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15, macos-15-intel]
+        mac: [macos-15]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     defaults:
@@ -30,7 +30,7 @@ jobs:
       EXPO_PUBLIC_API_URL: http://localhost:4400
       EXPO_NO_TELEMETRY: '1'
       # Only the screens whose address matches; empty for all of them.
-      EXPO_PUBLIC_TOUR_ONLY: ''
+      EXPO_PUBLIC_TOUR_ONLY: '^/account/home'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,7 +68,8 @@ jobs:
             if ! ls shots | grep -q '^[0-9]' && [ $((i % 6)) = 1 ]; then
               [ $i -gt 40 ] && break
               xcrun simctl io booted screenshot --type=jpeg "shots/z-wait-$i.jpg" > /dev/null || true
-              (xcrun simctl openurl booted 'exp://127.0.0.1:8081?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1' >> expo.log 2>&1 || true) &
+              (xcrun simctl openurl booted 'exp://127.0.0.1:8081?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1' >> expo.log 2>&1 || true; echo "opened $i" >> expo.log) &
+              (sleep 20; xcrun simctl io booted screenshot --type=jpeg "shots/z-open-$i.jpg" > /dev/null 2>&1 || true) &
             fi
             sleep 6
           done
@@ -76,21 +77,23 @@ jobs:
             curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o /tmp/maestro.zip && unzip -q /tmp/maestro.zip -d /tmp || true
             export JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$JAVA_HOME_17_arm64}}
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-            [ -z "$EXPO_PUBLIC_TOUR_ONLY" ] && (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
             curl -s 'http://localhost:4400/next?to=/admin/business'; sleep 8
-            xcrun simctl io booted recordVideo --codec=h264 --force shots/taps.mp4 > /dev/null 2>&1 & rec=$!
-            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 600; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-owner.yaml >> taps.txt 2>&1) || true
-            kill -INT $rec; wait $rec || true
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 1300; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-owner.yaml >> taps.txt 2>&1) || true
+            pkill -f maestro || true; uptime >> shots/taps.txt
+            for i in $(seq 1 30); do grep -q 'PIC sheet' expo.log && break; sleep 10; done; sleep 5; uptime >> shots/taps.txt
+            xcrun simctl io booted screenshot --type=jpeg shots/t10-new.jpg > /dev/null || true
             ls /tmp/maestro >> shots/taps.txt 2>&1 || true
             find ~/.maestro shots -name 't[0-9]*.png' -exec cp {} shots/ \; 2>/dev/null || true
             for f in shots/t*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done
           fi
           xcrun simctl io booted screenshot --type=jpeg shots/z-last.jpg > /dev/null || true
+          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -20 > shots/crashes.txt; f=$(ls -t ~/Library/Logs/DiagnosticReports/Expo* 2>/dev/null | head -1); [ -n "$f" ] && head -c 60000 "$f" >> shots/crashes.txt
           cat install.log expo.log > shots/expo.txt; cat server.log >> shots/expo.txt
           sips -Z 1000 shots/*.jpg > /dev/null
       - name: Keep the pictures on their own branch (expo-pictures, replaced every time)
         if: always()
         run: |
-          cd shots && git init -q -b expo-pictures && git add .
+          cd shots && git init -q -b feed-pictures && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pictures of the Expo app, made-up data"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" expo-pictures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" feed-pictures

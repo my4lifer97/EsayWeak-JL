@@ -6,15 +6,15 @@ const log=process.stdout
 const now=new Date(),iso=(m)=>new Date(now-m*6e4).toISOString(),day=(n)=>new Date(+now+n*864e5).toISOString().slice(0,10)
 const info=D['/api/cedar/info'],items=D['/api/admin/items'],appts=D['/api/admin/appointments'],mine=D['/api/customer/appointments']
 Object.assign(info,{followerCount:128,ratingCount:12,ratingAverage:4.7,acceptsBookings:true,takesMessages:true,instagram:'cedar.barbers',publicWhatsApp:'+972500000000',businessTypeKey:'barber',postCount:4,latitude:32.8,longitude:35})
-D['/api/admin/settings'].coverPhoto=null
-Object.assign(D['/api/admin/settings'],{instagram:'cedar.barbers',publicWhatsApp:'+972500000000',chatbotInquiryEnabled:true})
+Object.assign(D['/api/admin/settings'],{instagram:'cedar.barbers',publicWhatsApp:'+972500000000',chatbotInquiryEnabled:true,postComments:true})
 {const P=D['/api/admin/schedule/presets'],u=P[0];P.push({...u,id:'eid1',name:'eid',isDefault:false,days:u.days.map(d=>({...d,isActive:true,startTime:'10:00',endTime:'16:00'}))})
 D['/api/admin/schedule/preset-schedule']={schedule:{id:'ps1',presetId:'eid1',presetName:'eid',startDate:day(+(process.env.EID||1)),endDate:day(9),applied:false}}
 Object.assign(D['/api/admin/settings'],{contactCodes:true,publicWhatsApp:null,instagram:null,city:'חיפה',latitude:32.8,longitude:35})}
 D['/api/admin/appointments'].push({...appts[1],id:'t1',date:day(0),startTime:'16:00',endTime:'16:30',status:'CONFIRMED',pendingCancellationApproval:false,item:items[2],price:80,notes:'קצר בצדדים בבקשה'},{...appts[1],id:'t2',date:day(0),startTime:'17:30',endTime:'18:15',status:'CONFIRMED',pendingCancellationApproval:false,item:items[3],price:110,customer:{id:'c9',name:'דנה',familyName:'לוי',phone:'+972500000009'}})
 mine.push({...mine[0],id:'m1',cancelToken:'m1',date:day(2),startTime:'11:30',endTime:'12:00',status:'CONFIRMED',item:{...items[2]},takesMessages:true})
-const posts=[0,1,2,3].map((i)=>({id:'p'+i,isVideo:false,url:'/api/uploads/posts/x/'+i+'.jpg',coverUrl:null,caption:['תספורת חדשה לחג','לפני ואחרי','המספרה בבוקר',''][i],createdAt:iso(200+i*3000),pinned:i===0}))
-const feed=posts.map((p,i)=>({...p,businessSlug:i%2?'cedar':'happypaws',businessName:i%2?'Cedar Barbers':'Happy Paws',logo:null}))
+const posts=[0,1,2,3].map((i)=>({likeCount:i+4,liked:false,commentCount:2,commentsOpen:true,id:'p'+i,isVideo:false,url:'/api/uploads/posts/x/'+i+'.jpg',coverUrl:null,caption:['תספורת חדשה לחג','לפני ואחרי','המספרה בבוקר',''][i],createdAt:iso(200+i*3000),pinned:i===0}))
+const feed=posts.map((p,i)=>({...p,businessSlug:i%2?'cedar':'happypaws',businessName:i%2?'Cedar Barbers':'Happy Paws',logo:null,likeCount:i*3+2,liked:i===1,commentCount:2,commentsOpen:true}))
+feed.splice(1,0,{...feed[1],id:'v1',isVideo:true,url:'/api/uploads/posts/x/9.mp4',coverUrl:'/api/uploads/posts/x/2.jpg',caption:'סרטון חדש'})
 const biz=[...D['/api/businesses/followed']]
 if(!biz.some(b=>b.slug==='cedar'))biz.push({slug:'cedar',name:'Cedar Barbers',description:info.description,logo:null,language:'HE',isFollowed:true,businessTypeKey:'barber',city:'חיפה',ratingAverage:4.7,ratingCount:12,followerCount:128})
 const others=[...biz,{...biz[0],slug:'glow',name:'סטודיו גלואו',description:'טיפולי פנים וציפורניים',businessTypeKey:'beauty-salon',city:'נתניה',isFollowed:false,ratingAverage:4.9,ratingCount:31,followerCount:212},{...biz[0],slug:'fixit',name:'מוסך הצפון',description:'טיפולים שוטפים לרכב',businessTypeKey:'auto',city:'עכו',isFollowed:false}]
@@ -27,7 +27,8 @@ const reviews=[{id:'r1',rating:5,comment:'שירות מעולה, ממליץ בח
 const R=[
  [/^\/api\/uploads|\/attachments?\/|\/photo$/,null],
  [/customer\/appointments$/,(q)=>{const f=q.get('filter');return f==='upcoming'?mine.filter(a=>a.date>=day(0)&&/CONF|PEND/.test(a.status)):f==='past'?mine.filter(a=>a.date<day(0)||!/CONF|PEND/.test(a.status)):mine}],
- [/customer\/feed$/,()=>feed],[/customer\/notifications$/,()=>[n('n1','reminder','תזכורת לתור','מחר ב-11:30, תספורת',10,['coming','move','cancel']),n('n2','moved','התור הוזז','מיום שלישי ליום חמישי ב-11:30',80,['move','cancel']),n('n3','cancelled','התור בוטל','התור ביום ראשון בוטל',5000,['again'],{over:true})]],
+ [/customer\/feed$/,(q)=>{const b=q.get('before')||'',k=b?+b.slice(-4,-1)+1:0;return k>3?[]:Array.from({length:10},(_,i)=>({...feed[i%5],id:'k'+k+'-'+i,caption:'פוסט '+(k*10+i+1),...(k===0&&i===0&&{moreUrls:['/api/uploads/posts/x/2.jpg','/api/uploads/posts/x/3.jpg']}),createdAt:'2026-12-3'+(1-(k>1))+'T1'+k+':00:00.00'+String(k).padStart(1,'0')+'Z'}))}],
+ [/posts\/[^/]+\/comments$/,()=>({open:true,hasMore:false,items:[{id:'c1',name:'דנה ל.',fromBusiness:false,text:'איזה יופי!',createdAt:iso(5),mine:true},{id:'c2',name:'Cedar Barbers',fromBusiness:true,text:'תודה רבה',createdAt:iso(50),mine:false}]})],[/customer\/notifications$/,()=>[n('n1','reminder','תזכורת לתור','מחר ב-11:30, תספורת',10,['coming','move','cancel']),n('n2','moved','התור הוזז','מיום שלישי ליום חמישי ב-11:30',80,['move','cancel']),n('n3','cancelled','התור בוטל','התור ביום ראשון בוטל',5000,['again'],{over:true})]],
  [/admin\/app-notifications$/,()=>[{...n('n1','booked','תור חדש','דנה לוי קבעה תספורת וזקן, היום ב-17:30',10,['move','cancel']),name:'דנה לוי',chatId:'a9',appointmentId:'t2'},{...n('n2','cancelAsked','בקשה לביטול','Adam Cohen רוצה לבטל את התור של מחר ב-10:00',90,['decide']),name:'Adam Cohen',chatId:'a3',appointmentId:'zz7'}]],
  [/unread-count$/,()=>({count:2,notices:1})],
  [/customer\/chats$/,()=>[{businessSlug:'cedar',businessName:'Cedar Barbers',logo:null,lastText:'כן, ב-17:30 פנוי. לשמור לך?',lastFromOwner:true,lastHasFile:false,lastAt:iso(55),unread:2,talk:'open'},{businessSlug:'happypaws',businessName:'Happy Paws',logo:null,lastText:'השיחה הסתיימה',lastFromOwner:true,lastHasFile:false,lastAt:iso(4000),unread:0,talk:'none'}]],
@@ -64,10 +65,10 @@ http.createServer((req,res)=>{
  if(p==='/next'){const to=u.searchParams.get('to');const say=to?{}:{to:next};next=to||null;return res.end(JSON.stringify(say))}
  if(p==='/shot'){require('child_process').execFile('xcrun',['simctl','io','booted','screenshot','--type=jpeg','shots/'+u.searchParams.get('name').replace(/[^a-z0-9-]/g,'')+'.jpg'],()=>res.end('{}'));return}
  if(p.startsWith('/api')){
+  if(p.endsWith('.mp4')){const f=__dirname+'/v.mp4',n=fs.statSync(f).size,m=/bytes=(\d+)-(\d*)/.exec(req.headers.range||''),a=m?+m[1]:0,z=m&&m[2]?Math.min(+m[2],n-1):n-1;res.writeHead(m?206:200,{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':z-a+1,...(m&&{'Content-Range':`bytes ${a}-${z}/${n}`})});return fs.createReadStream(f,{start:a,end:z}).pipe(res)}
   if(/\/api\/uploads|\/attachment|\/files?\//.test(p)){res.setHeader('Content-Type','image/jpeg');return fs.createReadStream(__dirname+'/'+(parseInt(p.match(/(\d+)\D*$/)?.[1]||'1')%4)+'.jpg').pipe(res)}
-  const hit=(req.method==='GET'||/near|map|otp$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:{}
+  const hit=(req.method==='GET'||/near|map|otp$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:/\/like$/.test(p)?{likeCount:3}:{}
   if(v===undefined){log.write('MISSING '+req.method+' '+p+'\n');res.statusCode=404;v={error:'missing'}}
-  if(p==='/api/admin/settings/cover')info.coverPhoto=D['/api/admin/settings'].coverPhoto=req.method==='POST'?'/api/uploads/covers/2.jpg':null
   let b='';req.on('data',c=>b+=c).on('end',()=>{if(req.method==='PATCH'&&p==='/api/admin/settings')Object.assign(D[p],JSON.parse(b));log.write(req.method+' '+req.url+' '+b.slice(0,400)+'\n');res.setHeader('Content-Type','application/json');res.setHeader('x-total-count',Array.isArray(v)?v.length:0);res.end(JSON.stringify(v))});return}
  let f=path.join(dir,p);if(!f.startsWith(path.resolve(dir))||!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html')
  res.setHeader('Content-Type',T[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res)
