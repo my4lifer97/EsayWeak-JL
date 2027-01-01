@@ -94,11 +94,11 @@ export function Head({ lang, title, back, big, right }: { lang: string; title?: 
   )
 }
 
-// The top of each side's first tab: a greeting, the language and the theme. It shrinks once scrolled.
-export function Hello({ low, lang, onLang, name, first, mark, start }: { low: boolean; lang: string; onLang: (l: string) => void; name: string; first: string; mark: ReactNode; start?: ReactNode }) {
+// The top of each side's first tab: the picture, a greeting, the language and the theme. The words shrink once scrolled.
+export function Hello({ low, lang, onLang, name, first, start }: { low: boolean; lang: string; onLang: (l: string) => void; name: string; first: string; start: ReactNode }) {
   return (
     <V c="flex items-center gap-3 px-5 py-3 min-h-[76px]">
-      {start ?? (low && mark)}
+      {start}
       <View style={{ flex: 1, minWidth: 0 }}>{low ? <T c="truncate font-semibold">{greeting(lang)}, {first}</T>
         : <><T c="a-mu truncate">{greeting(lang)}</T><T c="truncate text-[21px] leading-tight font-bold">{name}</T></>}</View>
       <LangPill value={lang} onChange={onLang} />

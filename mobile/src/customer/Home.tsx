@@ -25,7 +25,7 @@ export default function Home() {
     foot: feed.isFetchingNextPage ? <Loading pad lang={lang} /> : null,
   })
   return (
-    <Screen tabbed list={list} head={(low) => <Hello low={low} lang={lang} onLang={setLang} name={user?.name ?? ''} first={user?.name ?? ''} mark={<Logo s={30} />}
+    <Screen tabbed list={list} head={(low) => <Hello low={low} lang={lang} onLang={setLang} name={user?.name ?? ''} first={user?.name ?? ''}
       start={<B label={tr(lang, 'me')} onPress={() => go('/account/me')}><Avatar name={user?.name ?? ''} s={46} /></B>} />}>
       {/* Only for someone new: whoever has booked before wants their booking at the top. */}
       {!isLoading && !failed && places.length === 0 && (
