@@ -1,0 +1,117 @@
+Starting project at /Users/runner/work/EsayWeak-JL/EsayWeak-JL/mobile
+Using src/app as the root directory for Expo Router.
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+› Opening exp://127.0.0.1:8090?__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1 on iPhone 16 Pro
+- Fetching Expo Go
+- Installing Expo Go on iPhone 16 Pro
+› Opening the iOS simulator, this might take a moment.
+Starting project at /Users/runner/work/EsayWeak-JL/EsayWeak-JL/mobile
+Using src/app as the root directory for Expo Router.
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+Waiting on http://localhost:8081
+
+Logs for your project will appear below.
+iOS Bundled 77441ms node_modules/expo-router/entry.js (3134 modules)
+iOS Bundled 540ms node_modules/expo-router/entry.js (1 module)
+ WARN  expo-notifications: Android Push notifications (remote notifications) functionality provided by expo-notifications was removed from Expo Go with the release of SDK 53. Use a development build instead of Expo Go. Learn more at https://docs.expo.dev/develop/development-builds/introduction/.
+ WARN  `expo-notifications` functionality is not fully supported in Expo Go:
+We recommend you instead use a development build to avoid limitations. Learn more: https://expo.fyi/dev-client.
+ WARN  Require cycle: src/owner/Hours.tsx -> src/owner/SpecialHours.tsx -> src/owner/Hours.tsx
+
+Require cycles are allowed, but can result in uninitialized values. Consider refactoring to remove the need for a cycle.
+ WARN  No style: on ( on)
+GET /api/admin/settings 
+GET /api/customer/appointments?filter=all 
+GET /api/businesses/followed 
+GET /api/customer/feed?take=10 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/customer/chats/unread-count 
+GET /api/customer/appointments?filter=all 
+GET /api/admin/posts 
+GET /api/cedar/info 
+GET /api/business-types 
+GET /api/admin/app-chats/unread-count 
+GET /api/admin/settings 
+GET /api/admin/items 
+GET /api/admin/schedule 
+GOT POST 42972
+GET /api/admin/app-chats/unread-count 
+GET /api/admin/app-chats/unread-count 
+GET /api/admin/app-chats/unread-count 
+GET /api/admin/app-chats/unread-count 
+GET /api/admin/app-chats/unread-count 
+RELEASE false true
+GOT POST 42972
+GET /api/admin/app-chats/unread-count 
+RELEASE true true
+GET /api/cedar/info 
+GET /api/admin/posts 
+GET /api/admin/app-chats/unread-count 
+GET /api/admin/app-chats/unread-count 

@@ -1,0 +1,60 @@
+Running on iPhone 16 Pro - iOS 26.2 - 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
+ > Flow taps
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (50%,70%) to (50%,55%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (50%,75%) to (50%,45%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (50%,75%) to (50%,50%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t00-place... COMPLETED
+Swipe from (85%,30%) to (10%,30%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (85%,30%) to (10%,30%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (85%,30%) to (10%,30%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (85%,30%) to (10%,30%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t01-third... COMPLETED
+Tap on point (30%,35%)... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t02-full... COMPLETED
+Swipe from (15%,40%) to (90%,40%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t03-second... COMPLETED
+Swipe from (40%,65%) to (40%,20%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t10-next... COMPLETED
+Swipe from (40%,65%) to (40%,20%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t11-next2... COMPLETED
+Swipe from (40%,25%) to (40%,70%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t12-before... COMPLETED
+Tap on (Optional) "Back"... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t04-card... COMPLETED
+Running on iPhone 16 Pro - iOS 26.2 - 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
+ > Flow taps-owner
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (50%,70%) to (50%,55%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (50%,75%) to (50%,25%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t05-sending... COMPLETED
+Run ${http.get('http://localhost:4400/release?ok=0')}... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t06-failed... COMPLETED
+Tap on point (50%,53%)... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t07-menu... COMPLETED
+Tap on (Optional) "Try again|ניסיון נוסף"... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t08-again... COMPLETED
+Run ${http.get('http://localhost:4400/release?ok=1')}... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t09-there... COMPLETED
+18:19  up 17 mins, 1 user, load averages: 793.05 782.90 526.85
+bin
+lib
