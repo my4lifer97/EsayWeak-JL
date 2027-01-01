@@ -44,7 +44,7 @@ export default function Hub() {
   const tab = TABS.find(([k]) => k === wanted)?.[0] ?? 'posts'
   const show = (k: string) => { localStorage.setItem(TAB, k); put({ tab: k }) }
   const { box, body, down, low } = useToPosts(show)
-  const post = (at: At) => { show('posts'); setAdding(at) }, asked = useCallback(() => setAdding(null), [])
+  const post = (at: At) => { show('posts'); setAdding(at) }, asked = useCallback(() => setAdding(null), []), talked = () => put({ comments: undefined })
   const placed = !!s && (!!s.city || !!s.addressLine || !!s.mapUrl || s.latitude != null)
   const reach = (icon: IconName, label: string, on: boolean, what: Edit) => (
     <View>
@@ -91,7 +91,7 @@ export default function Hub() {
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
       <View style={low} onLayout={(e) => { body.current = e.nativeEvent.layout.y }}><Body pt={16}>
-        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} onAsked={asked} onShared={down} />}
+        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} talk={q.comments} onTalk={talked} adding={adding} onAsked={asked} onShared={down} />}
         {tab === 'services' && <ServicesTab lang={lang} type={b?.businessTypeKey} />}
         {tab === 'tools' && <Tools lang={lang} />}
       </Body></View>
@@ -183,6 +183,7 @@ function Tools({ lang }: { lang: string }) {
     { icon: 'user', tile: C.green, title: 'custs', sub: 'subCust', end: customers?.length || undefined, to: '/admin/customers' },
     { icon: 'clock', tile: C.blue, title: 'hoursT', sub: 'subSched', to: '/admin/schedule' },
     { icon: 'repeat', tile: C.pink, title: 'calLegendRecurring', sub: 'subRec', to: '/admin/recurring' },
+    { icon: 'list', tile: C.blue, title: 'sumT', sub: 'sumS', to: '/admin/summary' },
     { icon: 'star', tile: C.gold, title: 'reviews', sub: 'subRev', to: '/admin/reviews' },
     { icon: 'gear', title: 'settings', sub: 'subSet', to: '/admin/settings' },
   ]

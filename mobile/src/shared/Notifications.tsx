@@ -43,7 +43,7 @@ export default function Notifications({ side }: { side: Side }) {
   useEffect(() => { if (!focused) setFresh([]) }, [focused])
 
   function open(n: Notification) {
-    if (side === 'owner') go(n.appointmentId ? `/admin/appointments/${n.appointmentId}` : `/admin/app-chats/${n.chatId}`)
+    if (side === 'owner') go(n.appointmentId ? `/admin/appointments/${n.appointmentId}` : n.url ?? `/admin/app-chats/${n.chatId}`)
     else go(n.appointmentId ? `/account/bookings/${n.appointmentId}` : n.url ?? `/${n.chatId}`)
   }
   const [busy, setBusy] = useState(false)

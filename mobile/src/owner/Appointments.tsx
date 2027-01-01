@@ -2,10 +2,11 @@ import { Fragment, useEffect, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { apiError } from '../lib/apiError'
 import { useAuth } from '../lib/auth'
 import { itemName } from '../lib/i18n'
 import { call } from '../lib/native'
-import { B, Body, Chips, H2, Head, Icon, LoadFailed, Loading, ltr, Photo, Pop, Quiet, Row, Screen, Search, StatusBadge, T, useGo, usePut, useQ, V, type At } from '../kit/ui'
+import { B, Body, Chips, H2, Head, Icon, LoadFailed, Loading, ltr, Photo, Pop, Quiet, Row, Screen, Search, StatusBadge, T, toast, useGo, usePut, useQ, V, type At } from '../kit/ui'
 import { Ticket } from '../customer/parts'
 import { meta } from '../customer/Storefront'
 import { tr } from '../strings'
@@ -101,7 +102,15 @@ function Detail({ a, lang }: { a: OwnerAppt; lang: string }) {
   const { data: settings } = useSettings()
   const status = statusOf(a), asked = status === 'CANCELLATION_PENDING', open = a.status === 'CONFIRMED', decide = useQ().decide
   const [sheet, setSheet] = useState<'move' | 'cancel' | null>(decide && asked ? 'cancel' : null)
-  const message = useMessage(a.customer, lang)
+  const message = useMessage(a.customer, lang), go = useGo(), [busy, setBusy] = useState(false)
+  async function mark(noShow: boolean) {
+    setBusy(true)
+    try {
+      await api.put(`/admin/appointments/${a.id}/no-show`, { noShow })
+      await Promise.all([['appointments'], ['owner-customers'], ['month']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      toast(tr(lang, 'savedT'))
+    } catch (err) { toast(apiError(err) ?? tr(lang, 'failedToSave')) } finally { setBusy(false) }
+  }
   function done() { setSheet(null); for (const key of ['appointments', 'notifications']) void queryClient.invalidateQueries({ queryKey: [key] }) }
   return (
     <Body>
@@ -115,8 +124,10 @@ function Detail({ a, lang }: { a: OwnerAppt; lang: string }) {
         <Row icon="phone" title={tr(lang, 'call')} end={ltr(a.customer.phone)} onPress={() => call(a.customer.phone)} />
       </V>
       {a.notes && <V c="a-card"><T c="a-mu mb-1">{tr(lang, 'notesLabel')}</T><T auto>{a.notes}</T></V>}
+      {!!a.ownerNotes && <B c="a-card" onPress={() => go(`/admin/customers/${a.customer.id}`)}><T c="a-mu mb-1">{tr(lang, 'privT')}</T><T auto>{a.ownerNotes}</T></B>}
       {a.photoUrl && <V c="a-card"><T c="font-semibold mb-3">{tr(lang, 'referencePhoto')}</T><Photo url={a.photoUrl} h={height * 0.5} contain label={tr(lang, 'referencePhoto')} /></V>}
       {open && <B c={`a-btn lg ${asked ? '' : 'danger'}`} onPress={() => setSheet('cancel')}>{tr(lang, asked ? 'decide' : 'cancelAppointment')}</B>}
+      {a.status === 'COMPLETED' && a.noShow !== undefined && <V c="gap-2"><B c="a-btn lg soft" disabled={busy} onPress={() => void mark(!a.noShow)}>{tr(lang, a.noShow ? 'noShowUndo' : 'noShowDo')}</B><T c="a-mu text-center">{tr(lang, 'noShowS')}</T></V>}
       {message.sheet}
       {sheet === 'move' && <Reschedule lang={lang} appointmentId={a.id} itemId={a.item.id} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === 'cancel' && <CancelOptions lang={lang} appointmentId={a.id} waitlistEnabled={settings?.waitlistEnabled ?? false} onClose={() => setSheet(null)} onDone={done} />}

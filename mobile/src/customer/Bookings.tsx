@@ -8,7 +8,7 @@ import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
 import { Area, B, Body, Chips, Count, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Photo, Quiet, Row, Screen, Search, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At } from '../kit/ui'
 import { tr } from '../strings'
-import { dots } from '../util'
+import { cutText, dots } from '../util'
 import { AddToCalendar } from './AddToCalendar'
 import { isOpen, useBookings, useBusiness, useBusinesses, type Appointment } from './data'
 import { search } from './findBusiness'
@@ -145,12 +145,12 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
   const [note, setNote] = useState(appt.notes ?? '')
   const { b, url, busy, run, open: setSheet, sheets } = useBookingChange(appt, lang)
   const [ways, setWays] = useState<At | null>(null)
-  const confirmed = appt.status === 'CONFIRMED'
+  const confirmed = appt.status === 'CONFIRMED', late = confirmed && appt.canChange === false, cut = appt.cancelHoursBefore
   return (
     <Body>
       <Ticket date={appt.date} time={appt.startTime} title={appt.businessName} sub={dots(itemName(appt.item, lang), meta(appt.item, lang))} status={appt.status} off={!isOpen(appt)} lang={lang} />
       <V c="a-rows">
-        {confirmed && appt.canBook !== false && <Row icon="cal" title={tr(lang, 'rescheduleAppointment')} onPress={() => setSheet('move')} />}
+        {confirmed && !late && appt.canBook !== false && <Row icon="cal" title={tr(lang, 'rescheduleAppointment')} onPress={() => setSheet('move')} />}
         {appt.takesMessages !== false && <Row icon="chat" title={tr(lang, 'message')} onPress={() => go(`/account/chats/${appt.businessSlug}`)} />}
         {b && hasPlace(b) && <Row icon="pin" title={tr(lang, 'directions')} onPress={setWays} />}
         {confirmed && <AddToCalendar row date={appt.date} start={appt.startTime} end={appt.endTime} item={appt.item} business={appt.businessName} place={[b?.addressLine, b?.city].filter(Boolean).join(', ')} lang={lang} />}
@@ -167,7 +167,8 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
         <PhotoPick slug={appt.businessSlug} item={appt.item} lang={lang} title={tr(lang, 'changePhoto')} value={{ gallery: appt.item.galleryPhotos?.find((p) => p.url === appt.photoUrl)?.id }}
           onChange={(v) => void run(() => customerApi.patch(`${url}/photo`, v.gallery ? { galleryPhotoId: v.gallery } : { customerPhotoUrl: v.upload }), tr(lang, 'photoAdded'))} />
       )}
-      {confirmed && <B c="a-btn danger lg" onPress={() => setSheet('cancel')}>{tr(lang, 'cancelAppointment')}</B>}
+      {confirmed && !!cut && <T c="a-mu px-1">{tr(lang, late ? 'cutOver' : 'cutNote').replace('{t}', cutText(cut, lang))}</T>}
+      {confirmed && !late && <B c="a-btn danger lg" onPress={() => setSheet('cancel')}>{tr(lang, 'cancelAppointment')}</B>}
       {appt.status === 'COMPLETED' && <B c="a-btn lg" onPress={() => go(`/${appt.businessSlug}#reviews`)}>{tr(lang, 'leaveReview')}</B>}
       {!isOpen(appt) && <B c="a-btn lg soft" onPress={() => go(`/${appt.businessSlug}/book?itemId=${appt.item.id}`)}>{tr(lang, 'again')}</B>}
       {sheets}

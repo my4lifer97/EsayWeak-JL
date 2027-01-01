@@ -61,9 +61,10 @@ export function useSeen(first = '') {
 }
 
 // `own`: the owner looking at their own posts.
-type ViewProps = { posts: Post[]; at: string; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; onClose: () => void; onBook?: () => void; foot?: ReactNode; tools?: (p: Post) => ReactNode }
+// `talk`: the post whose comments open at once.
+type ViewProps = { posts: Post[]; at: string; talk?: string; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; onClose: () => void; onBook?: () => void; foot?: ReactNode; tools?: (p: Post) => ReactNode }
 export function PostView(props: ViewProps) { return <Portal onClose={props.onClose}><Viewer {...props} /></Portal> }
-function Viewer({ posts, at, slug, own, name, logo, lang, onClose, onBook, foot, tools }: ViewProps) {
+function Viewer({ posts, at, talk, slug, own, name, logo, lang, onClose, onBook, foot, tools }: ViewProps) {
   const C = useColors(), { rtl, sat, sab } = useEnv()
   const [muted, setMuted] = useState(false)
   const { seen, watch } = useSeen(at)
@@ -76,7 +77,7 @@ function Viewer({ posts, at, slug, own, name, logo, lang, onClose, onBook, foot,
       <FlatList ref={list} data={posts} extraData={[seen, muted, full.key]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
         initialNumToRender={start + 2} windowSize={5} viewabilityConfig={watch.viewabilityConfig} onViewableItemsChanged={watch.onViewableItemsChanged}
         onLayout={() => { if (start) setTimeout(() => list.current?.scrollToIndex({ index: start, animated: false }), 50) }} onScrollToIndexFailed={(e) => { setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 200) }}
-        renderItem={({ item: p }) => <PostCard post={p} slug={slug} own={own} name={name} logo={logo} lang={lang} on={seen === p.id} muted={muted} onMute={() => setMuted(!muted)} tools={tools?.(p)} full={full} />} />
+        renderItem={({ item: p }) => <PostCard post={p} slug={slug} own={own} talking={talk === p.id} name={name} logo={logo} lang={lang} on={seen === p.id} muted={muted} onMute={() => setMuted(!muted)} tools={tools?.(p)} full={full} />} />
       {full.node}
       {foot && <V c="px-5 pt-3" s={{ paddingBottom: 14 + sab, backgroundColor: C.surface }}>{foot}</V>}
     </View>
@@ -106,11 +107,11 @@ function useActions(p: Post, slug: string, name: string, lang: string, own?: boo
 
 // One post: whose it is, its photos and videos, likes and comments, and what was written about it. A tap on the picture
 // opens it over the whole screen (`full`, from useFull).
-export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName, onBook, full }: {
-  post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void; onBook?: () => void; full: Full
+export function PostCard({ post: p, slug, own, talking = false, name, logo, lang, on, muted, onMute, tools, onName, onBook, full }: {
+  post: Post; slug: string; own?: boolean; talking?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void; onBook?: () => void; full: Full
 }) {
   const max = useWindowDimensions().height * 0.6, env = useEnv()
-  const { like, twice, share } = useActions(p, slug, name, lang, own), [talk, setTalk] = useState(false)
+  const { like, twice, share } = useActions(p, slug, name, lang, own), [talk, setTalk] = useState(talking)
   const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
   const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{bdi(name)}</T><T c="a-mu">{bdi(formatDay(new Date(p.createdAt), lang, 'short'))}</T></V></>
   const count = (n: number) => n > 0 && <T c="font-semibold text-[15px]">{n}</T>

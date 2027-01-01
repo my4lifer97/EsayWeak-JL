@@ -143,7 +143,7 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
 
 export const ICONS: Record<string, IconName> = {
   asksCancel: 'help', cancelDeclined: 'cal', coming: 'check', reminderTomorrow: 'bell', reminderSoon: 'bell', slotOpen: 'wait',
-  customerMoved: 'swap', ownerMoved: 'swap', customerCancelled: 'x', ownerCancelled: 'x', ownerCancelledSeries: 'x', cancelApproved: 'x', ownerBookedSeries: 'repeat',
+  customerMoved: 'swap', ownerMoved: 'swap', customerCancelled: 'x', ownerCancelled: 'x', ownerCancelledSeries: 'x', cancelApproved: 'x', ownerBookedSeries: 'repeat', comment: 'chat',
 }
 
 // Links can be tapped. For a customer, one to our own site (a booking link) opens that screen of the app.

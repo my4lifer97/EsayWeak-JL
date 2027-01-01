@@ -1,0 +1,35 @@
+name: Expo app tests
+
+# Tries the phone app's main ways (.github/app-tests) on its web build, with made-up data.
+on:
+  push:
+    branches: [expo-app]
+    paths: ['mobile/**', '.github/app-tests/**', '.github/expo-preview/**', '.github/workflows/expo-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_API_URL: http://localhost:4400
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run check
+        working-directory: mobile
+      - run: npx expo export -p web --output-dir "$RUNNER_TEMP/web"
+        working-directory: mobile
+      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+        working-directory: .github/app-tests
+      - run: node flows.js "$RUNNER_TEMP/web"
+        working-directory: .github/app-tests

@@ -353,7 +353,7 @@ export const Quiet = ({ children, c = 'py-10' }: { children: ReactNode; c?: stri
 export const Err = ({ children }: { children: ReactNode }) => (children ? <T role="alert" c="a-err">{children}</T> : null)
 
 const BADGE: Record<string, [string, AnyKey]> = {
-  CONFIRMED: ['ok', 'statusConfirmed'], COMPLETED: ['', 'statusCompleted'], CANCELLATION_PENDING: ['ask', 'cancellationRequestedBadge'], CANCELLED: ['off', 'statusCancelled'],
+  CONFIRMED: ['ok', 'statusConfirmed'], COMPLETED: ['', 'statusCompleted'], CANCELLATION_PENDING: ['ask', 'cancellationRequestedBadge'], CANCELLED: ['off', 'statusCancelled'], NO_SHOW: ['off', 'noShow'],
 }
 export function StatusBadge({ lang, status }: { lang: string; status: string }) {
   const [look, key] = BADGE[status] ?? BADGE.CANCELLED

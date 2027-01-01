@@ -37,6 +37,13 @@ export function greeting(lang: string) {
   return tr(lang, h >= 5 && h < 12 ? 'gm' : h >= 12 && h < 17 ? 'ga' : 'ge')
 }
 
+// The choices for the latest time to cancel, in hours before the appointment.
+export const CUTS = [1, 2, 3, 6, 12, 24, 48] as const
+export function cutText(hours: number, lang: string) {
+  const own = CUTS.find((h) => h === hours)
+  return own ? tr(lang, `cut${own}`) : tr(lang, 'cutN').replace('{n}', String(hours))
+}
+
 export type Side = 'customer' | 'owner'
 
 // Which side of the app this phone used last, so it opens there again.

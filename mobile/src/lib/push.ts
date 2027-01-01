@@ -93,7 +93,7 @@ export function newsOf(side: Side, lang: string, before: Counts, now: Counts, si
   const owner = side === 'owner'
   const fresh = more > 0 ? notices.filter((n) => n.isNew).slice(0, Math.min(more, 3)).map((n): News => ({
     title: n.title, text: n.text,
-    url: n.appointmentId ? `${owner ? '/admin/appointments' : '/account/bookings'}/${n.appointmentId}` : owner ? '/admin/notifications' : '/account/notifications',
+    url: n.appointmentId ? `${owner ? '/admin/appointments' : '/account/bookings'}/${n.appointmentId}` : owner ? n.url ?? '/admin/notifications' : '/account/notifications',
   })) : []
   const written = wrote > 0 ? talks.filter((t) => t.unread > 0 && t.lastFromOwner !== owner)
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt)).filter((t, i) => i === 0 || (i < 3 && Date.parse(t.lastAt) >= since))

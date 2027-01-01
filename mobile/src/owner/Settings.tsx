@@ -9,7 +9,7 @@ import { isIPhoneApp, openExternal } from '../lib/native'
 import { Avatar, B, Body, DarkRow, Err, Field, Form as Checked, H2, Head, Icon, LangSeg, LoadFailed, Loading, ltr, Row, Screen, Submit, T, toast, Toggle, useColors, useGo, useStartOver, useUnsaved, V } from '../kit/ui'
 import { useFilePick } from '../shared/files'
 import { tr, type AnyKey } from '../strings'
-import { rememberSide } from '../util'
+import { CUTS, cutText, rememberSide } from '../util'
 import { forgetPush } from '../lib/push'
 import { PushSwitch } from '../shared/Push'
 import ContactCode from './ContactCode'
@@ -142,6 +142,12 @@ export function BookingSettings() {
             </B>
           )
         })}
+        {v.cancelHoursBefore !== undefined && (
+          <V c="a-card gap-3">
+            <View><T c="font-medium">{tr(lang, 'cutT')}</T><T c="a-mu mt-0.5">{tr(lang, 'cutS')}</T></View>
+            <V c="a-tags">{[null, ...CUTS].map((h) => <B key={h ?? 0} c="a-tag" on={v.cancelHoursBefore === h} onPress={() => set({ cancelHoursBefore: h })}>{h === null ? tr(lang, 'cutNone') : cutText(h, lang)}</B>)}</V>
+          </V>
+        )}
       </>
     )}</Form>
   )

@@ -8,7 +8,7 @@ import { itemName } from '../lib/i18n'
 import { formatPrice } from '../lib/price'
 import { Area, B, Body, Err, Head, Icon, LoadFailed, Loading, ltr, Quiet, Screen, Sheet, T, useEnv, useGo, useQ, V } from '../kit/ui'
 import { tr } from '../strings'
-import { dots } from '../util'
+import { cutText, dots } from '../util'
 import { useBookings, useBusiness, type Business, type Item } from './data'
 import { DayPick, Ticket, Times, when } from './parts'
 import { PhotoPick, type PhotoChoice } from './PhotoPick'
@@ -131,6 +131,7 @@ function Steps({ b }: { b: Business }) {
           {ticket()}
           {item.photoMode !== 'None' && <PhotoPick slug={b.slug} item={item} lang={lang} value={photo} onChange={setPhoto} />}
           <V c="a-card"><Area label={tr(lang, 'notes')} value={notes} maxLength={500} placeholder={tr(lang, 'notesPlaceholder')} onChange={setNotes} /></V>
+          {!!b.cancelHoursBefore && <T c="a-mu px-1">{tr(lang, 'cutNote').replace('{t}', cutText(b.cancelHoursBefore, lang))}</T>}
           <Err>{error}</Err>
         </Body>
       </Screen>

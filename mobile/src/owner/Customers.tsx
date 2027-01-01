@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { apiError } from '../lib/apiError'
 import { useAuth } from '../lib/auth'
 import { itemName } from '../lib/i18n'
 import { call } from '../lib/native'
-import { Avatar, B, Badge, Body, Grid, H2, Head, Icon, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, Seg, StatusBadge, T, useGo, useQ, V } from '../kit/ui'
+import { Area, Avatar, B, Badge, Body, Grid, H2, Head, Icon, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, Seg, StatusBadge, T, toast, useGo, useQ, useUnsaved, V } from '../kit/ui'
 import { tr } from '../strings'
 import { dayName, dots } from '../util'
 import { NewAppointment } from './BookingSheets'
@@ -98,6 +99,29 @@ export function CustomerCard() {
   )
 }
 
+// What the owner writes for themselves about a customer.
+function Notes({ c, lang }: { c: OwnerCustomer; lang: string }) {
+  const client = useQueryClient(), saved = c.ownerNotes ?? ''
+  const [text, setText] = useState(saved), [busy, setBusy] = useState(false)
+  const changed = text.trim() !== saved, leaving = useUnsaved(changed, lang)
+  async function save() {
+    setBusy(true)
+    try {
+      await api.put(`/admin/customers/${c.id}/notes`, { notes: text.trim() })
+      await Promise.all([['owner-customers'], ['appointments']].map((queryKey) => client.invalidateQueries({ queryKey })))
+      toast(tr(lang, 'noteSaved'))
+    } catch (err) { toast(apiError(err) ?? tr(lang, 'failedToSave')) } finally { setBusy(false) }
+  }
+  return (
+    <V c="a-card">
+      <Area label={tr(lang, 'privT')} rows={2} value={text} maxLength={1000} onChange={setText} />
+      <T c="a-mu mt-1.5">{tr(lang, 'privS')}</T>
+      {changed && <B c="a-btn link" disabled={busy} onPress={() => void save()}>{tr(lang, 'saveNote')}</B>}
+      {leaving}
+    </V>
+  )
+}
+
 function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
   const go = useGo(), [adding, setAdding] = useState(false)
   const message = useMessage(c, lang)
@@ -113,7 +137,7 @@ function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
       <H2 c="mb-3">{title}</H2>
       <V c="a-rows">
         {all.map((a) => <Row key={a.id} titleC="font-medium" title={itemName(a.item, lang)} sub={`${dayName(a.date, lang)}, ${ltr(a.startTime)}`}
-          end={a.status === 'COMPLETED' ? undefined : <StatusBadge lang={lang} status={statusOf(a)} />} onPress={() => go(`/admin/appointments/${a.id}`)} />)}
+          end={statusOf(a) === 'COMPLETED' ? undefined : <StatusBadge lang={lang} status={statusOf(a)} />} onPress={() => go(`/admin/appointments/${a.id}`)} />)}
       </V>
     </View>
   )
@@ -122,13 +146,14 @@ function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
       <V c="items-center">
         <V c="a-ring"><Avatar name={fullName(c)} s={84} /></V>
         <T role="heading" c="mt-3 text-[22px] leading-tight font-bold text-center">{fullName(c)}</T>
-        <T c="a-mu mt-1 text-center">{dots(visitsOf(c, lang), c.lastVisit && `${tr(lang, 'lastW')} ${dayName(c.lastVisit, lang)}`)}</T>
+        <T c="a-mu mt-1 text-center">{dots(visitsOf(c, lang), c.lastVisit && `${tr(lang, 'lastW')} ${dayName(c.lastVisit, lang)}`, c.noShows ? tr(lang, 'noShowN').replace('{n}', String(c.noShows)) : null)}</T>
       </V>
       <B c="a-btn lg" onPress={() => setAdding(true)}><Icon n="plus" s={20} />{tr(lang, 'newAppointment')}</B>
       <Grid n={2} gap={12}>
         <B c="a-btn soft" onPress={() => void message.open()}><Icon n="chat" s={18} />{tr(lang, 'message')}</B>
         <B c="a-btn soft" onPress={() => call(c.phone)}><Icon n="phone" s={18} />{tr(lang, 'call')}</B>
       </Grid>
+      {c.ownerNotes !== undefined && <Notes c={c} lang={lang} />}
       {c.accountId && (
         <V c="gap-2">
           {c.blocked && <T c="a-mu text-center">{tr(lang, 'blockedO')}</T>}

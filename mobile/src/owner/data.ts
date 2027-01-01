@@ -11,6 +11,8 @@ export type OwnerAppt = {
   item: { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null }
   price: number | null; photoUrl: string | null; recurringSeriesId: string | null
   pendingCancellationApproval: boolean; attendanceStatus: string | null
+  // Missing until the server has them, here and below.
+  noShow?: boolean; ownerNotes?: string | null
 }
 export type OwnerItem = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; isBookable: boolean; galleryPhotos: { id: string; url: string }[] }
 export type Settings = {
@@ -24,7 +26,7 @@ export type Settings = {
   inquiryNotifyViaEmail: boolean; inquiryEmail: string | null
   city: string | null; addressLine: string | null; mapUrl: string | null; isListed: boolean
   // Missing until the server has them.
-  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null; postComments?: boolean; coverPhoto?: string | null
+  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null; postComments?: boolean; coverPhoto?: string | null; cancelHoursBefore?: number | null
   // The server confirms a new alert phone or email with a code.
   contactCodes?: boolean
   // The person, not the business. Missing for an account opened without a name.
@@ -43,7 +45,7 @@ const get = <T,>(url: string) => () => api.get<T>(url).then((r) => r.data)
 // The keys the website's own owner pages use, so both refresh each other.
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: get<Settings>('/admin/settings') })
 export const useServices = () => useQuery({ queryKey: ['services'], queryFn: get<OwnerItem[]>('/admin/items') })
-export type OwnerCustomer = { id: string; name: string; familyName: string; phone: string; visits: number; lastVisit: string | null; nextVisit: string | null; accountId?: string | null; blocked?: boolean }
+export type OwnerCustomer = { id: string; name: string; familyName: string; phone: string; visits: number; lastVisit: string | null; nextVisit: string | null; accountId?: string | null; blocked?: boolean; noShows?: number; ownerNotes?: string | null }
 // Missing on an older server; the screens then leave customers out.
 export const useCustomers = () => useQuery({ queryKey: ['owner-customers'], queryFn: get<OwnerCustomer[]>('/admin/customers') })
 export type Follower = { accountId: string; name: string; customerId: string | null; blocked: boolean }
@@ -67,4 +69,4 @@ export const useOwnerChats = (q = '') => useQuery({
 })
 
 export const fullName = (c: { name: string; familyName: string }) => `${c.name} ${c.familyName}`.trim()
-export const statusOf = (a: OwnerAppt) => (a.pendingCancellationApproval && a.status === 'CONFIRMED' ? 'CANCELLATION_PENDING' : a.status)
+export const statusOf = (a: OwnerAppt) => (a.pendingCancellationApproval && a.status === 'CONFIRMED' ? 'CANCELLATION_PENDING' : a.noShow ? 'NO_SHOW' : a.status)

@@ -11,7 +11,7 @@ import { useSettings, type Settings } from './data'
 const EDITABLE = ['name', 'phone', 'description', 'language', 'maxBookingsPerDay', 'maxBookingsPerWeek', 'waitlistEnabled', 'requireApprovalOnCustomerCancel',
   'cancelApprovalNotifyViaWhatsApp', 'cancelApprovalWhatsAppNumber', 'cancelApprovalNotifyViaEmail', 'cancelApprovalEmail', 'city', 'addressLine', 'mapUrl', 'isListed',
   'chatbotInquiryEnabled', 'inquiryNotifyViaWhatsApp', 'inquiryWhatsAppNumber', 'inquiryNotifyViaEmail', 'inquiryEmail',
-  'instagram', 'publicWhatsApp', 'latitude', 'longitude', 'postComments'] as const
+  'instagram', 'publicWhatsApp', 'latitude', 'longitude', 'postComments', 'cancelHoursBefore'] as const
 
 // Saves only what was changed, so nothing else in the settings can refuse it or be overwritten.
 export function useSaveSettings() {

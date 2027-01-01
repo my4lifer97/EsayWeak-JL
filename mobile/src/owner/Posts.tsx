@@ -18,7 +18,7 @@ export const useOwnPosts = () => useQuery({ queryKey: ['posts', 'own'], queryFn:
 
 // The posts on the owner's page. `adding`: the page's New post button, when it was just tapped. It is the same object at
 // every tap, so it is handed back at once (`onAsked`); else only the first tap would open the menu.
-export function Posts({ slug, name, logo, lang, adding, onAsked, onShared }: { slug: string; name: string; logo?: string | null; lang: string; adding: At | null; onAsked: () => void; onShared: () => void }) {
+export function Posts({ slug, name, logo, lang, talk, onTalk, adding, onAsked, onShared }: { slug: string; name: string; logo?: string | null; lang: string; talk?: string; onTalk: () => void; adding: At | null; onAsked: () => void; onShared: () => void }) {
   const queryClient = useQueryClient()
   const { data: posts = [], isLoading, isLoadingError, refetch } = useOwnPosts()
   // Undefined on a server without comments.
@@ -32,6 +32,14 @@ export function Posts({ slug, name, logo, lang, adding, onAsked, onShared }: { s
   const [text, setText] = useState(''), [busy, setBusy] = useState(false)
   const [pick, picker] = useFilePick(lang, (_, all) => { const good = fitting(all, lang); if (good.length) setFiles(good) }, { videos: true, many: MAX_IN_POST })
   useEffect(() => { if (adding) { pick(adding); onAsked() } }, [adding, pick, onAsked])
+
+  // From a comment's notification: the post opens with its comments, once. A deleted post just isn't there.
+  const [talking, setTalking] = useState('')
+  useEffect(() => {
+    if (!talk || !posts.length) return
+    if (posts.some((p) => p.id === talk)) { setTalking(talk); setOpen(talk) }
+    onTalk()
+  }, [talk, posts])
 
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['business'] }); return queryClient.invalidateQueries({ queryKey: ['posts'] }) }
   async function change(work: () => Promise<unknown>, gone = false) {
@@ -67,7 +75,7 @@ export function Posts({ slug, name, logo, lang, adding, onAsked, onShared }: { s
         ...(its.failed ? [{ icon: 'repeat' as const, title: tr(lang, 'tryAgain'), onClick: () => sendAgain(its.id, queryClient, lang) }] : []),
         { icon: 'trash', title: tr(lang, its.failed ? 'deleteW' : 'stopSend'), danger: true, onClick: () => dropSending(its.id) },
       ]} />}
-      {open && <PostView own posts={comments === false ? posts.map((p) => ({ ...p, commentsOpen: false })) : posts} at={open} slug={slug} name={name} logo={logo} lang={lang} onClose={() => setOpen(null)}
+      {open && <PostView own posts={comments === false ? posts.map((p) => ({ ...p, commentsOpen: false })) : posts} at={open} talk={talking} slug={slug} name={name} logo={logo} lang={lang} onClose={() => { setOpen(null); setTalking('') }}
         tools={(p) => <B c="a-ic" label={tr(lang, 'postMore')} onPress={(at) => setMore({ at, post: p })}><Icon n="more" /></B>} />}
       {more && <Menu at={more.at} label={tr(lang, 'postMore')} onClose={() => setMore(null)} items={[
         { icon: 'edit', title: tr(lang, 'editText'), onClick: () => { setText(more.post.caption ?? ''); setEditing({ post: more.post, step: 'text' }) } },

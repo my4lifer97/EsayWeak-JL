@@ -17,7 +17,7 @@ export type Business = {
   openingHours?: { date: string; startTime: string | null; endTime: string | null }[]
   acceptsBookings?: boolean; businessTypeKey?: string | null; followerCount?: number
   // Missing until the server has them.
-  instagram?: string | null; publicWhatsApp?: string | null; takesMessages?: boolean; latitude?: number | null; longitude?: number | null; postCount?: number; coverPhoto?: string | null
+  instagram?: string | null; publicWhatsApp?: string | null; takesMessages?: boolean; latitude?: number | null; longitude?: number | null; postCount?: number; coverPhoto?: string | null; cancelHoursBefore?: number | null
 }
 export type BusinessResult = {
   slug: string; description: string | null; followerCount: number; name: string; logo: string | null; isFollowed: boolean
