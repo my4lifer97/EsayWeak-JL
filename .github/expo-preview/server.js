@@ -18,6 +18,8 @@ Object.assign(D['/api/admin/settings'],{cancelHoursBefore:null,postComments:true
 appts.push({...appts.find(a=>a.id==='t2'),id:'t3',date:day(-3),startTime:'12:00',endTime:'12:45',status:'COMPLETED'})
 mine.forEach(a=>Object.assign(a,{canChange:true,cancelHoursBefore:24}));mine.push({...mine.find(a=>a.id==='m1'),id:'m2',cancelToken:'m2',date:day(1),startTime:'09:00',endTime:'09:30',canChange:false})
 const notes={c9:'אוהבת קצר מאחור. אלרגית לבושם.'};appts.forEach(a=>{a.noShow=false;Object.defineProperty(a,'ownerNotes',{enumerable:true,get:()=>notes[a.customer.id]??null})})
+// Pictures of services: none, drawn ones, a photo.
+;[items,info.items].forEach((l)=>l.forEach((x,i)=>x.photo=[null,'art:beard','art:scissors','/api/uploads/services/1.jpg'][i%4]))
 const posts=[0,1,2,3].map((i)=>({id:'p'+i,isVideo:false,url:'/api/uploads/posts/x/'+i+'.jpg',coverUrl:null,caption:['תספורת חדשה לחג','לפני ואחרי','המספרה בבוקר',''][i],createdAt:iso(200+i*3000),pinned:i===0,likeCount:[12,3,0,7][i],liked:i===1,commentCount:[2,0,0,1][i],commentsOpen:i!==2}))
 const feed=posts.map((p,i)=>({...p,businessSlug:i%2?'cedar':'happypaws',businessName:i%2?'Cedar Barbers':'Happy Paws',logo:null}))
 const biz=[...D['/api/businesses/followed']]
@@ -60,6 +62,7 @@ const R=[
  [/admin\/recurring$/,()=>[{id:'s1',customer:cust[1],item:items[2],dayOfWeek:2,startTime:'10:00',notes:null,isActive:true,startDate:day(-30),endDate:null,createdAt:iso(9e4),nextOccurrenceDate:day(6),recentSkips:[{date:day(-1),reason:'Blocked'}]}]],
  [/support\/tickets$/,()=>[{id:'k1',reference:'T-1042',category:'Question',subject:'איך משנים שעות?',status:'Open',createdAt:iso(3000),updatedAt:iso(200),messages:[{id:'1',fromAdmin:false,text:'איך משנים שעות?',createdAt:iso(3000)},{id:'2',fromAdmin:true,text:'בעסק שלי, שעות עבודה.',createdAt:iso(200)}]}]],
  [/quick-replies$/,()=>[{id:'q1',title:'חניה',text:'יש חניה חינם מאחורי הבניין'}]],[/system-message$/,()=>({text:'התפריט שלנו: ...'})],
+ [/admin\/ready-pictures$/,()=>[1,2,3].map((i)=>({id:'rp'+i,url:'/api/uploads/ready/'+i+'.jpg'}))],
  [/upcoming-appointments$/,()=>({count:2})],[/otp$/,()=>({devCode:'123456',sent:true})],[/auth\/verify$/,()=>({token:'x',customerId:'1',name:'Dana',familyName:'Levi',phone:'+972500000009'})],
 ]
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.wasm':'application/wasm','.woff2':'font/woff2'}
@@ -78,6 +81,7 @@ http.createServer((req,res)=>{
   const hit=(req.method==='GET'||/near|map|otp$|auth\/verify$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:{}
   if(v===undefined){log.write('MISSING '+req.method+' '+p+'\n');res.statusCode=404;v={error:'missing'}}
   if(p==='/api/admin/settings/cover')info.coverPhoto=D['/api/admin/settings'].coverPhoto=req.method==='POST'?'/api/uploads/covers/2.jpg':null
+  const it=p.match(/^\/api\/admin\/items\/?([^/]*)(\/photo)?$/);if(it&&req.method!=='GET')v=items.find(x=>x.id===it[1])||{...items[0],id:'new'}
   let b='';req.on('data',c=>b+=c).on('end',()=>{if(req.method==='PATCH'&&p==='/api/admin/settings')Object.assign(D[p],JSON.parse(b));
    let m;if(req.method==='PUT'&&(m=p.match(/appointments\/([^/]+)\/no-show$/)))appts.find(a=>a.id===m[1]).noShow=JSON.parse(b).noShow
    if(req.method==='PUT'&&(m=p.match(/admin\/customers\/([^/]+)\/notes$/)))notes[m[1]]=JSON.parse(b).notes||null

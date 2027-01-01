@@ -9,6 +9,8 @@ export type Photo = { id: string; url: string }
 export type Item = {
   id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null
   photoMode: 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'; isBookable: boolean; galleryPhotos: Photo[]
+  // The service's own picture: an address, or a ready one (pictures.ts). Missing from an older server.
+  photo?: string | null
 }
 export type Business = {
   slug: string; name: string; description: string | null; logo: string | null; items: Item[]

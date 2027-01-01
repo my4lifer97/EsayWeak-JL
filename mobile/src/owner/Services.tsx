@@ -11,9 +11,10 @@ import { useBusiness } from '../customer/data'
 import { ServiceRow } from '../customer/Storefront'
 import { FORM, toForm, useFilePick, type Picked } from '../shared/files'
 import { tr } from '../strings'
+import { ServicePicture, type Pic } from './Pictures'
 
 type PhotoMode = 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'
-type Item = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; photoMode: PhotoMode; isBookable: boolean; galleryPhotos: { id: string; url: string }[] }
+type Item = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; photoMode: PhotoMode; isBookable: boolean; galleryPhotos: { id: string; url: string }[]; photo?: string | null }
 const EMPTY = { nameEn: '', nameAr: '', nameHe: '', durationMinutes: 30, price: '', photoMode: 'None' as PhotoMode, isBookable: true }
 type Values = typeof EMPTY
 const valuesOf = (s: Item): Values => ({ nameEn: s.nameEn, nameAr: s.nameAr, nameHe: s.nameHe, durationMinutes: s.durationMinutes ?? 30, price: s.price === null ? '' : String(s.price), photoMode: s.photoMode, isBookable: s.isBookable })
@@ -44,19 +45,21 @@ export default function Services() {
               <B c="a-btn soft" onPress={() => setOpen('new')}><Icon n="plus" s={18} />{tr(lang, 'svcAdd')}</B>
             </>}
       </Body>
-      {open && <Edit key={open === 'new' ? 'new' : open.id} lang={lang} start={open === 'new' ? null : open} services={services} onClose={() => setOpen(null)} />}
+      {open && <Edit key={open === 'new' ? 'new' : open.id} type={type} lang={lang} start={open === 'new' ? null : open} services={services} onClose={() => setOpen(null)} />}
     </Screen>
   )
 }
 
-function Edit({ lang, start, services, onClose }: { lang: string; start: Item | null; services: Item[]; onClose: () => void }) {
+function Edit({ lang, type, start, services, onClose }: { lang: string; type?: string | null; start: Item | null; services: Item[]; onClose: () => void }) {
   const client = useQueryClient()
   const [ask, dialog] = useConfirmDialog(lang)
   const [item, setItem] = useState(start), [v, setV] = useState<Values>(start ? valuesOf(start) : EMPTY), [saved, setSaved] = useState(v)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [sending, setSending] = useState(false), [photoError, setPhotoError] = useState(''), [more, setMore] = useState(false)
   // The newest photos of the service while it is open.
   const now = item && (services.find((s) => s.id === item.id) ?? item)
-  const dirty = JSON.stringify(v) !== JSON.stringify(saved)
+  // The chosen picture is saved with the form. Undefined: not touched.
+  const [pic, setPic] = useState<Pic | undefined>()
+  const dirty = !!pic || JSON.stringify(v) !== JSON.stringify(saved)
   const set = (to: Partial<Values>) => setV((x) => ({ ...x, ...to }))
   const again = () => { void client.invalidateQueries({ queryKey: ['business'] }); return client.invalidateQueries({ queryKey: ['services'] }) }
   const mine = NAMES.find(([l]) => l === lang)?.[1] ?? 'nameEn'
@@ -82,6 +85,12 @@ function Edit({ lang, start, services, onClose }: { lang: string; start: Item | 
       const { data } = await (item ? api.patch<Item>(`/admin/items/${item.id}`, body) : api.post<Item>('/admin/items', body))
       const first = !item
       setItem(data); setSaved(v)
+      if (pic) {
+        // The service itself is saved by now, so a picture that fails must say so and can be tried again.
+        try { await (pic.file ? api.post(`/admin/items/${data.id}/photo`, await toForm({ file: pic.file }), FORM) : api.put(`/admin/items/${data.id}/photo`, { picture: pic.photo })) }
+        catch (err) { setError(apiError(err) ?? t(lang, 'photoUploadError')); return void again() }
+        setPic(undefined)
+      }
       await again()
       // A new service with a gallery stays open, so its photos can be added right away.
       if (!(first && gallery)) onClose()
@@ -116,6 +125,8 @@ function Edit({ lang, start, services, onClose }: { lang: string; start: Item | 
           {more && NAMES.filter(([, key]) => key !== mine).map(([, key, language]) => (
             <Field key={key} label={`${t(lang, 'name')} (${t(lang, language)}) · ${t(lang, 'optional')}`} ltr={key === 'nameEn'} maxLength={200} value={v[key]} onChange={(x) => set({ [key]: x })} />
           ))}
+          {/* Not before the server knows pictures. */}
+          {services[0]?.photo !== undefined || services.length === 0 ? <ServicePicture lang={lang} type={type} n={Math.max(0, services.findIndex((s) => s.id === item?.id))} now={{ photo: now?.photo, galleryPhotos: now?.galleryPhotos ?? [] }} value={pic} onChange={setPic} /> : null}
           <SwitchLine label={t(lang, 'isBookable')} on={v.isBookable} onChange={(isBookable) => set({ isBookable })} />
           <Grid n={2} gap={12}>
             {v.isBookable && <Select label={t(lang, 'durationMinLabel')} value={String(v.durationMinutes)} options={lengths(v.durationMinutes).map((n) => ({ value: String(n), label: `${n} ${t(lang, 'min')}` }))} onChange={(n) => set({ durationMinutes: Number(n) })} />}

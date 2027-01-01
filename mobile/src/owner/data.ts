@@ -14,7 +14,7 @@ export type OwnerAppt = {
   // Missing until the server has them, here and below.
   noShow?: boolean; ownerNotes?: string | null
 }
-export type OwnerItem = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; isBookable: boolean; galleryPhotos: { id: string; url: string }[] }
+export type OwnerItem = { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null; isBookable: boolean; galleryPhotos: { id: string; url: string }[]; photo?: string | null }
 export type Settings = {
   name: string; phone: string | null; description: string | null; slug: string; logo: string | null; language: 'EN' | 'AR' | 'HE'
   whatsAppNumber: string | null; trialEndsAt: string; subscriptionStatus: string; paidUntil: string | null

@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
+import Svg, { Path } from 'react-native-svg'
 import { mediaUrl } from '../lib/media'
 import { Icon, useColors, type IconName } from '../kit/ui'
 import type { Item } from './data'
+import { pictureOf, type Picture } from './pictures'
 
 // Pictures drawn from the trade itself. They must suit any trade, so nothing here is about hair, nails or teeth.
 export function markFor(type: string | null | undefined): IconName {
@@ -30,11 +32,22 @@ const SHADES: [string, string][] = [
 ]
 const Shade = ({ n }: { n: number }) => <LinearGradient colors={SHADES[n % 4]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
 
-// The owner's own photo of the service, or a drawn card with the trade's sign on it. Fills what it is in.
-export function ItemArt({ item, type, n = 0, mark = 92, aside, ink }: { item?: Pick<Item, 'galleryPhotos'>; type?: string | null; n?: number; mark?: number; aside?: boolean; ink?: number }) {
-  const [broken, setBroken] = useState(false)
-  const url = item?.galleryPhotos?.[0]?.url
-  if (url && !broken) return <Image source={mediaUrl(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} onError={() => setBroken(true)} accessible={false} />
+// A ready picture from the app's gallery, on the same card as the trades' signs. Fills what it is in.
+export const ReadyArt = ({ p, s, ink = 0.8 }: { p: Picture & { n?: number }; s: number; ink?: number }) => (
+  <View aria-hidden style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+    <Shade n={p.n ?? 0} />
+    {/* In a box of its own: a browser draws a bare svg under the shade. */}
+    <View><Svg width={s} height={s} viewBox="0 0 24 24" fill="none"><Path d={p.d} stroke={`rgba(255,255,255,${ink})`} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg></View>
+  </View>
+)
+
+// The picture chosen for the service, else the first photo of its gallery, or a drawn card with the trade's sign on it. Fills what it is in.
+export function ItemArt({ item, type, n = 0, mark = 92, aside, ink }: { item?: Pick<Item, 'galleryPhotos' | 'photo'>; type?: string | null; n?: number; mark?: number; aside?: boolean; ink?: number }) {
+  const [broken, setBroken] = useState<string | null>(null)
+  const ready = pictureOf(item?.photo)
+  if (ready) return <ReadyArt p={ready} s={mark} ink={ink} />
+  const url = item?.photo && !item.photo.startsWith('art:') ? item.photo : item?.galleryPhotos?.[0]?.url
+  if (url && broken !== url) return <Image source={mediaUrl(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} onError={() => setBroken(url)} accessible={false} />
   return <View aria-hidden style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: aside ? 'flex-start' : 'center' }]}><Shade n={n} /><Icon n={markFor(type)} s={mark} color={`rgba(255,255,255,${ink ?? (aside ? 0.16 : 0.3)})`} /></View>
 }
 export const Thumb = (p: Parameters<typeof ItemArt>[0] & { s?: number }) => <View style={{ width: p.s ?? 54, height: p.s ?? 54, borderRadius: 16, overflow: 'hidden', flexShrink: 0 }}><ItemArt ink={0.8} {...p} /></View>

@@ -17,7 +17,7 @@ export const meta = (i: Pick<Item, 'durationMinutes' | 'price'>, lang: string) =
   dots(i.durationMinutes ? `${i.durationMinutes} ${tr(lang, 'min')}` : '', i.price !== null ? formatPrice(i.price) : '')
 
 // One service: what it is, how long, how much. Without `onPress` it is only shown (a product, work on request).
-export function ServiceRow({ item, type, n, lang, onPress, label, note }: { label?: string; note?: string; item: Pick<Item, 'nameEn' | 'nameAr' | 'nameHe' | 'durationMinutes' | 'price' | 'galleryPhotos'>; type?: string | null; n: number; lang: string; onPress?: () => void }) {
+export function ServiceRow({ item, type, n, lang, onPress, label, note }: { label?: string; note?: string; item: Pick<Item, 'nameEn' | 'nameAr' | 'nameHe' | 'durationMinutes' | 'price' | 'galleryPhotos' | 'photo'>; type?: string | null; n: number; lang: string; onPress?: () => void }) {
   const body = (
     <>
       <Thumb item={item} type={type} n={n} mark={30} />
