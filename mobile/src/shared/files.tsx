@@ -40,7 +40,8 @@ export const coverOf = async (still: VideoThumbnail) => ({ ...(await jpeg(still,
 const DOCS = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'text/csv', 'text/comma-separated-values', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'video/quicktime', 'image/*']
 export const MAX_AT_ONCE = 10
-export const MAX_PHOTOS = 20 // in one post, as on Instagram (PostMedia.MaxPhotos on the server)
+// In one post, photos and videos together, as on Instagram (PostMedia on the server).
+export const MAX_IN_POST = 20, MAX_POST_BYTES = 200 * 1024 * 1024
 
 export async function choose(from: 'camera' | 'photos' | 'files', lang: string, { videos, chat, many, onWork }: { videos?: boolean; chat?: boolean; many?: number; onWork?: () => void } = {}): Promise<Picked[]> {
   if (from === 'files') {

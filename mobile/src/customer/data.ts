@@ -26,7 +26,7 @@ export type BusinessResult = {
 export type BusinessType = { id: string; key: string; displayNameEn: string; displayNameAr: string; displayNameHe: string }
 
 export type Post = { id: string; isVideo: boolean; url: string; coverUrl: string | null; caption: string | null; createdAt: string; pinned?: boolean
-  // The photos after the first, in a post with several.
+  // The photos and videos after the first, in a post with several.
   moreUrls?: string[] | null
   // Missing on an older server, which has no likes and comments. commentsOpen: for the owner, this post's own switch.
   likeCount?: number; liked?: boolean; commentCount?: number; commentsOpen?: boolean

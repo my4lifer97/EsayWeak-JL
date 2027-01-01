@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type LayoutRectangle } from 'react-native'
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type LayoutRectangle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { emit, on } from '../lib/bus'
 import { tr } from '../strings'
@@ -90,25 +90,37 @@ export function useFieldInView() {
 
 
 // A sheet from the bottom: forms, and questions that can't be undone. `foot` stays in reach under a long one.
-export function Sheet({ title, children, onClose, foot }: { title?: string; children: ReactNode; onClose: () => void; foot?: ReactNode }) {
-  return <Portal onClose={onClose}><SheetBox title={title} onClose={onClose} foot={foot}>{children}</SheetBox></Portal>
+// `low`: on the lower 60% of the screen, with what is above it still in sight, and pulled down to close.
+type SheetProps = { title?: string; children: ReactNode; onClose: () => void; foot?: ReactNode; low?: boolean }
+export function Sheet({ children, ...props }: SheetProps) {
+  return <Portal onClose={props.onClose}><SheetBox {...props}>{children}</SheetBox></Portal>
 }
-function SheetBox({ title, children, onClose, foot }: { title?: string; children: ReactNode; onClose: () => void; foot?: ReactNode }) {
+function SheetBox({ title, children, onClose, foot, low }: SheetProps) {
   const env = useEnv(), C = useColors(), up = useRise(), { height } = useWindowDimensions(), insets = useSafeAreaInsets()
   const { box, y } = useFieldInView()
   const inner = useMemo(() => ({ ...env, sheet: true }), [env])
+  const [pulled] = useState(() => new Animated.Value(0)), shut = useRef(onClose)
+  useLayoutEffect(() => { shut.current = onClose })
+  const [pull] = useState(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 4 && g.dy > Math.abs(g.dx),
+    onPanResponderMove: (_, g) => pulled.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => { if (g.dy > 90 || g.vy > 0.8) shut.current(); Animated.spring(pulled, { toValue: 0, useNativeDriver: true }).start() },
+    onPanResponderTerminate: () => { Animated.spring(pulled, { toValue: 0, useNativeDriver: true }).start() },
+  }))
   useHoldBehind()
   useEffect(() => { Keyboard.dismiss() }, [])
   return (
     <EnvCtx.Provider value={inner}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.6)', opacity: up }]}><Pressable style={{ flex: 1 }} onPress={onClose} aria-label={tr(env.lang, 'close')} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: low ? 'transparent' : 'rgba(0,0,0,.6)', opacity: up }]}><Pressable style={{ flex: 1 }} onPress={onClose} aria-label={tr(env.lang, 'close')} /></Animated.View>
       <Lift sheet through less={insets.bottom + (foot ? 12 : 0)} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingTop: insets.top + 8 }}>
-        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] }}>
-          <V c="flex items-center px-5 pt-3 min-h-[56px]">
+        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, ...(low && { height: height * 0.6 }), borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }, { translateY: pulled }] }}>
+          {low && <View {...pull.panHandlers} style={{ height: 22, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: C.edge }} /></View>}
+          <V {...(low && pull.panHandlers)} c="flex items-center px-5 pt-3 min-h-[56px]">
             <T role="heading" c="flex-1 text-[22px] font-bold">{title}</T>
             <B c="a-ic -me-3" label={tr(env.lang, 'close')} onPress={onClose}><Icon n="x" /></B>
           </V>
-          <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: foot ? 8 : 24 + insets.bottom }}>{children}</ScrollView>
+          <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: low ? 1 : 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: foot ? 8 : 24 + insets.bottom }}>{children}</ScrollView>
           {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 + insets.bottom }}>{foot}</View>}
         </Animated.View>
       </Lift>

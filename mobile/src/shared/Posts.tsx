@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
-import { useEvent } from 'expo'
+import { Animated, FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
+import { LinearGradient } from 'expo-linear-gradient'
+import { StatusBar } from 'expo-status-bar'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { apiError } from '../lib/apiError'
 import { customerApi } from '../lib/customerApi'
@@ -17,6 +18,8 @@ import { tr } from '../strings'
 import { SITE_URL } from '../util'
 import { patchPost, type Post } from '../customer/data'
 import Comments from './Comments'
+import { Lean, readsRtl } from './Lean'
+import { hasVideo, Media } from './PostMedia'
 
 // The photos and videos of a business: three in a row, and one under the other once one is opened.
 type Picture = Pick<Post, 'isVideo' | 'url' | 'coverUrl'>
@@ -30,8 +33,8 @@ function FirstPicture({ url }: { url: string }) {
   const player = useVideoPlayer(mediaUrl(url), (p) => { p.muted = true; p.currentTime = 0.1 })
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} pointerEvents="none" />
 }
-export function Sign({ n, start }: { n: IconName; start?: boolean }) {
-  return <V c="a-shade" s={{ position: 'absolute', top: 8, width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill={n !== 'photos'} /></V>
+export function Sign({ n, start, low }: { n: IconName; start?: boolean; low?: boolean }) {
+  return <V c="a-shade" s={{ position: 'absolute', ...(low ? { bottom: 8 } : { top: 8 }), width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill={n !== 'photos'} /></V>
 }
 
 export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: string; onOpen: (id: string) => void; first?: ReactNode }) {
@@ -43,7 +46,7 @@ export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: 
       {first && <View style={cell}>{first}</View>}
       {posts.map((p) => (
         <B key={p.id} s={cell} label={[tr(lang, p.isVideo ? 'postV' : 'postP'), p.caption].filter(Boolean).join(': ') + (p.pinned ? `, ${tr(lang, 'pinned')}` : '')} onPress={() => onOpen(p.id)}>
-          <Still post={p} />{p.pinned && <Sign n="tack" start />}{p.isVideo ? <Sign n="play" /> : !!p.moreUrls?.length && <Sign n="photos" />}
+          <Still post={p} />{p.pinned && <Sign n="tack" start />}{p.moreUrls?.length ? <Sign n="photos" /> : p.isVideo && <Sign n="play" />}
         </B>
       ))}
     </View>
@@ -78,13 +81,14 @@ function Viewer({ posts, at, slug, own, name, logo, lang, onClose, foot, tools }
   )
 }
 
-// One post: whose it is, the photo or video, likes and comments, and what was written about it.
+// One post: whose it is, its photos and videos, likes and comments, and what was written about it. A tap on the picture
+// opens it over the whole screen.
 export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName }: {
   post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void
 }) {
   const max = useWindowDimensions().height * 0.6, env = useEnv()
   const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth()
-  const [talk, setTalk] = useState(false), sending = useRef(false)
+  const [talk, setTalk] = useState<'read' | 'write' | null>(null), [full, setFull] = useState(false), sending = useRef(false)
   const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
   async function like(liked: boolean) {
     if (!isAuthenticated) { go(`/login?next=${encodeURIComponent(`/${slug}`)}`); return }
@@ -100,6 +104,8 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
       toast(apiError(err) ?? tr(lang, 'somethingWentWrong'))
     } finally { sending.current = false }
   }
+  const twice = own || p.likeCount === undefined ? undefined : () => void like(true)
+  const share = () => shareLink(lang, `${SITE_URL}/${slug}?post=${p.id}`, name)
   const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{bdi(name)}</T><T c="a-mu">{bdi(formatDay(new Date(p.createdAt), lang, 'short'))}</T></V></>
   const count = (n: number) => n > 0 && <T c="font-semibold text-[15px]">{n}</T>
   return (
@@ -108,73 +114,90 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
       <EnvCtx.Provider value={{ ...env, rtl: false }}>
         <V {...dirOf(false)} c="flex items-center gap-3 px-4 py-3" s={{ direction: 'ltr' }}>{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
       </EnvCtx.Provider>
-      {p.isVideo ? <Video post={p} lang={lang} muted={muted} onMute={onMute} on={on} max={max} /> : <Photos post={p} max={max} lang={lang} onTwice={own || p.likeCount === undefined ? undefined : () => void like(true)} />}
+      <Media post={p} lang={lang} max={max} on={on && !full} muted={muted} onMute={onMute} onTap={() => setFull(true)} onTwice={twice} />
       {p.likeCount !== undefined && (
         <V c="flex items-center gap-5 px-4 pt-1">
           {own ? <V c="flex items-center gap-1.5 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[15px]">{likes}</T></V>
             : <B c={`flex items-center gap-1.5 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
-          {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
+          {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk('read')}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
           {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
           {/* The website's address: it opens this post in the app, or on the website without it. */}
-          <B c="items-center justify-center min-h-[44px] min-w-[44px]" s={{ marginStart: 'auto' }} label={tr(lang, 'sharePost')} onPress={() => shareLink(lang, `${SITE_URL}/${slug}?post=${p.id}`, name)}><Icon n="share" s={24} /></B>
+          <B c="items-center justify-center min-h-[44px] min-w-[44px]" s={{ marginStart: 'auto' }} label={tr(lang, 'sharePost')} onPress={share}><Icon n="share" s={24} /></B>
         </V>
       )}
-      {p.caption && <T auto c="px-4 pt-1.5 pb-2"><T c="font-semibold" onPress={onName}>{bdi(name)}</T>{' '}{p.caption}</T>}
-      {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} onClose={() => setTalk(false)} />}
+      {p.caption && <Caption name={name} text={p.caption} onName={onName} />}
+      {full && <Portal onClose={() => setFull(false)}><Full post={p} own={own} name={name} logo={logo} lang={lang} talk={!!talk} onTalk={setTalk} onLike={() => void like(!p.liked)} onTwice={twice} onShare={share} onName={onName} onClose={() => setFull(false)} /></Portal>}
+      {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} low={full} write={talk === 'write'} onClose={() => setTalk(null)} />}
     </View>
   )
 }
 
-// The photos of a post, one beside the other, moved with a finger in the direction the screen is read. As wide as the
-// screen and as tall as the first one is, up to `max`. A right-to-left one is turned over, like the lines in kit/ui.
-const TURN = [{ scaleX: -1 }]
-function Photos({ post, max, lang, onTwice }: { post: Post; max: number; lang: string; onTwice?: () => void }) {
-  const C = useColors(), { rtl } = useEnv(), w = Math.min(useWindowDimensions().width, 620)
-  const [ratio, setRatio] = useState(0.8), [at, setAt] = useState(0)
-  const urls = [post.url, ...(post.moreUrls ?? [])], n = urls.length, h = Math.min(max, w / ratio)
-  const one = (url: string, i: number) => (
-    <Photo url={url} h={h} w={w} label={[n > 1 && tr(lang, 'photoNo').replace('{n}', String(i + 1)).replace('{all}', String(n)), post.caption ?? (n > 1 ? '' : tr(lang, 'postP'))].filter(Boolean).join(': ')} onRatio={i ? undefined : setRatio} onTwice={onTwice} />
-  )
-  if (n === 1) return one(urls[0], 0)
+// The business's name stays on the left. English words go on after it; Hebrew and Arabic ones stand on the right, beside it.
+function Caption({ name, text, onName }: { name: string; text: string; onName?: () => void }) {
+  const who = <T c="font-semibold" onPress={onName}>{bdi(name)}</T>
+  if (!readsRtl(text)) return <Lean s={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 }}><T>{who}{' '}{text}</T></Lean>
   return (
-    <View>
-      <ScrollView {...dirOf(false)} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => setAt(Math.max(0, Math.min(n - 1, Math.round(e.nativeEvent.contentOffset.x / w))))}
-        style={[{ width: w, height: h, direction: 'ltr', backgroundColor: '#000' }, rtl && { transform: TURN }]}>
-        {/* One that is two away loads when it gets nearer. */}
-        {urls.map((url, i) => <View key={url} style={[{ width: w, height: h }, rtl && { transform: TURN }]}>{Math.abs(i - at) < 2 && one(url, i)}</View>)}
-      </ScrollView>
-      <V c="a-shade" s={{ position: 'absolute', top: 12, end: 12, paddingHorizontal: 10, height: 28 }} pointerEvents="none" accessible={false}><T ltr c="text-[13px] font-semibold">{`${at + 1}/${n}`}</T></V>
-      <V c="flex justify-center gap-1.5 pt-2.5" accessible={false}>{urls.map((url, i) => <View key={url} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === at ? C.accent : C.off, opacity: i === at ? 1 : 0.5 }} />)}</V>
-    </View>
+    <Lean s={{ flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 }}>
+      <View style={{ maxWidth: '40%' }}>{who}</View>
+      <Lean rtl s={{ flex: 1 }}><T>{text}</T></Lean>
+    </Lean>
   )
-}
-// Fills its place when only a little of it is cut off, else it is shown whole.
-function Photo({ url, w, h, label, onRatio, onTwice }: { url: string; w: number; h: number; label: string; onRatio?: (r: number) => void; onTwice?: () => void }) {
-  const [own, setOwn] = useState(0), last = useRef(0), fit = own / (w / h)
-  const picture = <Image source={mediaUrl(url)} accessibilityLabel={label} contentFit={fit > 0.8 && fit < 1.25 ? 'cover' : 'contain'} transition={150} onLoad={(e) => { const r = e.source.width / e.source.height; setOwn(r); onRatio?.(r) }} style={{ width: '100%', height: h, backgroundColor: '#000' }} />
-  // Two quick taps like it.
-  return onTwice ? <Pressable accessible={false} onPress={(e) => { const at = e.nativeEvent.timestamp; if (at - last.current < 350) onTwice(); last.current = at }}>{picture}</Pressable> : picture
 }
 
-// Plays while it is on the screen and stops when scrolled away. The app's own buttons, not the phone's player.
-function Video({ post, lang, muted, onMute, on, max }: { post: Post; lang: string; muted: boolean; onMute: () => void; on: boolean; max: number }) {
-  const C = useColors(), { width } = useWindowDimensions()
-  const player = useVideoPlayer(mediaUrl(post.url), (p) => { p.loop = true; p.timeUpdateEventInterval = 0.25 })
-  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing })
-  const time = useEvent(player, 'timeUpdate')
-  const { videoTrack } = useEvent(player, 'videoTrackChange', { videoTrack: player.videoTrack })
-  useEffect(() => { player.muted = muted }, [player, muted])
-  useEffect(() => { if (on) player.play(); else player.pause() }, [player, on])
-  const size = videoTrack?.size, ratio = size && size.height > 0 ? size.width / size.height : 0.8
+// One post over the whole screen, as on Instagram (owner, 2027-01-01): always dark, its buttons in a column on the right, whose it
+// is and the words at the bottom. While the comments are open it gets small above them and its video goes on.
+const WHITE = '#fff', TOP = 56, WRITE = 66
+function Full({ post: p, own, name, logo, lang, talk, onTalk, onLike, onTwice, onShare, onName, onClose }: {
+  post: Post; own?: boolean; name: string; logo?: string | null; lang: string; talk: boolean; onTalk: (how: 'read' | 'write') => void
+  onLike: () => void; onTwice?: () => void; onShare: () => void; onName?: () => void; onClose: () => void
+}) {
+  const env = useEnv(), { width, height } = useWindowDimensions(), { sat, sab } = env
+  const [muted, setMuted] = useState(false), [all, setAll] = useState(false)
+  const [come] = useState(() => new Animated.Value(0)), [small] = useState(() => new Animated.Value(0))
+  useEffect(() => { Animated.timing(come, { toValue: 1, duration: 180, useNativeDriver: true }).start() }, [come])
+  useEffect(() => { Animated.timing(small, { toValue: talk ? 1 : 0, duration: 220, useNativeDriver: true }).start() }, [small, talk])
+  const known = p.likeCount !== undefined, likes = p.likeCount ?? 0, comments = p.commentCount ?? 0, writes = known && !!p.commentsOpen
+  const top = sat + TOP, foot = sab + (writes ? WRITE : 12), h = height - top - foot
+  // What the comments (a Sheet that is `low`) leave free.
+  const room = height * 0.4 - sat - 8
+  const between = (from: number, to: number) => small.interpolate({ inputRange: [0, 1], outputRange: [from, to] })
+  const gone = { opacity: between(1, 0) }, touch = talk ? 'none' : 'box-none'
+  const button = (n: IconName, label: string, onPress: (() => void) | undefined, count?: number, on?: boolean) => {
+    const inside = <><Icon n={n} s={29} fill={on} color={on ? '#ff8f86' : WHITE} />{!!count && <T ltr c="text-[13px] font-semibold" ink={WHITE}>{count}</T>}</>
+    const s = { minWidth: 52, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 } as const
+    return onPress ? <B s={s} label={label} on={on} onPress={onPress}>{inside}</B> : <V s={s} aria-label={label}>{inside}</V>
+  }
   return (
-    <View style={{ width: '100%', height: Math.min(max, Math.min(width, 620) / ratio), backgroundColor: '#000', overflow: 'hidden' }}>
-      {!isPlaying && !time && post.coverUrl && <Image source={mediaUrl(post.coverUrl)} style={StyleSheet.absoluteFill} contentFit="contain" />}
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
-      <B flat s={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} label={tr(lang, isPlaying ? 'pauseW' : 'playW')} onPress={() => { if (player.playing) player.pause(); else player.play() }}>
-        {!isPlaying && <V c="a-shade" s={{ width: 74, height: 74 }}><Icon n="play" s={34} fill /></V>}
-      </B>
-      <B c="a-shade" s={{ position: 'absolute', bottom: 14, end: 14, width: 44, height: 44 }} label={tr(lang, muted ? 'soundOn' : 'soundOff')} onPress={onMute}><Icon n={muted ? 'mute' : 'sound'} s={20} /></B>
-      <View style={{ position: 'absolute', bottom: 0, start: 0, height: 3, width: `${Math.min(100, ((time?.currentTime ?? 0) / (player.duration || 1)) * 100)}%`, backgroundColor: C.accent }} />
-    </View>
+    <Animated.View {...dirOf(false)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: 'ltr', backgroundColor: '#000', opacity: come }]}>
+      <StatusBar style="light" />
+      <Animated.View style={{ position: 'absolute', top, left: 0, width, height: h, transform: [{ translateY: between(0, sat + room / 2 - top - h / 2) }, { scale: between(1, Math.min(1, room / h)) }] }}>
+        <Media post={p} lang={lang} box={{ w: width, h }} on muted={muted} onTwice={onTwice} />
+      </Animated.View>
+      <EnvCtx.Provider value={{ ...env, rtl: false }}>
+        <Animated.View pointerEvents={touch} style={[{ position: 'absolute', top: sat, left: 12, right: 12, height: TOP, justifyContent: 'center' }, gone]}>
+          <B c="a-ic" label={tr(lang, 'back')} onPress={onClose}><Icon n="back" s={26} color={WHITE} /></B>
+        </Animated.View>
+        <Animated.View pointerEvents={touch} style={[{ position: 'absolute', left: 0, right: 0, bottom: foot }, gone]}>
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.75)']} style={[StyleSheet.absoluteFill, { top: -70 }]} />
+          <V c="flex items-end gap-2" s={{ paddingLeft: 16, paddingRight: 8, paddingBottom: 12 }} pointerEvents="box-none">
+            <V c="flex-1 gap-2" pointerEvents="box-none">
+              <B c="flex items-center gap-3 self-start min-h-[44px]" label={name} disabled={!onName} onPress={onName}><Avatar name={name} url={logo} s={36} /><T c="truncate font-semibold" ink={WHITE}>{bdi(name)}</T></B>
+              {p.caption && <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.35 }} scrollEnabled={all}><Lean rtl={readsRtl(p.caption)}><T c="text-[15px] leading-snug" ink={WHITE} numberOfLines={all ? undefined : 2} onPress={() => setAll(!all)}>{p.caption}</T></Lean></ScrollView>}
+            </V>
+            <V c="items-center gap-2">
+              {known && button('heart', own ? `${tr(lang, 'likeIt')}: ${likes}` : `${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`, own ? undefined : onLike, likes, p.liked)}
+              {known && (own || p.commentsOpen) && button('chat', `${tr(lang, 'cmT')}, ${comments}`, () => onTalk('read'), comments)}
+              {button('share', tr(lang, 'sharePost'), onShare)}
+              {hasVideo(p) && button(muted ? 'mute' : 'sound', tr(lang, muted ? 'soundOn' : 'soundOff'), () => setMuted(!muted))}
+            </V>
+          </V>
+        </Animated.View>
+      </EnvCtx.Provider>
+      {writes && (
+        <Animated.View {...dirOf(env.rtl)} pointerEvents={touch} style={[{ position: 'absolute', left: 12, right: 12, bottom: sab, height: WRITE, justifyContent: 'center', direction: env.rtl ? 'rtl' : 'ltr' }, gone]}>
+          <B s={{ height: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: '#20262b' }} label={tr(lang, 'cmWrite')} onPress={() => onTalk('write')}><T ink="#c3ccd2">{tr(lang, 'cmWrite')}</T></B>
+        </Animated.View>
+      )}
+    </Animated.View>
   )
 }
