@@ -125,6 +125,7 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, pending, o
   }
   const cancel = (notifyWaitlist: boolean) => void run(() => api.patch(url, { status: 'CANCELLED', notifyWaitlist, notifyCustomer: tell }))
   // Closed first and cancelled after, so the time is never open to others in between.
+  // The customer gets no message about it, whatever the tick says: the owner asked for that.
   async function freeze() {
     const { data: a } = await api.get<OwnerAppt>(url)
     let block: string | undefined
@@ -135,7 +136,7 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, pending, o
       if ((err as { response?: { status?: number } }).response?.status !== 409) throw err
     }
     try {
-      await api.patch(url, { status: 'CANCELLED', notifyWaitlist: false, notifyCustomer: tell })
+      await api.patch(url, { status: 'CANCELLED', notifyWaitlist: false, notifyCustomer: false })
     } catch (err) {
       // Refused, so still booked: open the time again. Without an answer it may well be cancelled, and stays closed.
       if (block && (err as { response?: unknown }).response) await api.delete(`/admin/schedule/blocked/${block}`).catch(() => {})

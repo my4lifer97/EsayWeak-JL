@@ -276,7 +276,7 @@ export const APP = {
   breakUntil: ["Or a break from {time} until", "או הפסקה מ-{time} עד", "أو استراحة من {time} حتى"],
   // A cancelled booking's time, kept closed: the button, its explanation, and its name in the calendar.
   freezeB: ["Freeze the time", "הקפאת התור", "تجميد الموعد"],
-  freezeH: ["Cancels the customer's booking and keeps the time closed. Nobody can book it until you open it in the calendar.", "התור של הלקוח מתבטל והשעה נשארת סגורה. אף אחד לא יכול לקבוע אותה עד שתפתחו אותה ביומן.", "يُلغى حجز العميل ويبقى الوقت مغلقًا. لا يستطيع أحد حجزه حتى تفتحه من التقويم."],
+  freezeH: ["Cancels the customer's booking and keeps the time closed. Nobody can book it until you open it in the calendar. No message is sent to the customer.", "התור של הלקוח מתבטל והשעה נשארת סגורה. אף אחד לא יכול לקבוע אותה עד שתפתחו אותה ביומן. לא נשלחת הודעה ללקוח.", "يُلغى حجز العميل ويبقى الوقت مغلقًا. لا يستطيع أحد حجزه حتى تفتحه من التقويم. لا تُرسل رسالة للعميل."],
   frozen: ["Frozen", "מוקפא", "مجمّد"],
   frozenBody: ["You froze this time. Customers can't book it. Remove it to open the time again.", "הקפאתם את השעה הזאת. לקוחות לא יכולים לקבוע אותה. הסירו אותה כדי לפתוח את השעה שוב.", "لقد جمّدت هذا الوقت. لا يستطيع العملاء حجزه. أزله لفتح الوقت من جديد."],
   breakOnce: ["Only on this day. Customers can't book then.", "רק ביום הזה. אי אפשר לקבוע תור בזמן ההפסקה.", "في هذا اليوم فقط. لا يمكن الحجز خلالها."],
