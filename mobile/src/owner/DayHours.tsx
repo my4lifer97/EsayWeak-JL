@@ -109,7 +109,7 @@ export function HourSheet({ lang, date, time, closes, onBook, onClose }: { lang:
     <>
       <Sheet title={`${formatDay(parseISO(date), lang, 'long')}, ${ltr(time)}`} onClose={() => { if (!busy) onClose() }} foot={<B c="a-btn lg" disabled={busy} onPress={() => void save()}>{busy ? tr(lang, 'saving') : `${tr(lang, 'breakAdd')}: ${span(time, until)}`}</B>}>
         <B c="a-btn lg soft" disabled={busy} onPress={onBook}><Icon n="plus" s={18} />{tr(lang, 'newAppointment')}</B>
-        <View><T role="heading" c="text-[17px] font-semibold">{tr(lang, 'breakUntil').replace('{time}', ltr(time))}</T><T c="a-mu mt-1">{tr(lang, 'breakOnce')}</T></View>
+        <View><T role="heading" c="text-[16px] font-semibold">{tr(lang, 'breakUntil').replace('{time}', ltr(time))}</T><T c="a-mu mt-1">{tr(lang, 'breakOnce')}</T></View>
         <Grid n={4}>{ends.map((x) => <B key={x} c="a-slot" on={until === x} disabled={busy} onPress={() => setUntil(x)}>{ltr(x)}</B>)}</Grid>
       </Sheet>
       {confirmDialog}
@@ -134,7 +134,7 @@ export function TimeInfoCard({ at, lang, date, info, onHours, onClose }: { at: A
   }
   return (
     <Pop wide at={at} label={info.label} onClose={onClose}>
-      <T auto c="text-[19px] font-bold">{info.label}</T>
+      <T auto c="text-[20px] font-bold">{info.label}</T>
       <T c="font-semibold">{formatDay(parseISO(date), lang, 'long')}, {span(info.startTime, info.endTime)}</T>
       <T c="a-mu">{tr(lang, info.frozen ? 'frozenBody' : info.id ? 'breakOnce' : 'calBreakBody')}</T>
       {info.id && <B c="a-btn lg soft a-red" disabled={busy} onPress={() => void remove()}>{tr(lang, 'remove')}</B>}

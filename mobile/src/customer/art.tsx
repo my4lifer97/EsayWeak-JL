@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Image } from 'expo-image'
-import { LinearGradient } from 'expo-linear-gradient'
 import { mediaUrl } from '../lib/media'
 import { Icon, useColors, type IconName } from '../kit/ui'
 import type { Item } from './data'
@@ -21,14 +20,9 @@ export function markFor(type: string | null | undefined): IconName {
   return 'shop'
 }
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-const mix = (a: string, part: number, b: string) => { const y = rgb(b); return `rgb(${rgb(a).map((v, i) => Math.round(v * part + y[i] * (1 - part))).join(',')})` }
-const art = '#19628f'
-const SHADES: [string, string][] = [
-  [mix(art, 0.74, '#ffffff'), mix(art, 0.62, '#000000')], [mix(art, 0.92, '#ffffff'), mix(art, 0.42, '#000000')],
-  [mix(art, 0.58, '#a3a7ae'), mix(art, 0.5, '#101418')], [mix(art, 0.3, '#7d838b'), mix(art, 0.24, '#1c2026')],
-]
-const Shade = ({ n }: { n: number }) => <LinearGradient colors={SHADES[n % 4]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+// Solid, from the app's own blue to a quiet grey blue, so places next to each other differ.
+const SHADES = ['#19628f', '#245a7c', '#3b6078', '#40515e']
+const Shade = ({ n }: { n: number }) => <View style={[StyleSheet.absoluteFill, { backgroundColor: SHADES[n % 4] }]} />
 
 // The owner's own photo of the service, or a drawn card with the trade's sign on it. Fills what it is in.
 export function ItemArt({ item, type, n = 0, mark = 92, aside, ink }: { item?: Pick<Item, 'galleryPhotos'>; type?: string | null; n?: number; mark?: number; aside?: boolean; ink?: number }) {
@@ -37,21 +31,21 @@ export function ItemArt({ item, type, n = 0, mark = 92, aside, ink }: { item?: P
   if (url && !broken) return <Image source={mediaUrl(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} onError={() => setBroken(true)} accessible={false} />
   return <View aria-hidden style={[StyleSheet.absoluteFill, { flexDirection: 'row', alignItems: 'center', justifyContent: aside ? 'flex-start' : 'center' }]}><Shade n={n} /><Icon n={markFor(type)} s={mark} color={`rgba(255,255,255,${ink ?? (aside ? 0.16 : 0.3)})`} /></View>
 }
-export const Thumb = (p: Parameters<typeof ItemArt>[0] & { s?: number }) => <View style={{ width: p.s ?? 54, height: p.s ?? 54, borderRadius: 16, overflow: 'hidden', flexShrink: 0 }}><ItemArt ink={0.8} {...p} /></View>
+export const Thumb = (p: Parameters<typeof ItemArt>[0] & { s?: number }) => <View style={{ width: p.s ?? 54, height: p.s ?? 54, borderRadius: 12, overflow: 'hidden', flexShrink: 0 }}><ItemArt ink={0.8} {...p} /></View>
 
 // The strip behind the logo: the owner's photo, or the trade's own sign, so a page looks finished before any photo is added.
 export function Cover({ type, url }: { type?: string | null; url?: string | null }) {
   const C = useColors()
   const [broken, setBroken] = useState<string | null>(null)
   if (url && broken !== url) return (
-    <View aria-hidden style={{ height: 150, borderRadius: 22, boxShadow: C.lift, backgroundColor: C.up }}>
-      <Image source={mediaUrl(url)} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} contentFit="cover" transition={150} onError={() => setBroken(url)} accessible={false} />
+    <View aria-hidden style={{ height: 150, borderRadius: 16, boxShadow: C.lift, backgroundColor: C.up }}>
+      <Image source={mediaUrl(url)} style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} contentFit="cover" transition={150} onError={() => setBroken(url)} accessible={false} />
     </View>
   )
   const n = [...(type ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4
   return (
-    <View aria-hidden style={{ height: 112, borderRadius: 22, boxShadow: C.lift }}>
-      <View style={{ flex: 1, borderRadius: 22, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' }}><Shade n={n} />{[64, 104, 64].map((s, i) => <Icon key={i} n={markFor(type)} s={s} w={1.3} color="rgba(255,255,255,.3)" />)}</View>
+    <View aria-hidden style={{ height: 112, borderRadius: 16, boxShadow: C.lift }}>
+      <View style={{ flex: 1, borderRadius: 16, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' }}><Shade n={n} />{[64, 104, 64].map((s, i) => <Icon key={i} n={markFor(type)} s={s} w={1.3} color="rgba(255,255,255,.3)" />)}</View>
     </View>
   )
 }

@@ -49,23 +49,23 @@ export default function Hub() {
   const reach = (icon: IconName, label: string, on: boolean, what: Edit) => (
     <View>
       <Reach icon={icon} label={label} none={!on} onPress={() => setEdit(what)} />
-      {!on && <V pointerEvents="none" c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', top: 30, end: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: C.accent }}><Icon n="plus" s={14} /></V>}
+      {!on && <V pointerEvents="none" c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', top: 30, end: 4, width: 22, height: 22, borderRadius: 999, backgroundColor: C.accent }}><Icon n="plus" s={14} /></V>}
     </View>
   )
   return (
     <Screen tabbed scroll={box} sticky={[1]} head={<Head lang={lang} title={name} right={<B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => { showIn(lang); go(`/${user?.slug ?? ''}`) }}><Icon n="eye" /></B>} />}>
-      <V c="gap-4 px-5">
+      <V c="gap-4 px-4">
         {/* No button until the server knows cover photos. */}
         {s?.coverPhoto === undefined ? <Cover type={b?.businessTypeKey} /> : (
           <B label={coverLabel} disabled={cover.busy} s={{ opacity: cover.busy ? 0.5 : 1 }} onPress={pickCover}>
             <Cover type={b?.businessTypeKey} url={s.coverPhoto} />
-            <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', top: 10, end: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n="cam" s={18} /></V>
+            <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', top: 10, end: 10, width: 36, height: 36, borderRadius: 999, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n="cam" s={18} /></V>
           </B>
         )}
         <V c="flex items-end gap-4" s={{ marginTop: -58 }}>
           <B label={tr(lang, 'changeLogo')} disabled={logoBusy} s={{ opacity: logoBusy ? 0.5 : 1 }} onPress={pickLogo}>
             <V c="a-ring" s={{ alignSelf: 'flex-end' }}><Avatar name={name} url={s?.logo} s={84} /></V>
-            <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', bottom: 0, end: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n="cam" s={16} /></V>
+            <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', bottom: 0, end: 0, width: 30, height: 30, borderRadius: 999, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n="cam" s={16} /></V>
           </B>
           <V c="flex-1 flex justify-around" s={{ paddingTop: 54, gap: 2 }}>
             <Stat value={posts?.length ?? '–'} label={tr(lang, 'tabPosts')} onPress={down} />
@@ -77,11 +77,11 @@ export default function Hub() {
           <T c="font-semibold">{dots(typeLabel(types, b?.businessTypeKey, lang), s?.city)}</T>
           {s && (
             <B c="flex items-center gap-2 min-h-[44px]" onPress={() => setEdit('about')}>
-              <T auto={!!s.description} c={`flex-1 text-[15px] leading-snug ${s.description ? '' : 'a-ac font-semibold'}`}>{s.description || tr(lang, 'addAbout')}</T><Icon n="edit" s={17} c="a-ac" />
+              <T auto={!!s.description} c={`flex-1 text-[16px] leading-snug ${s.description ? '' : 'a-ac font-semibold'}`}>{s.description || tr(lang, 'addAbout')}</T><Icon n="edit" s={17} c="a-ac" />
             </B>
           )}
         </View>
-        <V c="gap-2.5">
+        <V c="gap-2">
           <B c="a-btn lg" onPress={post}><Icon n="plus" s={20} />{tr(lang, 'newPost')}</B>
           <B c="a-btn soft" onPress={() => shareLink(lang, websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>
         </V>
@@ -157,7 +157,7 @@ function Guide({ s, placed, posted, lang, onEdit, onPost, onLogo }: { s: Setting
   return (
     <V c="a-card gap-2">
       <V c="flex justify-between"><T c="a-mu">{tr(lang, 'finishPage')}</T><T c="a-mu">{done} {tr(lang, 'ofW')} {steps.length}</T></V>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.up, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.accent, width: `${(done / steps.length) * 100}%` }} /></View>
+      <View style={{ height: 6, borderRadius: 999, backgroundColor: C.up, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 999, backgroundColor: C.accent, width: `${(done / steps.length) * 100}%` }} /></View>
       <B c="flex items-center gap-3 min-h-[44px]" onPress={next[2]}><T c="flex-1 font-semibold">{tr(lang, next[1])}</T><Icon n="next" s={18} flip c="a-ac" /></B>
     </V>
   )
@@ -179,16 +179,16 @@ function ServicesTab({ lang, type }: { lang: string; type?: string | null }) {
 function Tools({ lang }: { lang: string }) {
   const go = useGo(), C = useColors()
   const { data: customers } = useCustomers()
-  const tools: { icon: IconName; tile?: string; title: AnyKey; sub: AnyKey; end?: ReactNode; to: string }[] = [
-    { icon: 'user', tile: C.green, title: 'custs', sub: 'subCust', end: customers?.length || undefined, to: '/admin/customers' },
-    { icon: 'clock', tile: C.blue, title: 'hoursT', sub: 'subSched', to: '/admin/schedule' },
-    { icon: 'repeat', tile: C.pink, title: 'calLegendRecurring', sub: 'subRec', to: '/admin/recurring' },
-    { icon: 'star', tile: C.gold, title: 'reviews', sub: 'subRev', to: '/admin/reviews' },
+  const tools: { icon: IconName; title: AnyKey; sub: AnyKey; end?: ReactNode; to: string }[] = [
+    { icon: 'user', title: 'custs', sub: 'subCust', end: customers?.length || undefined, to: '/admin/customers' },
+    { icon: 'clock', title: 'hoursT', sub: 'subSched', to: '/admin/schedule' },
+    { icon: 'repeat', title: 'calLegendRecurring', sub: 'subRec', to: '/admin/recurring' },
+    { icon: 'star', title: 'reviews', sub: 'subRev', to: '/admin/reviews' },
     { icon: 'gear', title: 'settings', sub: 'subSet', to: '/admin/settings' },
   ]
   return (
     <V c="a-rows">
-      {tools.filter((x) => x.to !== '/admin/customers' || customers).map((x) => <Row key={x.to} icon={x.icon} tile={x.tile} title={tr(lang, x.title)} sub={tr(lang, x.sub)} end={x.end} onPress={() => go(x.to)} />)}
+      {tools.filter((x) => x.to !== '/admin/customers' || customers).map((x) => <Row key={x.to} icon={x.icon} title={tr(lang, x.title)} sub={tr(lang, x.sub)} end={x.end} onPress={() => go(x.to)} />)}
       <Row icon="swap" title={tr(lang, 'toCust')} sub={tr(lang, 'subSwap')} onPress={() => { rememberSide('customer'); go('/account/home') }} />
     </V>
   )

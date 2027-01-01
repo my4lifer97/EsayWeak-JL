@@ -55,9 +55,9 @@ export default function Quick() {
 function Pick({ p, sub, open, lang, onToggle }: { p: MyPlace; sub: string; open: boolean; lang: string; onToggle: () => void }) {
   return (
     <V c="a-card a-pick">
-      <B c="flex items-center gap-3.5 px-4 py-3 min-h-[76px]" aria-expanded={open} onPress={onToggle}>
+      <B c="flex items-center gap-3 px-4 py-3 min-h-[76px]" aria-expanded={open} onPress={onToggle}>
         <Avatar name={p.name} url={p.logo} s={52} />
-        <V c="flex-1"><T c="font-semibold text-[17px]">{p.name}</T>{!!sub && <T c="a-mu">{sub}</T>}</V>
+        <V c="flex-1"><T c="font-semibold text-[16px]">{p.name}</T>{!!sub && <T c="a-mu">{sub}</T>}</V>
         <Icon n="next" s={18} c="opacity-60" style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }} />
       </B>
       {open && <Services p={p} lang={lang} />}
@@ -78,14 +78,14 @@ function Services({ p, lang }: { p: MyPlace; lang: string }) {
     <View style={{ paddingHorizontal: 8, paddingBottom: 8 }}>
       {/* One tap: the nearest free time, and only Confirm is left. */}
       {free && (
-        <B c="flex items-center gap-3 p-3 mb-2 min-h-[60px] rounded-[18px] bg-accent text-on" onPress={() => go(`/${p.slug}/book?itemId=${first.id}&date=${free.date}&time=${free.time}&go=1`)}>
+        <B c="flex items-center gap-3 p-3 mb-2 min-h-[60px] rounded-3 bg-accent text-on" onPress={() => go(`/${p.slug}/book?itemId=${first.id}&date=${free.date}&time=${free.time}&go=1`)}>
           <Icon n="bolt" s={22} />
           <V c="flex-1"><T c="font-semibold">{tr(lang, 'soonest')}: {when(free.date, free.time, lang)}</T><T c="text-sm">{itemName(first, lang)}</T></V>
           <Icon n="next" s={18} flip />
         </B>
       )}
       {items.map((i) => (
-        <B key={i.id} c="a-hr flex items-center gap-3 p-2.5 min-h-[60px]" onPress={() => go(`/${p.slug}/book?itemId=${i.id}`)}>
+        <B key={i.id} c="a-hr flex items-center gap-3 p-2 min-h-[60px]" onPress={() => go(`/${p.slug}/book?itemId=${i.id}`)}>
           <V c="flex-1"><T c="font-medium">{itemName(i, lang)}</T><T c="a-mu">{dots(i.durationMinutes ? `${i.durationMinutes} ${tr(lang, 'min')}` : '', i.id === last ? tr(lang, 'lastTime') : '')}</T></V>
           {i.price !== null && <T c="a-money">{ltr(formatPrice(i.price))}</T>}
           <Icon n="next" s={18} flip c="opacity-60" />

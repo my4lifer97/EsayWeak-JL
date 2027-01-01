@@ -69,11 +69,11 @@ export default function Hours() {
           <V c="a-card" s={{ paddingVertical: 4 }}>
             {days.map((d, i) => (
               <B key={d.dayOfWeek} c={`a-dayline ${i ? 'a-hr' : ''}`} onPress={() => setDay(d.dayOfWeek)}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: d.isActive ? C.ok : C.off }} />
+                <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: d.isActive ? C.ok : C.off }} />
                 <T c="flex-1 font-medium">{dayTitle(d.dayOfWeek, lang)}</T>
                 <V c="items-end">
                   <T c={d.isActive ? 'font-semibold' : 'a-mu'}>{d.isActive ? span(d.startTime, d.endTime) : tr(lang, 'dayClosedLabel')}</T>
-                  {d.isActive && usual.breaks.filter((b) => b.dayOfWeek === d.dayOfWeek).map((b, n) => <T key={n} c="a-mu text-[13px]">{tr(lang, 'calBreak')} {span(b.startTime, b.endTime)}</T>)}
+                  {d.isActive && usual.breaks.filter((b) => b.dayOfWeek === d.dayOfWeek).map((b, n) => <T key={n} c="a-mu text-[14px]">{tr(lang, 'calBreak')} {span(b.startTime, b.endTime)}</T>)}
                 </V>
                 <Icon n="next" s={17} flip c="opacity-60" />
               </B>
@@ -121,15 +121,15 @@ function SpecialCard({ change, lang, onOpen, onStop }: { change: PresetSchedule;
         <V c="flex-1">
           <V c="flex items-center gap-2">
             <T c="text-sm font-semibold" ink={colour}>{tr(lang, running ? 'specNow' : 'specSoon')}</T>
-            {running && <V s={{ borderRadius: 10, paddingVertical: 2, paddingHorizontal: 9, backgroundColor: colour }}><T c="text-[13px] font-semibold" ink={C.onAccent}>{tr(lang, 'activeW')}</T></V>}
+            {running && <V s={{ borderRadius: 8, paddingVertical: 2, paddingHorizontal: 8, backgroundColor: colour }}><T c="text-[14px] font-semibold" ink={C.onAccent}>{tr(lang, 'activeW')}</T></V>}
           </V>
           <T auto c="mt-0.5 font-semibold">{change.presetName}</T>
           <T c="a-mu">{dates(change.startDate, change.endDate, lang)}</T>
         </V>
         <Icon n="next" s={18} flip c="opacity-60" />
       </B>
-      <V c="flex gap-2.5">
-        <B c="a-btn soft flex-1" label={tr(lang, 'colourIn')} onPress={setPicking}><View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: colour }} />{tr(lang, 'colourW')}</B>
+      <V c="flex gap-2">
+        <B c="a-btn soft flex-1" label={tr(lang, 'colourIn')} onPress={setPicking}><View style={{ width: 18, height: 18, borderRadius: 999, backgroundColor: colour }} />{tr(lang, 'colourW')}</B>
         <B c="a-btn soft flex-1" onPress={onStop}>{tr(lang, 'cancelScheduledChange')}</B>
       </V>
       {picking && (
@@ -137,7 +137,7 @@ function SpecialCard({ change, lang, onOpen, onStop }: { change: PresetSchedule;
           <T c="font-semibold">{tr(lang, 'colourIn')}</T>
           <V c="flex justify-between">
             {COLOURS.map(([key, title]) => (
-              <B key={key} role="radio" aria-checked={key === name} label={tr(lang, title)} s={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: SPECIAL_COLOURS[key][C.dark ? 1 : 0] }} onPress={() => { setSpecialColour(change.presetId, key); setPicking(null) }}>
+              <B key={key} role="radio" aria-checked={key === name} label={tr(lang, title)} s={{ width: 48, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: SPECIAL_COLOURS[key][C.dark ? 1 : 0] }} onPress={() => { setSpecialColour(change.presetId, key); setPicking(null) }}>
                 {key === name && <Icon n="check" s={22} w={3} color={C.onAccent} />}
               </B>
             ))}

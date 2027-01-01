@@ -1,7 +1,6 @@
 import { Children, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
 import { Animated, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type FlatListProps, type NativeScrollEvent, type NativeSyntheticEvent, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
 import { Image } from 'expo-image'
-import { LinearGradient } from 'expo-linear-gradient'
 import { usePreventRemove } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import Svg, { Defs, G, Mask, Path, Rect } from 'react-native-svg'
@@ -65,7 +64,7 @@ export function Screen({ list, head, children, tabbed, bar, sticky, onScroll, sc
         ) : (
           <ScrollView {...same} ref={box} stickyHeaderIndices={sticky}>{children}</ScrollView>
         )}
-        {under && head && !sticky && <LinearGradient pointerEvents="none" colors={[C.bg, C.bg0]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 14 }} />}
+        {under && head && !sticky && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: C.rule }} />}
       </View>
       {bar && <Bar>{bar}</Bar>}
     </Lift>
@@ -77,7 +76,7 @@ export const H2 = ({ children, c = '' }: { children: ReactNode; c?: string }) =>
 
 function Bar({ children }: { children: ReactNode }) {
   const C = useColors(), { sab } = useEnv()
-  return <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 14 + sab, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: C.surface, boxShadow: '0px -6px 24px rgba(16,26,38,.12)' }}>{children}</View>
+  return <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 12 + sab, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: C.surface, boxShadow: '0px -4px 24px rgba(0,0,0,.14)' }}>{children}</View>
 }
 
 export function BackBtn({ lang, onPress }: { lang: string; onPress: () => void }) {
@@ -88,9 +87,9 @@ export function BackBtn({ lang, onPress }: { lang: string; onPress: () => void }
 export function Head({ lang, title, back, big, right }: { lang: string; title?: ReactNode; back?: string | (() => void); big?: boolean; right?: ReactNode }) {
   const goBack = useBack(typeof back === 'string' ? back : '/')
   return (
-    <V c="flex items-center gap-2 px-5 py-2.5 min-h-[64px]">
+    <V c="flex items-center gap-2 px-4 py-2 min-h-[64px]">
       {back && <BackBtn lang={lang} onPress={typeof back === 'function' ? back : goBack} />}
-      {typeof title === 'string' || !title ? <T role="heading" c={`flex-1 ${big ? 'text-[28px] font-bold leading-tight' : 'text-[19px] font-semibold ms-1'}`}>{title}</T> : <View style={{ flex: 1, minWidth: 0 }}>{title}</View>}
+      {typeof title === 'string' || !title ? <T role="heading" c={`flex-1 ${big ? 'text-[28px] font-bold leading-tight' : 'text-[20px] font-semibold ms-1'}`}>{title}</T> : <View style={{ flex: 1, minWidth: 0 }}>{title}</View>}
       {right}
     </V>
   )
@@ -99,10 +98,10 @@ export function Head({ lang, title, back, big, right }: { lang: string; title?: 
 // The top of each side's first tab: the picture, a greeting, the language and the theme. The same at every scroll position (owner, 2027-01-01).
 export function Hello({ lang, onLang, name, start }: { lang: string; onLang: (l: string) => void; name: string; start: ReactNode }) {
   return (
-    <V c="flex items-center gap-3 px-5 py-3 min-h-[76px]">
+    <V c="flex items-center gap-3 px-4 py-3 min-h-[76px]">
       {start}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T c="a-mu truncate">{greeting(lang)}</T><T auto c={`${name.length > 12 ? 'text-[17px]' : 'text-[20px]'} leading-tight font-bold`} numberOfLines={2}>{name}</T>
+        <T c="a-mu truncate">{greeting(lang)}</T><T auto c={`${name.length > 12 ? 'text-[16px]' : 'text-[20px]'} leading-tight font-bold`} numberOfLines={2}>{name}</T>
       </View>
       <LangPill value={lang} onChange={onLang} />
       <ThemeBtn lang={lang} />
@@ -146,10 +145,9 @@ export function Row({ icon, tile, title, sub, end, onPress, danger, start, title
   icon?: IconName; tile?: string; title: ReactNode; sub?: ReactNode; end?: ReactNode; onPress?: (at: At) => void; danger?: boolean; start?: ReactNode; titleC?: string
 }) {
   const C = useColors()
-  const tint = danger ? C.red : tile ?? C.accent
   const body = (
     <>
-      {icon && <View style={{ width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: fade(tint, 0.15) }}><Icon n={icon} s={24} color={danger ? C.red : tile ?? C.ac} /></View>}
+      {icon && <View style={{ width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: danger ? fade(C.red, 0.15) : C.up }}><Icon n={icon} s={24} color={danger ? C.red : tile ?? C.ac} /></View>}
       {start}
       <V c="flex-1"><T c={titleC}>{title}</T>{sub ? <T c="a-mu">{sub}</T> : null}</V>
       {typeof end === 'string' || typeof end === 'number' ? <T c="a-mu flex-none">{end}</T> : end ? <View style={{ alignSelf: 'center', flexShrink: 0 }}>{end}</View> : null}
@@ -165,8 +163,8 @@ export function Toggle({ label, on, onChange, disabled }: { label: string; on: b
   const { rtl } = useEnv()
   useEffect(() => { Animated.timing(at, { toValue: on ? 1 : 0, duration: 150, useNativeDriver: true }).start() }, [on, at])
   return (
-    <B flat role="switch" aria-checked={on} label={label} disabled={disabled} hitSlop={10} onPress={() => onChange(!on)} s={{ width: 44, height: 24, borderRadius: 12, padding: 2, flexShrink: 0, backgroundColor: on ? C.accent : C.off, opacity: disabled ? 0.5 : 1 }}>
-      <Animated.View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: on ? C.onAccent : '#fff', transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, rtl ? -20 : 20] }) }] }} />
+    <B flat role="switch" aria-checked={on} label={label} disabled={disabled} hitSlop={10} onPress={() => onChange(!on)} s={{ width: 44, height: 24, borderRadius: 999, padding: 2, flexShrink: 0, backgroundColor: on ? C.accent : C.off, opacity: disabled ? 0.5 : 1 }}>
+      <Animated.View style={{ width: 20, height: 20, borderRadius: 999, backgroundColor: on ? C.onAccent : '#fff', transform: [{ translateX: at.interpolate({ inputRange: [0, 1], outputRange: [0, rtl ? -20 : 20] }) }] }} />
     </B>
   )
 }
@@ -245,7 +243,7 @@ export function Field({ label, hint, ...input }: InputProps & { label: string; h
     <View>
       <T c="a-label">{label}</T>
       <Input label={label} {...input} />
-      {hint && <T c="a-label text-[13px] pt-1.5 px-1 pb-0">{hint}</T>}
+      {hint && <T c="a-label text-[14px] pt-2 px-1 pb-0">{hint}</T>}
     </View>
   )
 }
@@ -269,13 +267,13 @@ const TURN = [{ scaleX: -1 }]
 function Line({ children, gap, content }: { children: ReactNode; gap: number; content: ViewStyle }) {
   const { rtl } = useEnv()
   return (
-    <ScrollView {...dirOf(false)} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={[{ marginHorizontal: -20, flexGrow: 0, direction: 'ltr' }, rtl && { transform: TURN }]} contentContainerStyle={{ gap, paddingHorizontal: 20, ...content }}>
+    <ScrollView {...dirOf(false)} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={[{ marginHorizontal: -16, flexGrow: 0, direction: 'ltr' }, rtl && { transform: TURN }]} contentContainerStyle={{ gap, paddingHorizontal: 16, ...content }}>
       {rtl ? Children.map(children, (child) => child && <View {...dirOf(true)} style={{ direction: 'rtl', transform: TURN }}>{child}</View>) : children}
     </ScrollView>
   )
 }
 export const Chips = ({ children, gap = 8 }: { children: ReactNode; gap?: number }) => <Line gap={gap} content={{ paddingVertical: 2 }}>{children}</Line>
-export const Slider = ({ children, gap = 12 }: { children: ReactNode; gap?: number }) => <Line gap={gap} content={{ paddingTop: 6, paddingBottom: 10 }}>{children}</Line>
+export const Slider = ({ children, gap = 12 }: { children: ReactNode; gap?: number }) => <Line gap={gap} content={{ paddingTop: 8, paddingBottom: 8 }}>{children}</Line>
 
 const LANGS = [['EN', 'English'], ['HE', 'עברית'], ['AR', 'العربية']] as const
 
@@ -297,7 +295,7 @@ export function LangPill({ value, onChange }: { value: string; onChange: (l: str
   const [at, setAt] = useState<At | null>(null)
   return (
     <>
-      <B c="flex items-center gap-1.5 min-h-[44px] text-[15px] font-medium" label={tr(value, 'language')} aria-expanded={!!at} onPress={setAt}>
+      <B c="flex items-center gap-1 min-h-[44px] text-[16px] font-medium" label={tr(value, 'language')} aria-expanded={!!at} onPress={setAt}>
         <Icon n="globe" s={18} /><T>{LANGS.find(([k]) => k === value)?.[1] ?? 'English'}</T><Icon n="next" s={14} c="opacity-70" style={{ transform: [{ rotate: at ? '-90deg' : '90deg' }] }} />
       </B>
       {at && <LangMenu at={at} value={value} onChange={onChange} onClose={() => setAt(null)} />}
@@ -326,24 +324,24 @@ export function Loading({ lang, pad }: { lang: string; pad?: boolean }) {
     return () => beat.stop()
   }, [at])
   return (
-    <Animated.View role="status" aria-label={tr(lang, 'loading')} style={{ opacity: at, gap: 12, ...(pad && { paddingHorizontal: 20, paddingTop: 4 }) }}>
+    <Animated.View role="status" aria-label={tr(lang, 'loading')} style={{ opacity: at, gap: 12, ...(pad && { paddingHorizontal: 16, paddingTop: 4 }) }}>
       {[0, 1, 2].map((n) => (
         <V key={n} c="a-card flex items-center gap-3"><View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: C.up }} />
-          <View style={{ flex: 1, gap: 9 }}><View style={{ height: 12, width: '60%', borderRadius: 3, backgroundColor: C.up }} /><View style={{ height: 12, width: '38%', borderRadius: 3, backgroundColor: C.up }} /></View></V>
+          <View style={{ flex: 1, gap: 8 }}><View style={{ height: 12, width: '60%', borderRadius: 999, backgroundColor: C.up }} /><View style={{ height: 12, width: '38%', borderRadius: 999, backgroundColor: C.up }} /></View></V>
       ))}
     </Animated.View>
   )
 }
 export function LoadFailed({ lang, onRetry }: { lang: string; onRetry: () => void }) {
-  return <V c="items-center gap-3 py-10 px-5"><T c="a-mu text-center">{tr(lang, 'loadFail')}</T><B c="a-btn soft" onPress={onRetry}>{tr(lang, 'tryAgain')}</B></V>
+  return <V c="items-center gap-3 py-10 px-4"><T c="a-mu text-center">{tr(lang, 'loadFail')}</T><B c="a-btn soft" onPress={onRetry}>{tr(lang, 'tryAgain')}</B></V>
 }
 // Nothing to show: a round sign, why, and what can be done about it.
 export function Nothing({ icon, title, sub, action }: { icon: IconName; title: string; sub?: string; action?: ReactNode }) {
   const C = useColors()
   return (
     <V c="a-none">
-      <V c="a-sign mb-3" s={{ width: 104, height: 104, boxShadow: `0px 0px 0px 10px ${C.surface50}` }}><Icon n={icon} s={38} /></V>
-      <T c="text-[19px] font-semibold">{title}</T>
+      <V c="a-sign mb-3" s={{ width: 104, height: 104 }}><Icon n={icon} s={38} /></V>
+      <T c="text-[20px] font-semibold">{title}</T>
       {sub && <T c="a-mu">{sub}</T>}
       {action && <V c="mt-3">{action}</V>}
     </V>

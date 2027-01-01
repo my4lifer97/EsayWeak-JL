@@ -126,7 +126,7 @@ function Edit({ lang, start, services, onClose }: { lang: string; start: Item | 
             <View>
               <T c="a-label">{t(lang, 'galleryPhotos')}</T>
               {!now ? <T c="a-mu">{t(lang, 'gallerySaveFirstHint')}</T> : (
-                <V c="gap-2.5">
+                <V c="gap-2">
                   {now.galleryPhotos.length > 0 && (
                     <Grid n={3}>{now.galleryPhotos.map((p) => (
                       <View key={p.id} style={{ aspectRatio: 1, borderRadius: 16, overflow: 'hidden' }}>

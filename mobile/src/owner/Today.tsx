@@ -36,8 +36,8 @@ export default function Today() {
   const passed = today.filter((a) => a.startTime <= clock).length
   return (
     <Screen tabbed head={<Hello lang={lang} onLang={(l) => void setLang(l)} name={person} start={<Avatar name={name} url={s?.logo} s={46} />} />}>
-      <V c="items-center px-5">
-        <T role="heading" c="text-[25px] leading-tight font-bold text-center">{formatDay(new Date(), lang, 'long')}</T>
+      <V c="items-center px-4">
+        <T role="heading" c="text-[28px] leading-tight font-bold text-center">{formatDay(new Date(), lang, 'long')}</T>
         {known && <T c="a-mu mt-1">{today.length === 1 ? tr(lang, 'oneToday') : `${today.length} ${tr(lang, 'apptsToday')}`}</T>}
         <V c="flex justify-center gap-2 mt-4">
           <Reach main icon="plus" label={tr(lang, 'qNew')} onPress={() => setAdding(true)} />
@@ -72,8 +72,8 @@ export default function Today() {
         {later.map((a) => (
           <B key={a.id} c="a-card flex items-center gap-3" onPress={() => go(`/admin/appointments/${a.id}`)}>
             <Avatar name={fullName(a.customer)} s={46} />
-            <V c="flex-1"><T c="font-semibold">{fullName(a.customer)}</T><T c="a-mu">{itemName(a.item, lang)}</T>{a.pendingCancellationApproval && <T c="text-[13px] font-medium text-ask">{tr(lang, 'asksCancel')}</T>}</V>
-            <T c="text-[15px] font-medium text-end" s={{ maxWidth: 110 }}>{when(a.date, a.startTime, lang)}</T>
+            <V c="flex-1"><T c="font-semibold">{fullName(a.customer)}</T><T c="a-mu">{itemName(a.item, lang)}</T>{a.pendingCancellationApproval && <T c="text-[14px] font-medium text-ask">{tr(lang, 'asksCancel')}</T>}</V>
+            <T c="text-[16px] font-medium text-end" s={{ maxWidth: 110 }}>{when(a.date, a.startTime, lang)}</T>
           </B>
         ))}
       </Body>
@@ -101,14 +101,14 @@ function TodayRow({ a, lang, onPress }: { a: OwnerAppt; lang: string; onPress: (
   const over = a.status === 'COMPLETED', name = fullName(a.customer)
   const note = over ? tr(lang, 'statusCompleted') : a.pendingCancellationApproval ? tr(lang, 'asksCancel') : a.attendanceStatus ? tr(lang, a.attendanceStatus === 'CONFIRMED' ? 'attendanceConfirmed' : 'attendanceAsked') : ''
   return (
-    <B c="flex items-center gap-3 py-2" s={{ minHeight: 74, paddingStart: 26 }} onPress={onPress}>
+    <B c="flex items-center gap-3 py-2" s={{ minHeight: 74, paddingStart: 24 }} onPress={onPress}>
       <Dot color={over ? '#3f8a4d' : C.accent} />
-      <T c={`text-[17px] font-semibold ${over ? 'text-muted' : 'a-ac'}`} s={{ width: 60 }}>{ltr(a.startTime)}</T>
+      <T c={`text-[16px] font-semibold ${over ? 'text-muted' : 'a-ac'}`} s={{ width: 60 }}>{ltr(a.startTime)}</T>
       <Avatar name={name} s={46} />
       <V c="flex-1">
-        <V c="flex items-center gap-1.5"><T c="font-semibold">{name}</T>{a.recurringSeriesId && <Icon n="repeat" s={15} c="a-ac" />}</V>
+        <V c="flex items-center gap-1"><T c="font-semibold">{name}</T>{a.recurringSeriesId && <Icon n="repeat" s={15} c="a-ac" />}</V>
         <T c="a-mu">{itemName(a.item, lang)}</T>
-        {!!note && <T c={`text-[13px] font-medium ${over ? 'text-muted' : a.pendingCancellationApproval ? 'text-ask' : a.attendanceStatus === 'CONFIRMED' ? 'text-ok' : 'text-muted'}`}>{note}</T>}
+        {!!note && <T c={`text-[14px] font-medium ${over ? 'text-muted' : a.pendingCancellationApproval ? 'text-ask' : a.attendanceStatus === 'CONFIRMED' ? 'text-ok' : 'text-muted'}`}>{note}</T>}
       </V>
     </B>
   )
@@ -116,5 +116,5 @@ function TodayRow({ a, lang, onPress }: { a: OwnerAppt; lang: string; onPress: (
 // Where the clock stands among today's appointments.
 function Now({ lang, clock }: { lang: string; clock: string }) {
   const C = useColors()
-  return <V c="a-today min-h-[30px]"><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'now')}</T><T c="text-muted">{ltr(clock)}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>
+  return <V c="a-today min-h-[30px]"><View style={{ width: 13, height: 13, borderRadius: 999, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'now')}</T><T c="text-muted">{ltr(clock)}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>
 }

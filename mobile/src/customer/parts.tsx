@@ -26,20 +26,20 @@ export function Ticket({ date, time, title, sub, status, off, lang, onPress, foo
   const near = name === tr(lang, 'today') || name === tr(lang, 'tomorrow')
   const body = (
     <>
-      <V c="text-[13px] text-center items-center justify-center" ink={off ? C.muted : C.onAccent} s={{ width: 84, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 4, gap: 1, backgroundColor: off ? C.up : C.accent }}>
-        <T maxFontSizeMultiplier={1.1}>{near ? name : format(d, 'EEEE', { locale })}</T><T c="text-[34px] font-bold leading-none" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T><T maxFontSizeMultiplier={1.1}>{format(d, 'MMMM', { locale })}</T>
+      <V c="text-[14px] text-center items-center justify-center" ink={off ? C.muted : C.onAccent} s={{ width: 84, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 4, gap: 1, backgroundColor: off ? C.up : C.accent }}>
+        <T maxFontSizeMultiplier={1.1}>{near ? name : format(d, 'EEEE', { locale })}</T><T c="text-[32px] font-bold leading-none" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T><T maxFontSizeMultiplier={1.1}>{format(d, 'MMMM', { locale })}</T>
       </V>
-      <View style={{ flex: 1, minWidth: 0, paddingVertical: 6, paddingEnd: 8, paddingStart: 14 }}>
+      <View style={{ flex: 1, minWidth: 0, paddingVertical: 8, paddingEnd: 8, paddingStart: 12 }}>
         <V c="flex items-start gap-2"><T c="flex-1 text-[28px] font-bold leading-none tabular-nums">{ltr(time ?? '––:––')}</T>{status && <StatusBadge lang={lang} status={status} />}</V>
-        <T c="mt-1.5 text-[17px] font-medium">{title}</T>
+        <T c="mt-2 text-[16px] font-medium">{title}</T>
         {!!sub && <T c="a-mu">{sub}</T>}
       </View>
     </>
   )
   return (
-    <View style={{ borderRadius: 22, padding: 10, backgroundColor: C.surface, boxShadow: C.lift }}>
+    <View style={{ borderRadius: 16, padding: 8, backgroundColor: C.surface, boxShadow: C.lift }}>
       {onPress ? <B c="flex" onPress={onPress}>{body}</B> : <V c="flex">{body}</V>}
-      {!!foot?.length && <V c="flex gap-2 pt-2.5">{foot.map((f) => <B key={f.label} disabled={f.disabled} c={`flex-1 items-center justify-center text-[15px] font-semibold text-center ${f.danger ? 'a-red' : 'a-ac'}`} s={{ minHeight: 46, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: C.up, opacity: f.disabled ? 0.5 : 1 }} onPress={f.onPress}>{f.label}</B>)}</V>}
+      {!!foot?.length && <V c="flex gap-2 pt-2">{foot.map((f) => <B key={f.label} disabled={f.disabled} c={`flex-1 items-center justify-center text-[16px] font-semibold text-center ${f.danger ? 'a-red' : 'a-ac'}`} s={{ minHeight: 46, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: C.up, opacity: f.disabled ? 0.5 : 1 }} onPress={f.onPress}>{f.label}</B>)}</V>}
     </View>
   )
 }
@@ -82,15 +82,15 @@ export function BusinessTile({ b, n, lang, far }: { b: BusinessResult; n: number
   const { data: types } = useTypes()
   const { toggle, busy } = useFollow()
   return (
-    <View style={{ borderRadius: 22, backgroundColor: C.surface, boxShadow: C.lift, flex: 1 }}>
+    <View style={{ borderRadius: 16, backgroundColor: C.surface, boxShadow: C.lift, flex: 1 }}>
       <B onPress={() => go(`/${b.slug}`)}>
-        <View style={{ height: 124, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' }}><ItemArt type={b.businessTypeKey} n={n} mark={76} aside /><V c="a-ring" s={{ boxShadow: 'none' }}><Avatar name={b.name} url={b.logo} s={64} /></V></View>
-        <V c="p-3.5">
+        <View style={{ height: 124, alignItems: 'center', justifyContent: 'center', borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' }}><ItemArt type={b.businessTypeKey} n={n} mark={76} aside /><V c="a-ring" s={{ boxShadow: 'none' }}><Avatar name={b.name} url={b.logo} s={64} /></V></View>
+        <V c="p-3">
           <T c="text-[16px] leading-tight font-semibold">{b.name}</T>
           <T c="a-mu mt-1">{dots(typeLabel(types, b.businessTypeKey, lang), b.city)}</T>
           {far && <V c="mt-1"><Far far={far} /></V>}
           {b.description && !far && <T auto c="a-mu truncate">{b.description}</T>}
-          <V c="flex flex-wrap items-center gap-1 mt-1.5 text-sm min-h-[20px]">
+          <V c="flex flex-wrap items-center gap-1 mt-2 text-sm min-h-[20px]">
             {b.ratingCount > 0 && <Rating b={b} />}
             {b.followerCount > 0 && <T c="text-muted">{b.followerCount} {tr(lang, b.followerCount === 1 ? 'follower1' : 'followerCountSuffix')}</T>}
           </V>
@@ -108,10 +108,10 @@ function BusinessLine({ b, lang, far, first }: { b: BusinessResult; lang: string
   const { toggle, busy } = useFollow()
   return (
     <V c={`flex items-center gap-1 pe-2 ${first ? '' : 'a-hr'}`}>
-      <B c="flex-1 flex items-center" s={{ minHeight: 80, gap: 14, paddingVertical: 12, paddingStart: 14, paddingEnd: 4 }} onPress={() => go(`/${b.slug}`)}>
+      <B c="flex-1 flex items-center" s={{ minHeight: 80, gap: 12, paddingVertical: 12, paddingStart: 12, paddingEnd: 4 }} onPress={() => go(`/${b.slug}`)}>
         <Avatar name={b.name} url={b.logo} s={54} />
         <V c="flex-1">
-          <T c="text-[17px] leading-tight font-semibold">{bdi(b.name)}</T>
+          <T c="text-[16px] leading-tight font-semibold">{bdi(b.name)}</T>
           <T c="a-mu truncate">{dots(typeLabel(types, b.businessTypeKey, lang), b.city)}</T>
           {(far || b.ratingCount > 0) && <V c="flex items-center gap-3 mt-0.5">{far && <Far far={far} />}{b.ratingCount > 0 && <Rating b={b} />}</V>}
         </V>
@@ -138,17 +138,17 @@ export function DayPick({ value, onPick, lang, open }: { value: string; onPick: 
   return (
     <View>
       <V c="flex items-center">
-        <T c="flex-1 text-[17px] font-semibold">{months}</T>
+        <T c="flex-1 text-[16px] font-semibold">{months}</T>
         <B c="a-ic" label={tr(lang, 'sooner')} disabled={page === 0} s={{ opacity: page === 0 ? 0.35 : 1 }} onPress={() => setPage(page - 1)}><Icon n="back" s={20} flip /></B>
         <B c="a-ic -me-3" label={tr(lang, 'later')} disabled={page === last} s={{ opacity: page === last ? 0.35 : 1 }} onPress={() => setPage(page + 1)}><Icon n="next" s={20} flip /></B>
       </V>
       <Grid n={7} gap={0}>
-        {days.slice(0, 7).map((d) => <T key={`w${d.getDay()}`} c="text-[13px] text-muted text-center pt-2 pb-1">{format(d, lang === 'EN' ? 'EEEEEE' : 'EEEEE', { locale })}</T>)}
+        {days.slice(0, 7).map((d) => <T key={`w${d.getDay()}`} c="text-[14px] text-muted text-center pt-2 pb-1">{format(d, lang === 'EN' ? 'EEEEEE' : 'EEEEE', { locale })}</T>)}
         {days.map((d) => {
           const iso = format(d, 'yyyy-MM-dd'), away = differenceInCalendarDays(d, today), no = away < 0 || away >= DAYS || !open(iso, d.getDay())
           return (
             <B key={iso} c={`a-day ${no ? 'no' : ''}`} s={{ maxHeight: 54, alignSelf: 'center', width: '100%', maxWidth: 54 }} on={value === iso} label={format(d, 'EEEE d MMMM', { locale })} disabled={no} onPress={() => onPick(iso)}>
-              <T c="text-[16px] font-semibold leading-tight" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T>{d.getDate() === 1 && <T c="text-[11px] leading-none" maxFontSizeMultiplier={1}>{format(d, 'MMM', { locale })}</T>}
+              <T c="text-[16px] font-semibold leading-tight" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T>{d.getDate() === 1 && <T c="text-[12px] leading-none" maxFontSizeMultiplier={1}>{format(d, 'MMM', { locale })}</T>}
             </B>
           )
         })}
@@ -164,7 +164,7 @@ export function Times<S extends { start: string }>({ slots, lang, children }: { 
     <View>
       {PARTS.map(([key, until], i) => {
         const some = slots.filter((s) => s.start < until && (i === 0 || s.start >= PARTS[i - 1][1]))
-        return some.length > 0 && <V key={key} c="py-1.5"><T c="px-0.5 pb-2 text-sm font-semibold text-muted">{tr(lang, key)}</T><Grid n={4}>{some.map((s) => <Fragment key={s.start}>{children(s)}</Fragment>)}</Grid></V>
+        return some.length > 0 && <V key={key} c="py-2"><T c="px-0.5 pb-2 text-sm font-semibold text-muted">{tr(lang, key)}</T><Grid n={4}>{some.map((s) => <Fragment key={s.start}>{children(s)}</Fragment>)}</Grid></V>
       })}
     </View>
   )

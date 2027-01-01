@@ -74,7 +74,7 @@ export function NewAppointment({ lang, defaultDate, defaultTime, initialCustomer
       )}
       {wanted && !serviceId && <T c="a-mu">{t(lang, 'time')}: {ltr(wanted)}</T>}
       <B c="a-btn link self-start" onPress={() => { setCustom(!custom); setForce(false); setSlot(null) }}>{t(lang, custom ? 'back' : 'enterCustomTime')}</B>
-      {custom && <><TimeField label={t(lang, 'time')} value={customTime} onChange={setCustomTime} /><Tick label={t(lang, 'forceBookLabel')} on={force} onChange={setForce} /><T c="a-mu text-[13px]">{t(lang, 'forceBookHint')}</T></>}
+      {custom && <><TimeField label={t(lang, 'time')} value={customTime} onChange={setCustomTime} /><Tick label={t(lang, 'forceBookLabel')} on={force} onChange={setForce} /><T c="a-mu text-[14px]">{t(lang, 'forceBookHint')}</T></>}
       <Area label={t(lang, 'notes')} rows={2} value={notes} onChange={setNotes} />
     </Sheet>
   )
@@ -149,7 +149,7 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, onClose, o
     void run(() => api.patch(`${url}/customer`, { ...target, notifyCustomer: tell }))
   }
   const choice = (title: string, hint: string, onPress: () => void) => (
-    <B disabled={busy} c="px-4 py-3 rounded-[18px] bg-up" s={{ opacity: busy ? 0.5 : 1 }} onPress={onPress}><T c="font-semibold">{title}</T><T c="text-sm mt-0.5 text-muted">{hint}</T></B>
+    <B disabled={busy} c="px-4 py-3 rounded-3 bg-up" s={{ opacity: busy ? 0.5 : 1 }} onPress={onPress}><T c="font-semibold">{title}</T><T c="text-sm mt-0.5 text-muted">{hint}</T></B>
   )
   const offer = choice(t(lang, 'offerToWaitlist'), t(lang, 'offerToWaitlistHint'), () => cancel(true))
   return (
@@ -165,7 +165,7 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, onClose, o
           <B c="a-fold self-start" aria-expanded={more} onPress={() => setMore(!more)}><Icon n="next" s={16} style={{ transform: [{ rotate: more ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'moreWays')}</T></B>
           {more && waitlistEnabled && waiting.length === 0 && offer}
           {more && choice(t(lang, 'replaceCustomer'), t(lang, 'replaceCustomerHint'), () => setReplacing(true))}
-          {(more || waiting.length > 0) && <V c="gap-1.5 pt-2">
+          {(more || waiting.length > 0) && <V c="gap-1 pt-2">
             <T c="text-sm font-semibold text-muted">{t(lang, 'currentWaitlistTitle')}{waiting.length > 0 ? ` ${ltr(`(${waiting.length})`)}` : ''}</T>
             {waiting.length === 0 ? <T c="a-mu">{t(lang, 'noOneOnWaitlist')}</T> : waiting.map((w) => <T key={w.id}>{bdi(fullName(w))} · {ltr(w.phone)}</T>)}
           </V>}

@@ -112,9 +112,9 @@ function Steps({ b }: { b: Business }) {
     const toBooking = () => go(bookedId ? `/account/bookings/${bookedId}` : '/account/bookings', true)
     return (
       <Screen>
-        <V c="my-auto gap-4 px-5" s={{ paddingTop: 18 + sat }}>
+        <V c="my-auto gap-4 px-4" s={{ paddingTop: 16 + sat }}>
           <Icon n="check" s={64} c="a-ac -ms-2" />
-          <T c="text-[34px] font-bold leading-tight" role="heading">{tr(lang, 'bookingSuccessTitle')}</T>
+          <T c="text-[32px] font-bold leading-tight" role="heading">{tr(lang, 'bookingSuccessTitle')}</T>
           <T c="leading-snug text-muted">{tr(lang, 'doneNote')}</T>
           <V c="my-2">{ticket(toBooking)}</V>
           <B c="a-btn lg" onPress={toBooking}>{tr(lang, 'seeBooking')}</B>

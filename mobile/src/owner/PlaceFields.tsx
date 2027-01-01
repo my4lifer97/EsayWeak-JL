@@ -61,21 +61,21 @@ export default function PlaceFields({ v, set, lang, onBusy }: { v: Settings; set
         <>
           <B c="a-btn soft" disabled={!!busy} onPress={here}><Icon n="pin" s={18} />{tr(lang, 'spotUse')}</B>
           {(busy || note || placed) && (
-            <V c="rounded-[18px] bg-up px-4 py-3 gap-1" role="status" aria-live="polite">
+            <V c="rounded-3 bg-up px-4 py-3 gap-1" role="status" aria-live="polite">
               <V c="flex items-center gap-3">
                 {busy ? <ActivityIndicator color={C.ac} /> : <Icon n={good || (!note && placed) ? 'check' : 'help'} s={20} color={good || (!note && placed) ? C.ok : C.ask} />}
-                <T c="flex-1 text-[15px] font-medium">{tr(lang, busy === 'link' ? 'placeLinkWait' : busy ? 'nearWait' : note ? TEXT[note] : 'spotSet')}</T>
+                <T c="flex-1 text-[16px] font-medium">{tr(lang, busy === 'link' ? 'placeLinkWait' : busy ? 'nearWait' : note ? TEXT[note] : 'spotSet')}</T>
               </V>
               {!busy && note === 'refused' && <B c="a-btn link self-start" onPress={openPhoneSettings}>{tr(lang, 'openSettings')}</B>}
               {!busy && placed && (
-                <V c="flex flex-wrap" s={{ columnGap: 18 }}>
+                <V c="flex flex-wrap" s={{ columnGap: 16 }}>
                   <B c="a-btn link" onPress={() => openInItsApp(`https://www.google.com/maps/search/?api=1&query=${v.latitude},${v.longitude}`)}>{tr(lang, 'placeSee')}</B>
                   <B c="a-btn link" onPress={() => { setNote(null); set({ latitude: null, longitude: null }) }}>{tr(lang, 'spotDel')}</B>
                 </V>
               )}
             </V>
           )}
-          <T c="a-mu text-[13px]">{tr(lang, 'spotH')}</T>
+          <T c="a-mu text-[14px]">{tr(lang, 'spotH')}</T>
         </>
       )}
     </>

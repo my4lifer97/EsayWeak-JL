@@ -55,11 +55,11 @@ export function Appointments() {
               {/* One heading for each day, then its hours. */}
               {rows[i - 1]?.date.slice(0, 10) !== a.date.slice(0, 10) && <H2>{dayName(a.date, lang)}</H2>}
               <B c="a-card flex items-center gap-3" onPress={() => go(`/admin/appointments/${a.id}`)}>
-                <V c="bg-up a-ac px-2 py-3 rounded-[14px] items-center" s={{ minWidth: 64, flexShrink: 0 }}><T c="text-[17px] leading-tight font-semibold">{ltr(a.startTime)}</T></V>
+                <V c="bg-up a-ac px-2 py-3 rounded-3 items-center" s={{ minWidth: 64, flexShrink: 0 }}><T c="text-[16px] leading-tight font-semibold">{ltr(a.startTime)}</T></V>
                 <V c="flex-1">
-                  <V c="flex items-center gap-1.5"><T c="text-[17px] font-medium" s={{ flexShrink: 1 }}>{fullName(a.customer)}</T>{a.recurringSeriesId && <Icon n="repeat" s={15} c="a-ac" />}</V>
+                  <V c="flex items-center gap-1"><T c="text-[16px] font-medium" s={{ flexShrink: 1 }}>{fullName(a.customer)}</T>{a.recurringSeriesId && <Icon n="repeat" s={15} c="a-ac" />}</V>
                   <T c="a-mu">{itemName(a.item, lang)}</T>
-                  <V c="mt-1.5"><StatusBadge lang={lang} status={statusOf(a)} /></V>
+                  <V c="mt-2"><StatusBadge lang={lang} status={statusOf(a)} /></V>
                 </V>
                 <Icon n="next" s={18} flip c="opacity-60" />
               </B>

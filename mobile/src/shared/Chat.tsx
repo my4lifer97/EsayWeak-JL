@@ -96,30 +96,30 @@ export default function Chat({ http, base, files, side, name, lang, top, tools, 
 
   return (
     <Lift less={sab} style={{ flex: 1 }}>
-      {tools && <V c="px-5 pb-2"><Chips>{tools.map((x) => <B key={x.label} c="a-chip gap-1.5" onPress={x.onPress}><Icon n={x.icon} s={17} c="a-ac" />{tr(lang, x.label)}</B>)}</Chips></V>}
+      {tools && <V c="px-4 pb-2"><Chips>{tools.map((x) => <B key={x.label} c="a-chip gap-1" onPress={x.onPress}><Icon n={x.icon} s={17} c="a-ac" />{tr(lang, x.label)}</B>)}</Chips></V>}
       <ScrollView ref={box} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" scrollEventThrottle={64} maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         onScroll={({ nativeEvent: e }) => { low.current = e.contentOffset.y + e.layoutMeasurement.height > e.contentSize.height - 80 }}
         onContentSizeChange={() => { if (low.current) box.current?.scrollToEnd({ animated: false }) }} onLayout={() => { if (low.current) box.current?.scrollToEnd({ animated: false }) }}
-        contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 }}>
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 }}>
         {top}
         {hasOlder && <B c="a-btn link self-center" onPress={() => void loadOlder()}>{tr(lang, 'older')}</B>}
         {messages.length === 0 && talk === 'open' && <T c="a-mu text-center py-10">{tr(lang, 'sayHi')}</T>}
         {messages.map((m) => {
           const mine = m.fromOwner === (side === 'owner'), place = m.attachment ? null : placeIn(m.text)
           return (
-            <V key={m.id} ink={mine ? C.onAccent : C.ink} s={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', paddingVertical: 10, paddingHorizontal: 13, borderRadius: 20, backgroundColor: mine ? C.accent : C.surface, boxShadow: C.lift, ...(mine ? { borderTopEndRadius: 6 } : { borderTopStartRadius: 6 }) }}>
+            <V key={m.id} ink={mine ? C.onAccent : C.ink} s={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: mine ? C.accent : C.surface, boxShadow: C.lift, ...(mine ? { borderTopEndRadius: 4 } : { borderTopStartRadius: 4 }) }}>
               {m.attachment && <Attachment http={http} side={side} url={`${files}/${m.attachment.id}`} file={m.attachment} text={m.text} lang={lang} />}
               {place ? <PlaceCard at={place} lang={lang} /> : !!m.text && m.attachment?.contentType !== CONTACT && <Linked text={m.text} side={side} />}
-              <T c="text-[12px] opacity-75 mt-[3px]">{ltr(messageTime(m.createdAt, lang))}</T>
+              <T c="text-[12px] opacity-75 mt-1">{ltr(messageTime(m.createdAt, lang))}</T>
             </V>
           )
         })}
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 + sab, borderTopWidth: 1, borderTopColor: C.rule, backgroundColor: C.bg }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 + sab, borderTopWidth: 1, borderTopColor: C.rule, backgroundColor: C.bg }}>
         {part !== null && (
           <V c="gap-2 pb-3" role="status">
             <T c="a-mu">{tr(lang, 'sendingN').replace('{p}', String(Math.round(part * 100)))}</T>
-            <View style={{ height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: C.up }}><View style={{ width: `${part * 100}%`, height: 4, backgroundColor: C.accent }} /></View>
+            <View style={{ height: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: C.up }}><View style={{ width: `${part * 100}%`, height: 4, backgroundColor: C.accent }} /></View>
           </V>
         )}
         {data?.blocked ? (
@@ -150,7 +150,7 @@ export const ICONS: Record<string, IconName> = {
 function Linked({ text, side }: { text: string; side: Side }) {
   const go = useGo()
   return (
-    <T auto selectable c="text-[15px] leading-snug">{splitLinks(text).map((p, i) => {
+    <T auto selectable c="text-[16px] leading-snug">{splitLinks(text).map((p, i) => {
       const url = p.url
       if (!url) return p.text
       const path = side === 'customer' ? appPath(url) : null
@@ -165,7 +165,7 @@ export function ChatList({ rows, lang, onOpen }: { rows: ChatRow[]; lang: string
     <B key={c.id} c="a-card flex items-center gap-3" onPress={() => onOpen(c)}>
       <Avatar name={c.name} url={c.logo} s={50} />
       <V c="flex-1">
-        <V c="flex items-baseline gap-2"><T c="flex-1 truncate text-[17px] font-medium">{c.name}</T><T c="a-mu flex-none">{bdi(messageTime(c.lastAt, lang))}</T></V>
+        <V c="flex items-baseline gap-2"><T c="flex-1 truncate text-[16px] font-medium">{c.name}</T><T c="a-mu flex-none">{bdi(messageTime(c.lastAt, lang))}</T></V>
         <V c="flex items-center gap-2 mt-1 min-h-[22px]">
           <T auto c="flex-1 truncate a-mu">{wordFor(lang, c.lastText, c.lastFileType, c.lastHasFile)}</T>
           {c.blocked && <Badge look="off">{tr(lang, 'blockedW')}</Badge>}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LinearGradient } from 'expo-linear-gradient'
+import { View } from 'react-native'
 import { apiError } from '../lib/apiError'
 import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
@@ -50,19 +50,19 @@ export function Me() {
   const signOut = async () => { await forgetPush('customer'); rememberSide(null); over('/', logout) }
   return (
     <Screen>
-      <LinearGradient colors={[C.g1, C.bg0]} style={{ paddingTop: 14 + sat, paddingHorizontal: 20, paddingBottom: 26, marginBottom: 16, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 }}>
+      <View style={{ paddingTop: 12 + sat, paddingHorizontal: 16, paddingBottom: 24 }}>
         <V c="flex items-center justify-between"><BackBtn lang={lang} onPress={back} /><V c="flex items-center gap-3"><LangPill value={lang} onChange={setLang} /><ThemeBtn lang={lang} /></V></V>
-        <V c="items-center"><V c="a-ring"><Avatar name={user?.name ?? ''} s={92} /></V><T role="heading" c="mt-3 text-[23px] font-bold text-center">{`${user?.name ?? ''} ${user?.familyName ?? ''}`}</T><T c="a-mu text-center">{ltr(user?.phone ?? '')}</T></V>
-      </LinearGradient>
+        <V c="items-center"><V c="a-ring"><Avatar name={user?.name ?? ''} s={92} /></V><T role="heading" c="mt-3 text-[20px] font-bold text-center">{`${user?.name ?? ''} ${user?.familyName ?? ''}`}</T><T c="a-mu text-center">{ltr(user?.phone ?? '')}</T></V>
+      </View>
       <Body>
         <V c="a-rows">
-          <Row icon="heart" tile={C.pink} title={tr(lang, 'myBiz')} sub={tr(lang, 'subFollow')} end={followed?.length || ''} onPress={() => go('/browse?tab=mine')} />
+          <Row icon="heart" title={tr(lang, 'myBiz')} sub={tr(lang, 'subFollow')} end={followed?.length || ''} onPress={() => go('/browse?tab=mine')} />
         </V>
         <PushSwitch side="customer" lang={lang} />
         <V c="a-rows">
           <Row icon="shop" title={tr(lang, 'ownQ')} sub={tr(lang, 'ownSub')} onPress={() => go('/admin/dashboard')} />
-          <Row icon="doc" tile={C.blue} title={tr(lang, 'legalT')} onPress={() => go('/account/legal')} />
-          <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
+          <Row icon="doc" title={tr(lang, 'legalT')} onPress={() => go('/account/legal')} />
+          <Row icon="out" danger title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
           {/* The person asked for no "Delete my account" here (2026-12-30). /account/delete still works; Apple wants a way to it in the app before the App Store. */}
         </V>
       </Body>
@@ -85,7 +85,7 @@ export function Thread() {
   return (
     <V c="flex-1" s={{ paddingTop: sat }}>
       <Head lang={lang} back="/account/chats" title={
-        <B c="flex items-center gap-3" onPress={() => go(`/${slug}`)}><Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><V c="flex-1"><T c="truncate text-[17px] font-semibold">{b?.name}</T><T c="a-mu">{tr(lang, 'owner')}</T></V></B>} />
+        <B c="flex items-center gap-3" onPress={() => go(`/${slug}`)}><Avatar name={b?.name ?? ' '} url={b?.logo} s={44} /><V c="flex-1"><T c="truncate text-[16px] font-semibold">{b?.name}</T><T c="a-mu">{tr(lang, 'owner')}</T></V></B>} />
       <Chat http={customerApi} base={base} files="/customer/chats/attachments" side="customer" name={b?.name ?? ''} lang={lang}
         tools={[
           ...(b?.acceptsBookings !== false ? [{ icon: 'plus', label: 'mBook', onPress: () => go(`/${slug}/book`) } as const] : []),
@@ -106,7 +106,7 @@ export function Thread() {
 
 export function Attached({ date, time, sub, lang, onPress }: { date: string; time: string; sub: string; lang: string; onPress: () => void }) {
   return (
-    <B c="a-ask flex items-center gap-3 mb-1.5" onPress={onPress}>
+    <B c="a-ask flex items-center gap-3 mb-2" onPress={onPress}>
       <V c="flex-1"><T c="font-semibold">{when(date, time, lang)}</T><T c="a-mu">{sub}</T></V><Icon n="next" s={18} flip c="opacity-60" />
     </B>
   )

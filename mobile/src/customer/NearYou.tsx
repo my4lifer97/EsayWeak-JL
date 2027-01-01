@@ -40,7 +40,7 @@ export function WhereAsk({ lang, state, find, mine }: { lang: string; state: 'as
   const go = useGo(), [city, setCity] = useState('')
   const { data: cities = [] } = useQuery<string[]>({ queryKey: ['business-cities'], enabled: state === 'off', queryFn: () => customerApi.get('/businesses/cities').then((r) => r.data) })
   return (
-    <V c="a-card gap-3.5">
+    <V c="a-card gap-3">
       <V c="flex items-start gap-3"><Icon n="pin" c="a-ac mt-0.5" /><T c="flex-1" role="status">{tr(lang, state === 'ask' ? 'nearAsk' : state === 'wait' ? 'nearWait' : 'nearOff')}</T></V>
       {state !== 'wait' && <B c={`a-btn ${state === 'off' ? 'soft' : ''}`} onPress={() => void find()}>{tr(lang, state === 'off' ? 'tryAgain' : 'nearShow')}</B>}
       {state === 'off' && cities.length > 0 && <Select hideLabel label={tr(lang, 'chooseCity')} prompt={tr(lang, 'chooseCity')} value={city} options={cities.map((c) => ({ value: c, label: c }))} onChange={(c) => { setCity(c); go(`/browse?tab=${mine ? 'mine' : 'other'}&city=${encodeURIComponent(c)}`) }} />}

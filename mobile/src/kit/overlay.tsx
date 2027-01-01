@@ -116,14 +116,14 @@ function SheetBox({ title, children, onClose, foot, low }: SheetProps) {
     <EnvCtx.Provider value={inner}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: low ? 'transparent' : 'rgba(0,0,0,.6)', opacity: up }]}><Pressable style={{ flex: 1 }} onPress={onClose} aria-label={tr(env.lang, 'close')} /></Animated.View>
       <Lift sheet through less={insets.bottom + (foot ? 12 : 0)} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingTop: insets.top + 8 }}>
-        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, ...(low && { height: height * 0.6 }), borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }, { translateY: pulled }] }}>
-          {low && <View {...pull.panHandlers} style={{ height: 22, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: C.edge }} /></View>}
-          <V {...(low && pull.panHandlers)} c="flex items-center px-5 pt-3 min-h-[56px]">
-            <T role="heading" c="flex-1 text-[22px] font-bold">{title}</T>
+        <Animated.View {...dirOf(env.rtl)} aria-modal role="dialog" aria-label={title} style={{ direction: env.rtl ? 'rtl' : 'ltr', width: '100%', maxWidth: 520, flexShrink: 1, maxHeight: height * 0.88, ...(low && { height: height * 0.6 }), borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: C.surface, opacity: up, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }, { translateY: pulled }] }}>
+          {low && <View {...pull.panHandlers} style={{ height: 22, alignItems: 'center', justifyContent: 'flex-end' }}><View style={{ width: 40, height: 5, borderRadius: 999, backgroundColor: C.edge }} /></View>}
+          <V {...(low && pull.panHandlers)} c="flex items-center px-4 pt-3 min-h-[56px]">
+            <T role="heading" c="flex-1 text-[20px] font-bold">{title}</T>
             <B c="a-ic -me-3" label={tr(env.lang, 'close')} onPress={onClose}><Icon n="x" /></B>
           </V>
-          <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: low ? 1 : 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: foot ? 8 : 24 + insets.bottom }}>{children}</ScrollView>
-          {foot && <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 + insets.bottom }}>{foot}</View>}
+          <ScrollView ref={box} onScroll={(e) => { y.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={32} style={{ flexShrink: 1, flexGrow: low ? 1 : 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: foot ? 8 : 24 + insets.bottom }}>{children}</ScrollView>
+          {foot && <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 + insets.bottom }}>{foot}</View>}
         </Animated.View>
       </Lift>
     </EnvCtx.Provider>
@@ -158,9 +158,9 @@ function PopBox({ at, label, children, onClose, wide, tall }: PopProps) {
       <Animated.View {...dirOf(env.rtl)} aria-label={label} role={wide ? 'dialog' : 'menu'}
         onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize({ width, height }) }}
         style={{ position: 'absolute', left, top: y, direction: env.rtl ? 'rtl' : 'ltr', ...(wide ? { width: Math.min(340, win.width - 24) } : { minWidth: Math.min(176, win.width - 24), maxWidth: Math.min(340, win.width - 24) }), maxHeight: Math.min(tall ?? 9999, bottom - top),
-          borderRadius: 22, backgroundColor: C.surface, boxShadow: `0px 0px 0px 1px ${C.rule}, 0px 14px 40px rgba(0,0,0,.32)`, opacity: a && size ? up : 0,
+          borderRadius: 16, backgroundColor: C.surface, boxShadow: `0px 0px 0px 1px ${C.rule}, 0px 4px 24px rgba(0,0,0,.14)`, opacity: a && size ? up : 0,
           transformOrigin: `${right ? 'right' : 'left'} ${above ? 'bottom' : 'top'}`, transform: [{ scale: up.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }] }}>
-        <PopLabel.Provider value={label}><ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={wide ? { padding: 16, gap: 12 } : { padding: 6 }}>{children}</ScrollView></PopLabel.Provider>
+        <PopLabel.Provider value={label}><ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={wide ? { padding: 16, gap: 12 } : { padding: 8 }}>{children}</ScrollView></PopLabel.Provider>
       </Animated.View>
     </EnvCtx.Provider>
   )
@@ -199,7 +199,7 @@ function ToastHost() {
   if (!text) return null
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: Math.max(104 + insets.bottom, covers + 16), alignItems: 'center' }}>
-      <View role="status" style={{ backgroundColor: C.dark ? '#f3f6f8' : '#172027', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 20, boxShadow: '0px 8px 24px rgba(0,0,0,.35)' }}><T auto c="text-sm font-medium" ink={C.dark ? '#161b20' : '#ffffff'}>{text}</T></View>
+      <View role="status" style={{ backgroundColor: C.dark ? '#f3f6f8' : '#172027', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, boxShadow: '0px 4px 24px rgba(0,0,0,.14)' }}><T auto c="text-sm font-medium" ink={C.dark ? '#161b20' : '#ffffff'}>{text}</T></View>
     </View>
   )
 }
@@ -228,7 +228,7 @@ export function Tick({ label, on: ticked, onChange, round, children, disabled }:
   return (
     <B c="flex items-center gap-3 min-h-[44px]" role={round ? 'radio' : 'checkbox'} aria-checked={ticked} label={label} disabled={disabled} onPress={() => onChange(!ticked)}>
       <View style={{ width: 24, height: 24, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: round ? 12 : 8, borderWidth: round && ticked ? 7 : 2, borderColor: ticked ? C.accent : C.edge, backgroundColor: ticked && !round ? C.accent : C.surface }}>{ticked && !round && <Icon n="check" s={18} w={3} color={C.onAccent} />}</View>
-      {children ?? <T c="flex-1 text-[15px]">{label}</T>}
+      {children ?? <T c="flex-1 text-[16px]">{label}</T>}
     </B>
   )
 }

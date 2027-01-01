@@ -95,7 +95,7 @@ export function WhatsAppLink() {
   const wrong = error ?? (token ? null : 'whatsappLinkExpired')
   return (
     <Screen head={<Head lang={lang} back={`/${slug}`} />}>
-      {wrong ? <Nothing icon="chat" title={t(lang, wrong)} action={<V c="gap-2.5"><B c="a-btn" onPress={() => go(`/${slug}`, true)}>{t(lang, 'viewBusinessPage')}</B><B c="a-btn soft" onPress={() => go(`/login?next=${encodeURIComponent(`/${slug}/book`)}`, true)}>{t(lang, 'navLogin')}</B></V>} /> : <Loading pad lang={lang} />}
+      {wrong ? <Nothing icon="chat" title={t(lang, wrong)} action={<V c="gap-2"><B c="a-btn" onPress={() => go(`/${slug}`, true)}>{t(lang, 'viewBusinessPage')}</B><B c="a-btn soft" onPress={() => go(`/login?next=${encodeURIComponent(`/${slug}/book`)}`, true)}>{t(lang, 'navLogin')}</B></V>} /> : <Loading pad lang={lang} />}
     </Screen>
   )
 }
@@ -110,7 +110,7 @@ export const legal = (doc: LegalDoc) => function Legal() {
       <Body>
         <T c="a-mu">{t(lang, 'legalUpdated')} {ltr(LEGAL_UPDATED)}</T>
         <T c="leading-normal">{text.intro}</T>
-        {text.sections.map((s) => <V key={s.h} c="gap-2"><H2>{s.h}</H2>{s.p.map((p, i) => <T key={i} c="text-muted text-[15px] leading-normal">{p}</T>)}</V>)}
+        {text.sections.map((s) => <V key={s.h} c="gap-2"><H2>{s.h}</H2>{s.p.map((p, i) => <T key={i} c="text-muted text-[16px] leading-normal">{p}</T>)}</V>)}
       </Body>
     </Screen>
   )

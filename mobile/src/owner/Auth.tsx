@@ -22,10 +22,10 @@ function Shell({ back, icon = 'shop', title, sub, onSubmit, children }: { back?:
   return (
     <Screen head={<Head lang={lang} back={back} right={<LangPill value={lang} onChange={setLang} />} />}>
       <Form lang={lang} onSubmit={onSubmit}>
-        <V c="gap-3.5 px-5 pt-6">
+        <V c="gap-3 px-4 pt-6">
           <V c="a-ring logo mb-2"><Icon n={icon} s={40} /></V>
-          <T role="heading" c="text-center mt-1 text-[34px] font-bold leading-tight">{tr(lang, title)}</T>
-          {!!sub && <T c="text-center mb-4 text-[17px] leading-snug text-muted">{sub}</T>}
+          <T role="heading" c="text-center mt-1 text-[32px] font-bold leading-tight">{tr(lang, title)}</T>
+          {!!sub && <T c="text-center mb-4 text-[16px] leading-snug text-muted">{sub}</T>}
           {children}
         </V>
       </Form>
@@ -79,7 +79,7 @@ export function OwnerLogin() {
       <Err>{error}</Err>
       <Submit disabled={busy}>{busy ? '…' : tr(lang, 'authLogIn')}</Submit>
       <B c="a-btn link" onPress={() => go('/admin/forgot-password')}>{tr(lang, 'authForgotPassword')}</B>
-      <V c="a-card gap-2.5 mt-4">
+      <V c="a-card gap-2 mt-4">
         <T c="font-semibold">{tr(lang, 'authNoAccount')}</T><T c="a-mu">{tr(lang, 'reqIntro')}</T>
         <B c="a-btn soft" onPress={() => go('/request-business-account')}>{tr(lang, 'reqTitle')}</B>
       </V>
@@ -216,7 +216,7 @@ export function RequestAccount() {
   return (
     <Form key={step} lang={lang} onSubmit={() => void next()}>
       <Screen key={step} head={<Head lang={lang} back={step > 1 ? () => { setStep(step - 1); setError('') } : '/admin/login'} title={tr(lang, step === 1 ? 'reqOwner' : 'reqBusiness')} right={<T c="a-mu">{ltr(`${step} / 2`)}</T>} />}>
-        <View accessible aria-label={tr(lang, 'step').replace('{a}', String(step)).replace('{b}', '2')} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 20, paddingBottom: 16 }}>{[1, 2].map((n) => <View key={n} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: n <= step ? C.accent : C.up }} />)}</View>
+        <View accessible aria-label={tr(lang, 'step').replace('{a}', String(step)).replace('{b}', '2')} style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, paddingBottom: 16 }}>{[1, 2].map((n) => <View key={n} style={{ flex: 1, height: 6, borderRadius: 999, backgroundColor: n <= step ? C.accent : C.up }} />)}</View>
         <Body>
           {step === 1 && <>
             <Grid n={2} gap={10}>
@@ -232,7 +232,7 @@ export function RequestAccount() {
             <Field label={tr(lang, 'reqBusinessName')} required {...bind('business')} />
             <Select label={tr(lang, 'category')} prompt={tr(lang, 'authBusinessType')} required options={(types ?? []).map((x) => ({ value: x.id, label: typeLabel(types, x.key, lang) ?? x.key }))} {...bind('typeId')} />
             <Area label={tr(lang, 'reqDescription')} {...bind('about')} />
-            <V c="a-card"><Tick label={tr(lang, 'consentRequired')} on={agreed} onChange={(on) => { setAgreed(on); setError('') }}><T c="text-[15px]"><Consent lang={lang} agree /></T></Tick></V>
+            <V c="a-card"><Tick label={tr(lang, 'consentRequired')} on={agreed} onChange={(on) => { setAgreed(on); setError('') }}><T c="text-[16px]"><Consent lang={lang} agree /></T></Tick></V>
           </>}
           <Err>{error}</Err>
           <Submit disabled={busy}>{busy ? '…' : tr(lang, step < 2 ? 'cont' : 'reqSubmit')}</Submit>

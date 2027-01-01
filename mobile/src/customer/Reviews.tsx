@@ -27,7 +27,7 @@ export function Stars({ value, onChange, s = 16, lang }: { value: number; onChan
 
 export function Reply({ text, lang }: { text: string; lang: string }) {
   const C = useColors()
-  return <V c="mt-3 ps-3" s={{ borderStartWidth: 2, borderStartColor: C.rule }}><T c="a-mu text-[13px]">{t(lang, 'ownerReply')}</T><T auto c="a-mu mt-0.5">{text}</T></V>
+  return <V c="mt-3 ps-3" s={{ borderStartWidth: 2, borderStartColor: C.rule }}><T c="a-mu text-[14px]">{t(lang, 'ownerReply')}</T><T auto c="a-mu mt-0.5">{text}</T></V>
 }
 
 export default function Reviews({ slug, lang, isAuthenticated, openForm }: { slug: string; lang: string; isAuthenticated: boolean; openForm?: boolean }) {
@@ -73,19 +73,19 @@ export default function Reviews({ slug, lang, isAuthenticated, openForm }: { slu
   }
 
   return (
-    <V c="gap-3.5">
+    <V c="gap-3">
       <V c="flex flex-wrap items-center gap-3">
         <H2>{t(lang, 'reviews')}</H2>
-        {agg.count > 0 && <V c="flex items-center gap-1.5"><Stars value={agg.average} lang={lang} /><T c="a-mu">{agg.average.toFixed(1)} · {agg.count} {t(lang, agg.count === 1 ? 'reviewsCountSuffixSingular' : 'reviewsCountSuffix')}</T></V>}
+        {agg.count > 0 && <V c="flex items-center gap-1"><Stars value={agg.average} lang={lang} /><T c="a-mu">{agg.average.toFixed(1)} · {agg.count} {t(lang, agg.count === 1 ? 'reviewsCountSuffixSingular' : 'reviewsCountSuffix')}</T></V>}
       </V>
       {isAuthenticated && !own && eligibility?.canReview && !formOpen && <B c="a-btn lg" onPress={() => edit(null)}>{t(lang, 'leaveReview')}</B>}
       {isAuthenticated && !own && eligibility && !eligibility.canReview && <T c="a-mu">{t(lang, 'reviewNeedsCompletedVisit')}</T>}
 
       {own && !editing && (
         <V c="a-ask">
-          <T c="a-mu text-[13px] mb-1">{t(lang, 'yourReview')}</T>
+          <T c="a-mu text-[14px] mb-1">{t(lang, 'yourReview')}</T>
           <Stars value={own.rating} lang={lang} />
-          {own.comment && <T auto c="text-[15px] mt-2">{own.comment}</T>}
+          {own.comment && <T auto c="text-[16px] mt-2">{own.comment}</T>}
           {own.ownerReply && <Reply text={own.ownerReply} lang={lang} />}
           <V c="flex gap-2 mt-3">
             <B c="a-btn soft flex-1" disabled={busy} onPress={() => edit(own)}>{t(lang, 'editReview')}</B>
@@ -108,9 +108,9 @@ export default function Reviews({ slug, lang, isAuthenticated, openForm }: { slu
 
       {items.length === 0 ? <T c="a-mu">{t(lang, 'noReviews')}</T> : items.map((r) => (
         <V key={r.id} c="a-card">
-          <V c="flex items-center justify-between gap-2"><T c="flex-1 font-medium">{bdi(r.reviewerName)}</T><T c="a-mu text-[13px] flex-none">{format(parseISO(r.createdAt), 'MMM d, yyyy', { locale: dateLocale(lang) })}</T></V>
+          <V c="flex items-center justify-between gap-2"><T c="flex-1 font-medium">{bdi(r.reviewerName)}</T><T c="a-mu text-[14px] flex-none">{format(parseISO(r.createdAt), 'MMM d, yyyy', { locale: dateLocale(lang) })}</T></V>
           <V c="mt-1"><Stars value={r.rating} lang={lang} /></V>
-          {r.comment && <T auto c="text-[15px] mt-2">{r.comment}</T>}
+          {r.comment && <T auto c="text-[16px] mt-2">{r.comment}</T>}
           {r.ownerReply && <Reply text={r.ownerReply} lang={lang} />}
         </V>
       ))}

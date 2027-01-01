@@ -88,7 +88,7 @@ export default function Calendar() {
     <Screen tabbed scroll={box} head={<><Head lang={lang} big title={tr(lang, 'tCal')} right={
       <><B c="a-btn soft" s={{ minHeight: 44 }} onPress={() => { if (isToday) toNow(); else setDate(localToday()) }}>{tr(lang, 'today')}</B><B c="a-ic accent" label={tr(lang, 'newAppointment')} onPress={() => setAdding({})}><Icon n="plus" /></B></>} />
       {/* The week stays in sight while the hours scroll. */}
-      <V c="gap-3 px-5 pb-2">
+      <V c="gap-3 px-4 pb-2">
         <V c="flex items-center justify-between">
           <B c="a-ic round" label={tr(lang, 'prevWeek')} onPress={() => setDate(iso(addDays(day, -7)))}><Icon n="back" s={18} flip /></B>
           <B c="a-chip gap-2" onPress={setJumping}><Icon n="cal" s={17} /><T>{format(day, 'LLLL yyyy', { locale: dateLocale(lang) })}</T><Icon n="next" s={15} c="opacity-70" style={{ transform: [{ rotate: '90deg' }] }} /></B>
@@ -99,8 +99,8 @@ export default function Calendar() {
             const on = iso(d) === date, own = isSpecialDay(iso(d), change)
             return (
               <B key={iso(d)} c="a-week-day" on={on} ink={own && !on ? special : undefined} s={own && { backgroundColor: on ? special : fade(special, 0.16) }} label={formatDay(d, lang, 'long') + (own ? `, ${change!.presetName}` : '')} onPress={() => tap(iso(d))}>
-                <T c={`text-[12px] ${on || own ? '' : 'text-muted'}`} maxFontSizeMultiplier={1}>{format(d, lang === 'EN' ? 'EEE' : 'EEEEEE', { locale: dateLocale(lang) })}</T><T c="text-[18px] font-bold leading-tight" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T>
-                <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: all.some((a) => a.date.slice(0, 10) === iso(d)) ? (on ? C.onAccent : own ? special : C.ac) : 'transparent' }} />
+                <T c={`text-[12px] ${on || own ? '' : 'text-muted'}`} maxFontSizeMultiplier={1}>{format(d, lang === 'EN' ? 'EEE' : 'EEEEEE', { locale: dateLocale(lang) })}</T><T c="text-[16px] font-bold leading-tight" maxFontSizeMultiplier={1.1}>{format(d, 'd')}</T>
+                <View style={{ width: 5, height: 5, borderRadius: 999, backgroundColor: all.some((a) => a.date.slice(0, 10) === iso(d)) ? (on ? C.onAccent : own ? special : C.ac) : 'transparent' }} />
               </B>
             )
           })}
@@ -110,16 +110,16 @@ export default function Calendar() {
         {schedule && !over && (
           <B c="a-chip gap-2" onPress={() => edit()}><Icon n="clock" s={17} /><T c="flex-1">{closed ? tr(lang, 'dayClosedLabel') : span(hours!.startTime, hours!.endTime)}</T><T c="a-ac font-semibold">{tr(lang, 'changeDay')}</T></B>
         )}
-        <V c="flex flex-wrap" s={{ columnGap: 14, rowGap: 4 }}>
-          {days.some((d) => isSpecialDay(iso(d), change)) && <V c="flex items-center gap-1.5"><View style={{ width: 16, height: 16, borderRadius: 5, backgroundColor: fade(special, 0.16), borderWidth: 1.5, borderColor: special }} /><T c="text-[13px] font-semibold" ink={special}>{bdi(change!.presetName)}</T></V>}
-          {LEGEND.map(([c, k]) => <V key={k} c="flex items-center gap-1.5"><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c, borderWidth: 1, borderColor: C.off }} /><T c="text-[13px] text-muted">{tr(lang, k)}</T></V>)}
+        <V c="flex flex-wrap" s={{ columnGap: 12, rowGap: 4 }}>
+          {days.some((d) => isSpecialDay(iso(d), change)) && <V c="flex items-center gap-1"><View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: fade(special, 0.16), borderWidth: 1.5, borderColor: special }} /><T c="text-[14px] font-semibold" ink={special}>{bdi(change!.presetName)}</T></V>}
+          {LEGEND.map(([c, k]) => <V key={k} c="flex items-center gap-1"><View style={{ width: 12, height: 12, borderRadius: 999, backgroundColor: c, borderWidth: 1, borderColor: C.off }} /><T c="text-[14px] text-muted">{tr(lang, k)}</T></V>)}
         </V>
         {closed && (!wholeDay || wholeDay.reason) && <B c="a-card" onPress={() => edit()}><T c="font-semibold">{tr(lang, wholeDay ? 'calBlocked' : 'calClosedTitle')}</T><T c="a-mu mt-1">{wholeDay ? wholeDay.reason : tr(lang, 'calClosedBody')}</T></B>}
         {range.isLoading ? <Loading lang={lang} /> : range.isError && !range.data ? <LoadFailed lang={lang} onRetry={() => void range.refetch()} /> : (!closed || todays.length > 0) && (
           <View onLayout={(e) => setGridAt(e.nativeEvent.layout.y)} style={{ height: (to - from) * HOUR + 16 }}>
             {Array.from({ length: to - from + 1 }, (_, i) => (
               <View key={i} style={{ position: 'absolute', start: 0, end: 0, top: i * HOUR, flexDirection: 'row' }}>
-                <T c="a-mu text-[13px] leading-tight" s={{ width: 42 }} maxFontSizeMultiplier={1}>{ltr(`${String(from + i).padStart(2, '0')}:00`)}</T>
+                <T c="a-mu text-[14px] leading-tight" s={{ width: 42 }} maxFontSizeMultiplier={1}>{ltr(`${String(from + i).padStart(2, '0')}:00`)}</T>
                 {i < to - from && (
                   <View style={{ flex: 1, height: HOUR, borderTopWidth: 1, borderTopColor: C.line }}>
                     {[0, 30].map((m) => { const at = (from + i) * 60 + m; return <Pressable key={m} style={{ flex: 1 }} disabled={isOver(date, at + 30)} aria-label={`${tr(lang, 'newAppointment')} ${hhmm(at)}`} onPress={() => setHour(hhmm(at))} /> })}
@@ -128,20 +128,20 @@ export default function Calendar() {
               </View>
             ))}
             {pauses.map((b, i) => (
-              <B key={i} c="flex items-center gap-2 px-2 bg-up hide" onPress={(at) => setInfo({ ...b, at })} s={{ position: 'absolute', end: 0, start: SIDE, borderRadius: 14, top: y(b.startTime) + 2, height: Math.max(24, y(b.endTime) - y(b.startTime) - 4) }}>
+              <B key={i} c="flex items-center gap-2 px-2 bg-up hide" onPress={(at) => setInfo({ ...b, at })} s={{ position: 'absolute', end: 0, start: SIDE, borderRadius: 12, top: y(b.startTime) + 2, height: Math.max(24, y(b.endTime) - y(b.startTime) - 4) }}>
                 <T c="text-sm text-muted" maxFontSizeMultiplier={1.1}>{ltr(b.startTime.slice(0, 5))}</T><T auto c="flex-1 truncate text-sm text-muted" maxFontSizeMultiplier={1.1}>{b.label}</T>
               </B>
             ))}
             {/* Under the bookings, so that it never crosses a name. Its dot stays in sight beside them. */}
             {isToday && nowAt >= 0 && nowAt <= (to - from) * HOUR && (
               <View pointerEvents="none" aria-label={`${tr(lang, 'now')} ${hhmm(now)}`} style={{ position: 'absolute', top: nowAt - 5, start: SIDE - 5, end: 0, flexDirection: 'row', alignItems: 'center' }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.red }} /><View style={{ flex: 1, height: 2, backgroundColor: C.red }} />
+                <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: C.red }} /><View style={{ flex: 1, height: 2, backgroundColor: C.red }} />
               </View>
             )}
             <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, start: SIDE, end: 0 }}>
               {todays.map((a) => (
                 <B key={a.id} onPress={() => go(`/admin/appointments/${a.id}`)} c="flex items-center gap-2 px-3 text-sm hide" ink={a.pendingCancellationApproval && a.status === 'CONFIRMED' ? '#1c1304' : '#fff'}
-                  s={{ position: 'absolute', borderRadius: 14, top: y(a.startTime) + 2, height: Math.max(34, y(a.endTime) - y(a.startTime) - 4), start: `${((lane.get(a.id) ?? 0) / count) * 100}%`, width: `${100 / count - (count > 1 ? 1 : 0)}%`, backgroundColor: colour(a) }}>
+                  s={{ position: 'absolute', borderRadius: 12, top: y(a.startTime) + 2, height: Math.max(34, y(a.endTime) - y(a.startTime) - 4), start: `${((lane.get(a.id) ?? 0) / count) * 100}%`, width: `${100 / count - (count > 1 ? 1 : 0)}%`, backgroundColor: colour(a) }}>
                   <T c="font-semibold flex-none" maxFontSizeMultiplier={1.1}>{ltr(a.startTime)}</T><T c="font-semibold truncate" s={{ maxWidth: '60%' }} maxFontSizeMultiplier={1.1}>{fullName(a.customer)}</T><T c="flex-1 truncate opacity-90" maxFontSizeMultiplier={1.1}>{itemName(a.item, lang)}</T>
                   {a.recurringSeriesId && <Icon n="repeat" s={15} />}
                 </B>

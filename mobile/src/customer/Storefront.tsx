@@ -21,12 +21,12 @@ export function ServiceRow({ item, type, n, lang, onPress, label, note }: { labe
   const body = (
     <>
       <Thumb item={item} type={type} n={n} mark={30} />
-      <V c="flex-1"><T c="text-[17px] font-semibold">{itemName(item, lang)}</T>{!!item.durationMinutes && <T c="a-mu mt-0.5">{item.durationMinutes} {tr(lang, 'min')}</T>}{!!note && <T c="a-ac text-sm mt-0.5">{note}</T>}</V>
+      <V c="flex-1"><T c="text-[16px] font-semibold">{itemName(item, lang)}</T>{!!item.durationMinutes && <T c="a-mu mt-0.5">{item.durationMinutes} {tr(lang, 'min')}</T>}{!!note && <T c="a-ac text-sm mt-0.5">{note}</T>}</V>
       {item.price !== null && <T c="a-money">{ltr(formatPrice(item.price))}</T>}
       {onPress && <Icon n="next" s={18} flip c="opacity-60" />}
     </>
   )
-  return onPress ? <B c="a-card flex items-center gap-3.5" label={label ?? `${itemName(item, lang)}, ${tr(lang, 'bookBtn')}`} onPress={onPress}>{body}</B> : <V c="a-card flex items-center gap-3.5">{body}</V>
+  return onPress ? <B c="a-card flex items-center gap-3" label={label ?? `${itemName(item, lang)}, ${tr(lang, 'bookBtn')}`} onPress={onPress}>{body}</B> : <V c="a-card flex items-center gap-3">{body}</V>
 }
 
 // "Open now, until 19:00", or when it opens next. From the days the server sent, today first.
@@ -40,18 +40,18 @@ export function OpenNow({ b, lang }: { b: Business; lang: string }) {
   if (!open && !next) return null
   return (
     <V c="mt-1 flex items-center gap-2">
-      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: open ? C.ok : C.off }} />
-      <T c="flex-1 text-[15px]"><T c="font-semibold">{tr(lang, open ? 'openNow' : 'closedNow')}</T> · {open ? `${tr(lang, 'untilT')} ${ltr(today.endTime!)}` : `${tr(lang, 'opensT')} ${next === today ? tr(lang, 'today') : dayName(next!.date, lang)}, ${ltr(next!.startTime!)}`}</T>
+      <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: open ? C.ok : C.off }} />
+      <T c="flex-1 text-[16px]"><T c="font-semibold">{tr(lang, open ? 'openNow' : 'closedNow')}</T> · {open ? `${tr(lang, 'untilT')} ${ltr(today.endTime!)}` : `${tr(lang, 'opensT')} ${next === today ? tr(lang, 'today') : dayName(next!.date, lang)}, ${ltr(next!.startTime!)}`}</T>
     </V>
   )
 }
 
 // `main`: the one thing this screen is for; the others stay quiet beside it.
 export function Reach({ icon, label, onPress, none, main }: { icon: IconName; label: string; onPress: (at: At) => void; none?: boolean; main?: boolean }) {
-  return <B c="a-reach" onPress={onPress}><V c={`a-reachs ${none ? 'none' : main ? 'main' : ''}`}><Icon n={icon} /></V><T c="text-[13px]">{label}</T></B>
+  return <B c="a-reach" onPress={onPress}><V c={`a-reachs ${none ? 'none' : main ? 'main' : ''}`}><Icon n={icon} /></V><T c="text-[14px]">{label}</T></B>
 }
 export function Stat({ value, label, onPress }: { value: ReactNode; label: string; onPress?: () => void }) {
-  const inside = <><V c="flex items-center gap-1 text-xl font-bold leading-normal text-ink">{value}</V><T c="text-[13px]">{label}</T></>
+  const inside = <><V c="flex items-center gap-1 text-xl font-bold leading-normal text-ink">{value}</V><T c="text-[14px]">{label}</T></>
   return onPress ? <B c="a-stat" onPress={onPress}>{inside}</B> : <V c="a-stat">{inside}</V>
 }
 
@@ -63,7 +63,7 @@ export function Front({ b, sub, lang, books, busy, onFollow, onPosts, onReviews,
   const [ways, setWays] = useState<At | null>(null)
   const insta = b.instagram, whats = b.publicWhatsApp?.replace(/\D/g, '')
   return (
-    <V c="gap-4 px-5">
+    <V c="gap-4 px-4">
       <Cover type={b.businessTypeKey} url={b.coverPhoto} />
       <V c="flex items-end gap-4" s={{ marginTop: -58 }}>
         <V c="a-ring" s={{ alignSelf: 'flex-end' }}><Avatar name={b.name} url={b.logo} s={84} /></V>
@@ -76,11 +76,11 @@ export function Front({ b, sub, lang, books, busy, onFollow, onPosts, onReviews,
       <View>
         {!!sub && <T c="font-semibold">{sub}</T>}
         <OpenNow b={b} lang={lang} />
-        {b.description && <T auto c="mt-1 text-[15px] leading-snug">{b.description}</T>}
+        {b.description && <T auto c="mt-1 text-[16px] leading-snug">{b.description}</T>}
       </View>
-      <V c="gap-2.5" onLayout={(e) => onActs(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+      <V c="gap-2" onLayout={(e) => onActs(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {books && <B c="a-btn lg" onPress={() => go(`/${b.slug}/book`)}><Icon n="cal" s={20} />{tr(lang, 'bookBtn')}</B>}
-        <V c="flex gap-2.5">
+        <V c="flex gap-2">
           <B c="a-btn soft flex-1" aria-pressed={b.isFollowed} disabled={busy} onPress={onFollow}><Icon n={b.isFollowed ? 'check' : 'plus'} s={18} />{tr(lang, b.isFollowed ? 'followsIt' : 'followIt')}</B>
           {b.takesMessages !== false && <B c="a-btn soft flex-1" onPress={() => go(`/account/chats/${b.slug}`)}><Icon n="chat" s={18} />{tr(lang, 'message')}</B>}
         </V>

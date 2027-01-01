@@ -34,7 +34,7 @@ export default function Support() {
     <Screen head={<Head lang={lang} back="/admin/settings" title={t(lang, 'navSupport')} />}>
       <Body>
         <T c="a-mu">{t(lang, 'supportIntro')}</T>
-        <V c="a-card gap-3.5">
+        <V c="a-card gap-3">
           <Form lang={lang} onSubmit={() => void submit()}>
             <H2>{t(lang, 'supportNewTicket')}</H2>
             <Select label={t(lang, 'supportCategory')} prompt={t(lang, 'supportChooseCategory')} required value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c, label: t(lang, `supportCat_${c}` as TKey) }))} />
@@ -70,8 +70,8 @@ function Card({ ticket, lang }: { ticket: Ticket; lang: string }) {
       {open && (
         <>
           {ticket.messages.map((m) => (
-            <V key={m.id} c="bg-up rounded-[18px] p-3" s={{ borderWidth: 1.5, borderColor: m.fromAdmin ? C.accent : 'transparent' }}>
-              <T c="a-mu text-[13px] mb-1">{t(lang, m.fromAdmin ? 'supportFromTeam' : 'supportFromYou')} · {when(m.createdAt, lang)}</T><T auto c="text-[15px]">{m.text}</T>
+            <V key={m.id} c="bg-up rounded-3 p-3" s={{ borderWidth: 1.5, borderColor: m.fromAdmin ? C.accent : 'transparent' }}>
+              <T c="a-mu text-[14px] mb-1">{t(lang, m.fromAdmin ? 'supportFromTeam' : 'supportFromYou')} · {when(m.createdAt, lang)}</T><T auto c="text-[16px]">{m.text}</T>
             </V>
           ))}
           {ticket.status === 'Closed' ? <T c="a-mu">{t(lang, 'supportClosedNote')}</T> : (

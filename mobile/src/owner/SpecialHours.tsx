@@ -94,16 +94,16 @@ export default function SpecialHours({ lang, preset, days: usualDays, breaks: us
             {options.map(([key, title, hint]) => {
               const on = action === key
               return (
-                <V key={key} c="rounded-[18px] bg-up px-4 py-3" s={{ borderWidth: 1.5, borderColor: on ? C.accent : 'transparent' }}>
+                <V key={key} c="rounded-3 bg-up px-4 py-3" s={{ borderWidth: 1.5, borderColor: on ? C.accent : 'transparent' }}>
                   <B role="radio" aria-checked={on} c="flex items-start gap-3" onPress={() => setAction(key)}>
-                    <View style={{ width: 22, height: 22, marginTop: 1, borderRadius: 11, flexShrink: 0, borderWidth: on ? 7 : 2, borderColor: on ? C.accent : C.off }} />
-                    <V c="flex-1"><T c="font-medium">{title}</T><T c="a-mu text-[13px] mt-0.5">{hint}</T></V>
+                    <View style={{ width: 22, height: 22, marginTop: 1, borderRadius: 999, flexShrink: 0, borderWidth: on ? 7 : 2, borderColor: on ? C.accent : C.off }} />
+                    <V c="flex-1"><T c="font-medium">{title}</T><T c="a-mu text-[14px] mt-0.5">{hint}</T></V>
                   </B>
-                  {key === 'apply' && on && change?.applied && <T c="text-ask text-[13px] mt-1">{t(lang, 'activeRangeApplyHint')}</T>}
-                  {key === 'range' && here && <T c="a-ac text-[13px] font-medium mt-1">{t(lang, here.applied ? 'rangeRunningNow' : 'rangeBookedFor')} {dates(here.startDate, here.endDate, lang)}</T>}
-                  {key === 'range' && on && elsewhere && <T c="text-ask text-[13px] mt-1">{t(lang, 'replacesOtherRange')} {bdi(`"${elsewhere.presetName}"`)} ({dates(elsewhere.startDate, elsewhere.endDate, lang)})</T>}
+                  {key === 'apply' && on && change?.applied && <T c="text-ask text-[14px] mt-1">{t(lang, 'activeRangeApplyHint')}</T>}
+                  {key === 'range' && here && <T c="a-ac text-[14px] font-medium mt-1">{t(lang, here.applied ? 'rangeRunningNow' : 'rangeBookedFor')} {dates(here.startDate, here.endDate, lang)}</T>}
+                  {key === 'range' && on && elsewhere && <T c="text-ask text-[14px] mt-1">{t(lang, 'replacesOtherRange')} {bdi(`"${elsewhere.presetName}"`)} ({dates(elsewhere.startDate, elsewhere.endDate, lang)})</T>}
                   {key === 'range' && on && (
-                    <View style={{ marginTop: 10 }}>
+                    <View style={{ marginTop: 8 }}>
                       <Grid n={2} gap={12}>
                         <DateField label={tr(lang, 'offFrom')} min={here ? undefined : localToday()} value={from} onChange={(v) => { setFrom(v); if (to < v) setTo(v) }} />
                         <DateField label={tr(lang, 'offTo')} min={from || undefined} value={to} onChange={setTo} />
@@ -121,11 +121,11 @@ export default function SpecialHours({ lang, preset, days: usualDays, breaks: us
             {days.map((d) => {
               const mine = breaks.filter((b) => b.dayOfWeek === d.dayOfWeek), wide = open === d.dayOfWeek && d.isActive
               return (
-                <V key={d.dayOfWeek} c="rounded-[18px] bg-up px-4 py-2" s={{ borderWidth: 1.5, borderColor: badDay(d) ? C.red : 'transparent' }}>
+                <V key={d.dayOfWeek} c="rounded-3 bg-up px-4 py-2" s={{ borderWidth: 1.5, borderColor: badDay(d) ? C.red : 'transparent' }}>
                   <V c="flex items-center gap-3 min-h-[44px]">
                     <Toggle label={dayTitle(d.dayOfWeek, lang)} on={d.isActive} onChange={(isActive) => { put(d.dayOfWeek, { isActive }); if (isActive) setOpen(d.dayOfWeek) }} />
                     <B c="flex-1 flex items-center gap-2 min-h-[44px]" disabled={!d.isActive} aria-expanded={wide} onPress={() => setOpen(wide ? null : d.dayOfWeek)}>
-                      <V c="flex-1"><T c="font-medium">{dayTitle(d.dayOfWeek, lang)}</T><T c="a-mu text-[13px]">{d.isActive ? [`\u2066${d.startTime} – ${d.endTime}\u2069`, ...mine.map((b) => `${tr(lang, 'calBreak')} \u2066${b.startTime} – ${b.endTime}\u2069`)].join(' · ') : t(lang, 'dayClosedLabel')}</T></V>
+                      <V c="flex-1"><T c="font-medium">{dayTitle(d.dayOfWeek, lang)}</T><T c="a-mu text-[14px]">{d.isActive ? [`\u2066${d.startTime} – ${d.endTime}\u2069`, ...mine.map((b) => `${tr(lang, 'calBreak')} \u2066${b.startTime} – ${b.endTime}\u2069`)].join(' · ') : t(lang, 'dayClosedLabel')}</T></V>
                       {d.isActive && <Icon n="next" s={16} c="opacity-60" style={{ transform: [{ rotate: wide ? '-90deg' : '90deg' }] }} />}
                     </B>
                   </V>

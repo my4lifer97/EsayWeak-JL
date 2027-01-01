@@ -100,7 +100,7 @@ function OnItsWay({ post: p, lang, onPress }: { post: Sending; lang: string; onP
   return (
     <B flat s={{ flex: 1, backgroundColor: '#000' }} label={[p.failed ? tr(lang, 'postFailed') : `${tr(lang, 'uploading')} ${p.percent}%`, p.caption].filter(Boolean).join(', ')} onPress={onPress}>
       {still && <Image source={still} style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} contentFit="cover" accessible={false} />}
-      <V c="flex-1 items-center justify-center gap-1.5">
+      <V c="flex-1 items-center justify-center gap-1">
         <V c="a-shade" s={{ width: 44, height: 44 }}>{p.failed ? <Icon n="repeat" s={20} /> : <ActivityIndicator color="#fff" />}</V>
         <V c="a-shade" s={{ paddingHorizontal: 8, minHeight: 22 }}>{p.failed ? <T c="text-[12px] font-semibold">{tr(lang, 'postNot')}</T> : <T ltr c="text-[12px] font-semibold">{`${p.percent}%`}</T>}</V>
       </V>
@@ -145,7 +145,7 @@ function NewPost({ first, lang, comments, onClose, onShare }: { first: Picked[];
       onShare({ files, cover, caption, open })
     } catch (err) { toast(apiError(err) ?? tr(lang, 'photoUploadError')); setBusy(false) }
   }
-  const look = { width: '100%', height: height * 0.38, borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' } as const
+  const look = { width: '100%', height: height * 0.38, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' } as const
   return (
     <Sheet title={tr(lang, 'newPost')} onClose={() => { if (!busy) onClose() }}>
       {files.length === 1 ? file.video ? <Clip key={file.uri} uri={file.uri} style={look} play onPlayer={keep} /> : <Image source={file.uri} style={look} contentFit="contain" accessible={false} /> : (

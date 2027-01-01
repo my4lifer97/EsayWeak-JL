@@ -66,13 +66,13 @@ export default function Comments({ post, slug, logo, lang, own, low, write, onCl
             <V c="flex items-start gap-3">
               <Avatar name={c.name} url={c.fromBusiness ? logo : null} s={38} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <V c="flex items-center gap-2"><T c="font-semibold text-[15px]">{bdi(c.name)}</T><T c="a-mu text-[13px] flex-none">{bdi(messageTime(c.createdAt, lang))}</T></V>
+                <V c="flex items-center gap-2"><T c="font-semibold text-[16px]">{bdi(c.name)}</T><T c="a-mu text-[14px] flex-none">{bdi(messageTime(c.createdAt, lang))}</T></V>
                 {words}
               </View>
               {(c.mine || own) && <B c="a-ic -me-3" label={tr(lang, 'cmMore')} disabled={busy} onPress={(at) => setMore({ at, c })}><Icon n="more" s={20} /></B>}
             </V>
           )
-          const words = <T auto c="text-[15px] leading-snug mt-0.5">{c.text}</T>
+          const words = <T auto c="text-[16px] leading-snug mt-0.5">{c.text}</T>
           return c.fromBusiness ? <Lean key={c.id}>{row(<Lean rtl={readsRtl(c.text)}>{words}</Lean>)}</Lean> : <View key={c.id}>{row(words)}</View>
         })}
         {list.hasNextPage && <B c="a-btn soft" disabled={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()}>{tr(lang, 'loadMore')}</B>}

@@ -60,8 +60,8 @@ export function Media({ post, lang, max = 0, box, on, muted, onMute, onTap, onTw
         {/* One that is two away loads when it gets nearer. */}
         {urls.map((url, i) => <View key={url} style={[{ width: w, height: h }, rtl && { transform: TURN }]}>{Math.abs(i - at) < 2 && one(url, i)}</View>)}
       </ScrollView>
-      <V c="a-shade" s={{ position: 'absolute', top: 12, end: 12, paddingHorizontal: 10, height: 28 }} pointerEvents="none" accessible={false}><T ltr c="text-[13px] font-semibold">{`${at + 1}/${n}`}</T></V>
-      {!box && <V c="flex justify-center gap-1.5 pt-2.5" accessible={false}>{urls.map((url, i) => <View key={url} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === at ? C.accent : C.off, opacity: i === at ? 1 : 0.5 }} />)}</V>}
+      <V c="a-shade" s={{ position: 'absolute', top: 12, end: 12, paddingHorizontal: 8, height: 28 }} pointerEvents="none" accessible={false}><T ltr c="text-[14px] font-semibold">{`${at + 1}/${n}`}</T></V>
+      {!box && <V c="flex justify-center gap-1 pt-2" accessible={false}>{urls.map((url, i) => <View key={url} style={{ width: 7, height: 7, borderRadius: 999, backgroundColor: i === at ? C.accent : C.off, opacity: i === at ? 1 : 0.5 }} />)}</V>}
     </View>
   )
 }

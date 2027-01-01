@@ -121,7 +121,7 @@ function Card({ c, lang }: { c: OwnerCustomer; lang: string }) {
     <Body>
       <V c="items-center">
         <V c="a-ring"><Avatar name={fullName(c)} s={84} /></V>
-        <T role="heading" c="mt-3 text-[22px] leading-tight font-bold text-center">{fullName(c)}</T>
+        <T role="heading" c="mt-3 text-[20px] leading-tight font-bold text-center">{fullName(c)}</T>
         <T c="a-mu mt-1 text-center">{dots(visitsOf(c, lang), c.lastVisit && `${tr(lang, 'lastW')} ${dayName(c.lastVisit, lang)}`)}</T>
       </V>
       <B c="a-btn lg" onPress={() => setAdding(true)}><Icon n="plus" s={20} />{tr(lang, 'newAppointment')}</B>

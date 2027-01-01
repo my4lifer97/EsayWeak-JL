@@ -39,18 +39,18 @@ export function SettingsMenu() {
   return (
     <Screen head={<Head lang={lang} back="/admin/business" title={tr(lang, 'settings')} />}>
       <Body>
-        <V c="a-card flex items-center gap-3.5"><Avatar name={s?.name ?? ' '} url={s?.logo} s={54} /><V c="flex-1"><T c="text-lg font-semibold">{s?.name}</T><T c="a-mu">{s?.ownerEmail}</T></V></V>
+        <V c="a-card flex items-center gap-3"><Avatar name={s?.name ?? ' '} url={s?.logo} s={54} /><V c="flex-1"><T c="text-lg font-semibold">{s?.name}</T><T c="a-mu">{s?.ownerEmail}</T></V></V>
         <V c="a-rows">
           <Row icon="shop" title={tr(lang, 'businessInfo')} sub={tr(lang, 'setBizS')} onPress={() => go('/admin/settings/info')} />
-          <Row icon="cal" tile={C.blue} title={tr(lang, 'setBook')} sub={tr(lang, 'setBookS')} onPress={() => go('/admin/settings/booking')} />
-          <Row icon="chat" tile={C.green} title={tr(lang, 'chatSet')} sub={tr(lang, 'chatSetS')} onPress={() => go('/admin/settings/chat')} />
-          <Row icon="bell" tile={C.pink} title={tr(lang, 'setAl')} sub={tr(lang, 'cancelsBy')} onPress={() => go('/admin/settings/alerts')} />
+          <Row icon="cal" title={tr(lang, 'setBook')} sub={tr(lang, 'setBookS')} onPress={() => go('/admin/settings/booking')} />
+          <Row icon="chat" title={tr(lang, 'chatSet')} sub={tr(lang, 'chatSetS')} onPress={() => go('/admin/settings/chat')} />
+          <Row icon="bell" title={tr(lang, 'setAl')} sub={tr(lang, 'cancelsBy')} onPress={() => go('/admin/settings/alerts')} />
           <Row icon={ended ? 'x' : 'check'} tile={ended ? C.red : C.green} title={tr(lang, 'subscription')} sub={s && planLabel(s, lang)} onPress={() => go('/admin/settings/plan')} />
         </V>
-        <V c="a-card"><V c="flex items-center gap-3.5 mb-3"><Icon n="globe" c="a-ac" /><T>{tr(lang, 'language')}</T></V><LangSeg value={lang} onChange={(l) => void language(l)} /></V>
+        <V c="a-card"><V c="flex items-center gap-3 mb-3"><Icon n="globe" c="a-ac" /><T>{tr(lang, 'language')}</T></V><LangSeg value={lang} onChange={(l) => void language(l)} /></V>
         <V c="a-rows"><DarkRow lang={lang} /></V>
         <V c="a-rows">
-          <Row icon="help" tile={C.blue} title={tr(lang, 'navSupport')} sub={tr(lang, 'subSup')} onPress={() => go('/admin/support')} />
+          <Row icon="help" title={tr(lang, 'navSupport')} sub={tr(lang, 'subSup')} onPress={() => go('/admin/support')} />
           <Row icon="doc" title={tr(lang, 'legalT')} onPress={() => go('/admin/settings/legal')} />
           <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
         </V>
@@ -93,7 +93,7 @@ export function InfoSettings() {
           <Avatar name={v.name} url={v.logo} s={64} />
           <B c="a-btn soft flex-1" disabled={busy} onPress={pick}><Icon n="cam" s={18} />{tr(lang, busy ? 'uploading' : 'uploadPhoto')}</B>{picker}
         </V>
-        <V c="a-card gap-3.5">
+        <V c="a-card gap-3">
           <Field label={tr(lang, 'businessName')} required value={v.name} onChange={(name) => set({ name })} />
           <Field label={tr(lang, 'phone')} kind="tel" ltr value={v.phone ?? ''} onChange={(phone) => set({ phone })} />
         </V>
@@ -136,8 +136,8 @@ export function BookingSettings() {
         {([[false, 'customerCancelAutoLabel', 'customerCancelAutoHint'], [true, 'customerCancelApprovalLabel', 'customerCancelApprovalHint']] as const).map(([ask, title, hint]) => {
           const on = v.requireApprovalOnCustomerCancel === ask
           return (
-            <B key={title} role="radio" aria-checked={on} c="a-card flex items-start gap-3.5" onPress={() => set({ requireApprovalOnCustomerCancel: ask })}>
-              <View style={{ width: 24, height: 24, marginTop: 2, borderRadius: 12, flexShrink: 0, borderWidth: on ? 7 : 2, borderColor: on ? C.accent : C.off }} />
+            <B key={title} role="radio" aria-checked={on} c="a-card flex items-start gap-3" onPress={() => set({ requireApprovalOnCustomerCancel: ask })}>
+              <View style={{ width: 24, height: 24, marginTop: 2, borderRadius: 999, flexShrink: 0, borderWidth: on ? 7 : 2, borderColor: on ? C.accent : C.off }} />
               <V c="flex-1"><T c="font-medium">{tr(lang, title)}</T><T c="a-mu mt-0.5">{tr(lang, hint)}</T></V>
             </B>
           )
@@ -167,7 +167,7 @@ function Contacts({ v, set, lang, saved }: Part & { saved: Settings }) {
   const second = (a: string | null, b: string | null, usual: string | null) => (a || '') !== (b || '') && <T c="a-mu mt-2">{tr(lang, 'alsoTo')} {ltr((a && b) || usual || '')}</T>
   return (
     <>
-      <V c="a-card gap-3.5">
+      <V c="a-card gap-3">
         <View>
           <Field label={tr(lang, 'myWa')} kind="tel" ltr placeholder={v.phone ?? ''} value={wa} onChange={(x) => set({ cancelApprovalWhatsAppNumber: x, inquiryWhatsAppNumber: x })} />
           {second(v.cancelApprovalWhatsAppNumber, v.inquiryWhatsAppNumber, v.phone)}

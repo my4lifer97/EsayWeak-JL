@@ -42,10 +42,10 @@ export default function Search() {
   const kinds = word.length > 1 ? types.filter((x) => [x.displayNameHe, x.displayNameAr, x.displayNameEn].some((n) => n?.toLowerCase().includes(word.toLowerCase()))).slice(0, 3) : []
   const rest = mine.filter((p) => !last.some((r) => 'slug' in r && r.slug === p.slug)).slice(0, 6)
   const none = found.data && !found.isPlaceholderData && asked === word && !found.data.items.length && !found.data.places.length && !kinds.length
-  const title = (key: 'findRecent' | 'myBiz') => <T role="heading" c="mt-[18px] mb-0.5 text-sm font-semibold text-muted">{tr(lang, key)}</T>
+  const title = (key: 'findRecent' | 'myBiz') => <T role="heading" c="mt-4 mb-0.5 text-sm font-semibold text-muted">{tr(lang, key)}</T>
   return (
     <View style={{ flex: 1, backgroundColor: C.surface }}>
-      <V c="flex items-center gap-2.5 px-4 pb-2.5" s={{ paddingTop: 12 + sat }}>
+      <V c="flex items-center gap-2 px-4 pb-2" s={{ paddingTop: 12 + sat }}>
         <BackBtn lang={lang} onPress={leave} />
         <V c="a-search flex-1" s={{ backgroundColor: C.up, boxShadow: 'none' }}>
           <Input plain kind="search" autoFocus={!first} c="flex-1 h-[50px]" value={text} onChange={setText} placeholder={tr(lang, 'findWhat')} label={tr(lang, 'findWhat')} onSubmitEditing={() => Keyboard.dismiss()} />

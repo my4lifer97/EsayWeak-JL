@@ -28,7 +28,7 @@ export default function CustomerPicker({ lang, value, onChange, waitlistEntries 
   const chosen = !!value && 'customerId' in value
   const line = (c: Person, on: boolean, run: () => void) => <B key={c.id} c="a-menu" on={on} onPress={run}><T c="flex-1">{label(c)}</T></B>
   return (
-    <V c="gap-2.5">
+    <V c="gap-2">
       <Seg value={mode} onChange={change} items={[['existing', t(lang, 'existingCustomer')], ['new', t(lang, 'newCustomerOption')], ...(waitlistEntries?.length ? [['waitlist', t(lang, 'fromWaitlistOption')] as [string, string]] : [])]} />
       {mode === 'waitlist' ? <V>{waitlistEntries?.map((w) => line(w, !!value && 'waitlistEntryId' in value && value.waitlistEntryId === w.id, () => onChange({ waitlistEntryId: w.id, label: label(w) })))}</V>
         : mode === 'existing' ? (
@@ -38,7 +38,7 @@ export default function CustomerPicker({ lang, value, onChange, waitlistEntries 
               : results.slice(0, 8).map((c) => line(c, false, () => { setQuery(label(c)); onChange({ customerId: c.id, label: label(c) }) })))}
           </V>
         ) : (
-          <V c="gap-2.5">
+          <V c="gap-2">
             <Field label={t(lang, 'customerName')} value={fresh.customerName} onChange={(customerName) => put({ customerName })} />
             <Field label={t(lang, 'familyName')} value={fresh.customerFamilyName} onChange={(customerFamilyName) => put({ customerFamilyName })} />
             <Field label={t(lang, 'phoneNumber')} kind="tel" ltr value={fresh.customerPhone} onChange={(customerPhone) => put({ customerPhone })} />

@@ -62,7 +62,7 @@ export function Bookings() {
               <B c="a-fold" aria-expanded={showPast} disabled={!!word} onPress={() => setPast(!past)}><Icon n="next" s={16} style={{ transform: [{ rotate: showPast ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'before')}</T><Count n={over.length} /></B>
             )}
             {filter === 'all' && showPast && <Visits rows={[...over].reverse()} lang={lang} />}
-            {filter === 'all' && (!word || rows.length > 0) && <V c="a-today"><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'today')}</T><T c="text-muted">{formatDay(new Date(), lang, 'short')}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>}
+            {filter === 'all' && (!word || rows.length > 0) && <V c="a-today"><View style={{ width: 13, height: 13, borderRadius: 999, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'today')}</T><T c="text-muted">{formatDay(new Date(), lang, 'short')}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>}
             {rows.length > 0 ? <Visits rows={rows} lang={lang} />
               : word ? (filter === 'all' && over.length > 0 ? null : busy ? <Loading lang={lang} /> : <Nothing icon="search" title={tr(lang, 'findBookNone')} />)
               : filter === 'cancelled' || filter === 'done' ? <Nothing icon="cal" title={tr(lang, 'noneThere')} />

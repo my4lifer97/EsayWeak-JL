@@ -42,7 +42,7 @@ export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: 
   const w = (Math.min(width, 620) - 6) / 3
   const cell = { width: w, height: w * 1.25, overflow: 'hidden', backgroundColor: C.up } as const
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2.99, marginHorizontal: -20 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2.99, marginHorizontal: -16 }}>
       {first?.map((x, i) => <View key={i} style={cell}>{x}</View>)}
       {posts.map((p) => (
         <B key={p.id} s={cell} label={[tr(lang, p.isVideo ? 'postV' : 'postP'), p.caption].filter(Boolean).join(': ') + (p.pinned ? `, ${tr(lang, 'pinned')}` : '')} onPress={() => onOpen(p.id)}>
@@ -72,13 +72,13 @@ function Viewer({ posts, at, slug, own, name, logo, lang, onClose, onBook, foot,
   const full = useFull({ posts, who: () => ({ slug, name, logo }), own, lang, onBook })
   return (
     <View {...dirOf(rtl)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
-      <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{bdi(name)}</T></V>
-      <FlatList ref={list} data={posts} extraData={[seen, muted, full.key]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
+      <V c="flex items-center gap-2 px-4 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[20px] font-semibold">{bdi(name)}</T></V>
+      <FlatList ref={list} data={posts} extraData={[seen, muted, full.key]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 32 + (foot ? 0 : sab) }}
         initialNumToRender={start + 2} windowSize={5} viewabilityConfig={watch.viewabilityConfig} onViewableItemsChanged={watch.onViewableItemsChanged}
         onLayout={() => { if (start) setTimeout(() => list.current?.scrollToIndex({ index: start, animated: false }), 50) }} onScrollToIndexFailed={(e) => { setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 200) }}
         renderItem={({ item: p }) => <PostCard post={p} slug={slug} own={own} name={name} logo={logo} lang={lang} on={seen === p.id} muted={muted} onMute={() => setMuted(!muted)} tools={tools?.(p)} full={full} />} />
       {full.node}
-      {foot && <V c="px-5 pt-3" s={{ paddingBottom: 14 + sab, backgroundColor: C.surface }}>{foot}</V>}
+      {foot && <V c="px-4 pt-3" s={{ paddingBottom: 12 + sab, backgroundColor: C.surface }}>{foot}</V>}
     </View>
   )
 }
@@ -113,19 +113,19 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
   const { like, twice, share } = useActions(p, slug, name, lang, own), [talk, setTalk] = useState(false)
   const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
   const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{bdi(name)}</T><T c="a-mu">{bdi(formatDay(new Date(p.createdAt), lang, 'short'))}</T></V></>
-  const count = (n: number) => n > 0 && <T c="font-semibold text-[15px]">{n}</T>
+  const count = (n: number) => n > 0 && <T c="font-semibold text-[16px]">{n}</T>
   return (
-    <View style={{ marginBottom: 14 }}>
+    <View style={{ marginBottom: 12 }}>
       {/* Whose it is stands on the left in every language (owner, 2027-01-01). */}
       <EnvCtx.Provider value={{ ...env, rtl: false }}>
         <V {...dirOf(false)} c="flex items-center gap-3 px-4 py-3" s={{ direction: 'ltr' }}>{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
       </EnvCtx.Provider>
       <Media post={p} lang={lang} max={max} on={on && !full.isOpen} muted={muted} onMute={onMute} start={full.item(p.id)} onAt={(i) => full.setItem(p.id, i)} onTap={() => full.open(p.id)} onTwice={twice} />
       {p.likeCount !== undefined && (
-        <V c="flex items-center gap-5 px-4 pt-1">
-          {own ? <V c="flex items-center gap-1.5 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[15px]">{likes}</T></V>
-            : <B c={`flex items-center gap-1.5 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
-          {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
+        <V c="flex items-center gap-4 px-4 pt-1">
+          {own ? <V c="flex items-center gap-1 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[16px]">{likes}</T></V>
+            : <B c={`flex items-center gap-1 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
+          {(own || p.commentsOpen) && <B c="flex items-center gap-1 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[16px]">{comments}</T> : count(comments)}</B>}
           {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
           {onBook && <B c="a-btn soft" s={{ marginStart: 'auto', minHeight: 44 }} label={`${tr(lang, 'bookBtn')}, ${name}`} onPress={onBook}><Icon n="cal" s={18} />{tr(lang, 'bookBtn')}</B>}
           {/* The website's address: it opens this post in the app, or on the website without it. */}
@@ -141,9 +141,9 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
 // The business's name stays on the left. English words go on after it; Hebrew and Arabic ones stand on the right, beside it.
 function Caption({ name, text, onName }: { name: string; text: string; onName?: () => void }) {
   const who = <T c="font-semibold" onPress={onName}>{bdi(name)}</T>
-  if (!readsRtl(text)) return <Lean s={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 }}><T>{who}{' '}{text}</T></Lean>
+  if (!readsRtl(text)) return <Lean s={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}><T>{who}{' '}{text}</T></Lean>
   return (
-    <Lean s={{ flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 }}>
+    <Lean s={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}>
       <View style={{ maxWidth: '40%' }}>{who}</View>
       <Lean rtl s={{ flex: 1 }}><T>{text}</T></Lean>
     </Lean>
@@ -212,7 +212,7 @@ function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onT
   const between = (from: number, to: number) => small.interpolate({ inputRange: [0, 1], outputRange: [from, to] })
   const gone = { opacity: between(1, 0) }, touch = talks ? 'none' : 'box-none'
   const button = (n: IconName, label: string, onPress: (() => void) | undefined, count?: number, on?: boolean) => {
-    const inside = <><Icon n={n} s={29} fill={on} color={on ? '#ff8f86' : WHITE} />{!!count && <T ltr c="text-[13px] font-semibold" ink={WHITE}>{count}</T>}</>
+    const inside = <><Icon n={n} s={29} fill={on} color={on ? '#ff8f86' : WHITE} />{!!count && <T ltr c="text-[14px] font-semibold" ink={WHITE}>{count}</T>}</>
     const s = { minWidth: 52, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 } as const
     return onPress ? <B s={s} label={label} on={on} onPress={onPress}>{inside}</B> : <V s={s} aria-label={label}>{inside}</V>
   }
@@ -227,7 +227,7 @@ function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onT
           <V c="flex items-end gap-2" s={{ paddingLeft: 16, paddingRight: 8, paddingBottom: 12 }} pointerEvents="box-none">
             <V c="flex-1 gap-2" pointerEvents="box-none">
               <B c="flex items-center gap-3 self-start min-h-[44px]" label={name} disabled={!onName} onPress={onName}><Avatar name={name} url={logo} s={36} /><T c="truncate font-semibold" ink={WHITE}>{bdi(name)}</T></B>
-              {p.caption && <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.35 }} scrollEnabled={all}><Lean rtl={readsRtl(p.caption)}><T c="text-[15px] leading-snug" ink={WHITE} numberOfLines={all ? undefined : 2} onPress={() => setAll(!all)}>{p.caption}</T></Lean></ScrollView>}
+              {p.caption && <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.35 }} scrollEnabled={all}><Lean rtl={readsRtl(p.caption)}><T c="text-[16px] leading-snug" ink={WHITE} numberOfLines={all ? undefined : 2} onPress={() => setAll(!all)}>{p.caption}</T></Lean></ScrollView>}
               {onBook && <B c="a-btn self-start" label={`${tr(lang, 'bookBtn')}, ${name}`} onPress={onBook}><Icon n="cal" s={18} />{tr(lang, 'bookBtn')}</B>}
             </V>
             <V c="items-center gap-2">
@@ -241,7 +241,7 @@ function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onT
       </EnvCtx.Provider>
       {writes && (
         <Animated.View {...dirOf(env.rtl)} pointerEvents={touch} style={[{ position: 'absolute', left: 12, right: 12, bottom: sab, height: WRITE, justifyContent: 'center', direction: env.rtl ? 'rtl' : 'ltr' }, gone]}>
-          <B s={{ height: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: '#20262b' }} label={tr(lang, 'cmWrite')} onPress={() => say('write')}><T ink="#c3ccd2">{tr(lang, 'cmWrite')}</T></B>
+          <B s={{ height: 48, borderRadius: 16, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: '#20262b' }} label={tr(lang, 'cmWrite')} onPress={() => say('write')}><T ink="#c3ccd2">{tr(lang, 'cmWrite')}</T></B>
         </Animated.View>
       )}
       {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} low write={talk === 'write'} onClose={() => say(null)} />}

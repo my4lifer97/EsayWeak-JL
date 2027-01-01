@@ -42,7 +42,7 @@ function System({ lang, phone, onPick }: { lang: string; phone: string; onPick: 
         const options = services.filter((x) => (x as { isActive?: boolean }).isActive !== false && (s.service !== 'bookable' || (x.isBookable && x.durationMinutes)))
         const ready = (!s.service || !!item[s.kind]) && (!s.date || !!date[s.kind])
         return (
-          <V key={s.kind} c="rounded-[18px] bg-up p-3 gap-2.5">
+          <V key={s.kind} c="rounded-3 bg-up p-3 gap-2">
             <V c="flex items-center gap-3"><T c="flex-1 font-medium">{t(lang, s.key)}</T><B c="a-btn" s={{ minHeight: 44 }} label={`${t(lang, 'readyUse')}: ${t(lang, s.key)}`} disabled={!ready || busy !== null} onPress={() => void use(s.kind)}>{t(lang, 'readyUse')}</B></V>
             {s.service && <Select hideLabel label={t(lang, 'service')} prompt={t(lang, 'chatsPickService')} value={item[s.kind] ?? ''} options={options.map((x) => ({ value: x.id, label: itemName(x, lang) }))} onChange={(v) => setItem({ ...item, [s.kind]: v })} />}
             {s.date && <DateField hideLabel label={t(lang, 'date')} value={date[s.kind] ?? ''} onChange={(v) => setDate({ ...date, [s.kind]: v })} />}
@@ -90,7 +90,7 @@ function Mine({ lang, onPick }: { lang: string; onPick: (text: string) => void }
       <Err>{error}</Err>
       <B c="a-btn soft" onPress={() => edit('new')}><Icon n="plus" s={18} />{t(lang, 'readyNew').replace(/^\+\s*/, '')}</B>
       {isLoading ? <Loading lang={lang} /> : replies.length === 0 ? <Quiet c="py-4">{t(lang, 'readyEmpty')}</Quiet> : replies.map((r) => (
-        <V key={r.id} c="rounded-[18px] bg-up p-3 gap-1">
+        <V key={r.id} c="rounded-3 bg-up p-3 gap-1">
           <V c="flex items-center gap-1">
             <T auto c="flex-1 font-medium truncate">{r.title}</T>
             <B c="a-ic" label={`${t(lang, 'readyEdit')}: ${r.title}`} onPress={() => edit(r)}><Icon n="edit" s={18} /></B>

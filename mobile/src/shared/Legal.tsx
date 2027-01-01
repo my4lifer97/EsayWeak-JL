@@ -12,9 +12,9 @@ export default function Legal({ side }: { side: Side }) {
     <Screen head={<Head lang={lang} back={side === 'owner' ? '/admin/settings' : '/account/me'} title={tr(lang, 'legalT')} />}>
       <Body>
         <V c="a-rows">
-          <Row icon="doc" tile={C.blue} title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onPress={() => go(`/terms?lang=${lang}`)} />
-          <Row icon="lock" tile={C.pink} title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
-          <Row icon="help" tile={C.gold} title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
+          <Row icon="doc" title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onPress={() => go(`/terms?lang=${lang}`)} />
+          <Row icon="lock" title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
+          <Row icon="help" title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
         </V>
       </Body>
     </Screen>

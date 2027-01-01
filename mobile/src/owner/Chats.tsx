@@ -38,7 +38,7 @@ export function OwnerChats() {
         <Seg value={fresh ? 'new' : 'all'} onChange={(k) => setFresh(k === 'new')} items={[['all', tr(lang, 'all')], ['new', waiting.length ? <V key="n" c="flex items-center gap-2"><T>{tr(lang, 'unreadF')}</T><Count n={waiting.length} /></V> : tr(lang, 'unreadF')]]} />
         {off ? (
           <V c="a-card">
-            <V c="flex items-start gap-3"><Icon n="chat" c="a-ac" style={{ marginTop: 2 }} /><V c="flex-1"><T c="text-[17px] font-semibold">{tr(lang, 'offT2')}</T><T c="a-mu mt-1">{tr(lang, 'offB2')}</T></V></V>
+            <V c="flex items-start gap-3"><Icon n="chat" c="a-ac" style={{ marginTop: 2 }} /><V c="flex-1"><T c="text-[16px] font-semibold">{tr(lang, 'offT2')}</T><T c="a-mu mt-1">{tr(lang, 'offB2')}</T></V></V>
             <B c="a-btn lg mt-4" disabled={busy} onPress={() => void turnOn()}>{tr(lang, 'pushYes')}</B>
           </V>
         ) : <T c="a-mu">{tr(lang, 'introO')}</T>}
@@ -82,7 +82,7 @@ export function OwnerThread() {
   return (
     <V c="flex-1" s={{ paddingTop: sat }}>
       <Head lang={lang} back="/admin/chats" right={<B c="a-ic" label={tr(lang, 'actions')} disabled={!who} onPress={setTools}><Icon n="plus" /></B>} title={
-        <V c="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><V c="flex-1"><T c="truncate text-[17px] font-semibold">{who?.name}</T><T c="a-mu">{tr(lang, 'customer')}</T></V></V>} />
+        <V c="flex items-center gap-3"><Avatar name={who?.name ?? ' '} s={44} /><V c="flex-1"><T c="truncate text-[16px] font-semibold">{who?.name}</T><T c="a-mu">{tr(lang, 'customer')}</T></V></V>} />
       <Chat http={api} base={base} files="/admin/app-chats/attachments" side="owner" name={who?.name ?? ''} lang={lang} draft={draft} onDraft={setDraft} onUnblock={() => void setBlocked(accountId, false)}
         top={next && <Attached date={next.date} time={next.startTime} sub={itemName(next.item, lang)} lang={lang} onPress={() => go(`/admin/appointments/${next.id}`)} />} />
       {tools && who && <Menu at={tools} label={tr(lang, 'actions')} onClose={() => setTools(null)} items={[

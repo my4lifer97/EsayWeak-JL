@@ -53,12 +53,12 @@ export default function Recurring() {
               {add}
               {series.map((s) => (
                 <V key={s.id} c="a-card gap-1">
-                  <V c="flex items-center gap-2"><T c="flex-1 text-[17px] font-semibold">{fullName(s.customer)}</T><Badge look={s.isActive ? 'ok' : ''}>{t(lang, s.isActive ? 'activeSeries' : 'pausedSeries')}</Badge></V>
+                  <V c="flex items-center gap-2"><T c="flex-1 text-[16px] font-semibold">{fullName(s.customer)}</T><Badge look={s.isActive ? 'ok' : ''}>{t(lang, s.isActive ? 'activeSeries' : 'pausedSeries')}</Badge></V>
                   <T c="a-mu">{itemName(s.item, lang)} · {ltr(s.customer.phone)}</T>
                   <T c="font-medium">{weekly(s.dayOfWeek, s.startTime, lang)}</T>
                   {s.nextOccurrenceDate && <T c="a-mu">{t(lang, 'nextOccurrence')}: {formatDay(parseISO(s.nextOccurrenceDate), lang, 'short')}</T>}
                   {s.notes && <T auto c="a-mu">{s.notes}</T>}
-                  {s.recentSkips.length > 0 && <T c="text-ask text-[13px]">{t(lang, 'missedOccurrence')}: {formatDay(parseISO(s.recentSkips[0].date.slice(0, 10)), lang, 'short')}, {t(lang, 'slotUnavailableReason')}{s.recentSkips.length > 1 && ` ${ltr(`(+${s.recentSkips.length - 1})`)}`}</T>}
+                  {s.recentSkips.length > 0 && <T c="text-ask text-[14px]">{t(lang, 'missedOccurrence')}: {formatDay(parseISO(s.recentSkips[0].date.slice(0, 10)), lang, 'short')}, {t(lang, 'slotUnavailableReason')}{s.recentSkips.length > 1 && ` ${ltr(`(+${s.recentSkips.length - 1})`)}`}</T>}
                   <V c="flex mt-2"><B c="a-btn soft a-red" label={`${t(lang, 'delete')}: ${bdi(fullName(s.customer))}`} disabled={busy === s.id} onPress={() => void remove(s.id)}>{t(lang, 'delete')}</B></V>
                 </V>
               ))}
@@ -102,7 +102,7 @@ function NewSeries({ lang, from, onClose, onDone }: { lang: string; from: Custom
       <View><T c="a-label">{t(lang, 'dayOfWeekLabel')}</T><V c="a-tags">{DAYS.map((k, i) => <B key={k} c="a-tag" on={day === i} onPress={() => { setDay(i); setSlot(null) }}>{t(lang, k)}</B>)}</V></View>
       {day !== null && !!serviceId && !custom && <View><T c="a-label">{t(lang, 'time')}</T><Slots lang={lang} slots={slots} loading={isFetching} slot={slot} onPick={setSlot} /></View>}
       {day !== null && <B c="a-btn link self-start" onPress={() => { setCustom(!custom); setForce(false); setSlot(null) }}>{t(lang, custom ? 'back' : 'enterCustomTime')}</B>}
-      {custom && <><TimeField label={t(lang, 'time')} value={time} onChange={setTime} /><Tick label={t(lang, 'forceBookLabel')} on={force} onChange={setForce} /><T c="a-mu text-[13px]">{t(lang, 'forceBookHint')} {t(lang, 'forceBookRecurringHint')}</T></>}
+      {custom && <><TimeField label={t(lang, 'time')} value={time} onChange={setTime} /><Tick label={t(lang, 'forceBookLabel')} on={force} onChange={setForce} /><T c="a-mu text-[14px]">{t(lang, 'forceBookHint')} {t(lang, 'forceBookRecurringHint')}</T></>}
       {day !== null && !!startTime && <T c="font-medium">{weekly(day, startTime, lang)}</T>}
       <Area label={t(lang, 'notes')} rows={2} value={notes} onChange={setNotes} />
       {settings?.whatsAppNumber && <Tick label={t(lang, 'notifyCustomerWhatsApp')} on={tell} onChange={setTell} />}

@@ -33,7 +33,7 @@ export default function Home() {
       {full.node}
       {/* Only for someone new: whoever has booked before wants their booking at the top. */}
       {!isLoading && !failed && places.length === 0 && (
-        <V c="items-center px-5"><V c="a-ring logo"><Logo s={58} /></V><T role="heading" c="mt-3 text-[25px] leading-tight font-bold text-center">{tr(lang, 'startT')}</T><T c="a-mu mt-1 text-center">{tr(lang, 'homeSub')}</T></V>
+        <V c="items-center px-4"><V c="a-ring logo"><Logo s={58} /></V><T role="heading" c="mt-3 text-[28px] leading-tight font-bold text-center">{tr(lang, 'startT')}</T><T c="a-mu mt-1 text-center">{tr(lang, 'homeSub')}</T></V>
       )}
       <Body pt={16}>
         {next && (
@@ -46,8 +46,8 @@ export default function Home() {
           </V>
         )}
         <V c="flex gap-3">
-          <B c="a-big main flex-1" onPress={() => go('/account/quick')}><Icon n="bolt" s={30} style={{ marginBottom: 'auto' }} /><T c="mt-3.5 text-lg font-bold">{tr(lang, 'quickBook')}</T><T c="text-[13px] leading-snug">{tr(lang, 'quickS')}</T></B>
-          <B c="a-big flex-1" onPress={() => go('/browse')}><Icon n="shop" s={30} c="a-ac" style={{ marginBottom: 'auto' }} /><T c="mt-3.5 text-lg font-bold">{tr(lang, 'bizs')}</T><T c="a-mu text-[13px]">{tr(lang, 'bizsS')}</T></B>
+          <B c="a-big main flex-1" onPress={() => go('/account/quick')}><Icon n="bolt" s={30} style={{ marginBottom: 'auto' }} /><T c="mt-3 text-lg font-bold">{tr(lang, 'quickBook')}</T><T c="text-[14px] leading-snug">{tr(lang, 'quickS')}</T></B>
+          <B c="a-big flex-1" onPress={() => go('/browse')}><Icon n="shop" s={30} c="a-ac" style={{ marginBottom: 'auto' }} /><T c="mt-3 text-lg font-bold">{tr(lang, 'bizs')}</T><T c="a-mu text-[14px]">{tr(lang, 'bizsS')}</T></B>
         </V>
         <PushOffer side="customer" lang={lang} />
         {isLoading ? <Loading lang={lang} /> : failed ? <LoadFailed lang={lang} onRetry={retry} /> : (
@@ -55,7 +55,7 @@ export default function Home() {
             {mine.length > 0 && <V c="gap-3"><H2>{tr(lang, 'myBiz')}</H2><PlaceRow places={mine} /></V>}
             <H2>{tr(lang, 'feedT')}</H2>
             {feed.isLoading ? <Loading lang={lang} /> : feed.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void feed.refetch()} /> : posts.length === 0 && (
-              <V c="a-card gap-3.5"><T>{tr(lang, 'feedNone')}</T><B c="a-btn soft" onPress={() => go('/browse?tab=other')}>{tr(lang, 'findPlace')}</B></V>
+              <V c="a-card gap-3"><T>{tr(lang, 'feedNone')}</T><B c="a-btn soft" onPress={() => go('/browse?tab=other')}>{tr(lang, 'findPlace')}</B></V>
             )}
           </>
         )}
@@ -69,7 +69,7 @@ function PlaceRow({ places }: { places: MyPlace[] }) {
   return (
     <Slider gap={16}>
       {places.slice(0, 12).map(({ slug, name, logo }) => (
-        <B key={slug} s={{ width: 78, alignItems: 'center', gap: 9 }} onPress={() => go(`/${slug}`)}><V c="a-ring plain"><Avatar name={name} url={logo} s={62} /></V><View><T c="text-[13px] leading-tight text-center" numberOfLines={3}>{name}</T></View></B>
+        <B key={slug} s={{ width: 78, alignItems: 'center', gap: 8 }} onPress={() => go(`/${slug}`)}><V c="a-ring plain"><Avatar name={name} url={logo} s={62} /></V><View><T c="text-[14px] leading-tight text-center" numberOfLines={3}>{name}</T></View></B>
       ))}
     </Slider>
   )

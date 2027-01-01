@@ -44,7 +44,7 @@ async function openOutside({ http, url, lang }: Pick<Props, 'http' | 'url' | 'la
 
 const Tile = ({ n, busy }: { n: IconName; busy?: boolean }) => {
   const ink = useInk()
-  return <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><View style={[StyleSheet.absoluteFill, { backgroundColor: ink, opacity: 0.14 }]} />{busy ? <ActivityIndicator color={ink} /> : <Icon n={n} s={20} />}</View>
+  return <View style={{ width: 42, height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><View style={[StyleSheet.absoluteFill, { backgroundColor: ink, opacity: 0.14 }]} />{busy ? <ActivityIndicator color={ink} /> : <Icon n={n} s={20} />}</View>
 }
 
 function Doc(p: Props) {
@@ -52,7 +52,7 @@ function Doc(p: Props) {
   return (
     <B c="flex items-center gap-3 mb-1 min-h-[48px]" label={`${tr(lang, 'file')}: ${file.fileName}`} onPress={() => void openOutside(p)}>
       <Tile n="doc" />
-      <V s={{ flexShrink: 1 }}><T auto numberOfLines={2} c="text-[15px] font-medium">{bareName(file.fileName) || tr(lang, 'file')}</T><T c="text-[12px] opacity-75">{ltr([end, file.size && fileSize(file.size)].filter(Boolean).join(' · '))}</T></V>
+      <V s={{ flexShrink: 1 }}><T auto numberOfLines={2} c="text-[16px] font-medium">{bareName(file.fileName) || tr(lang, 'file')}</T><T c="text-[12px] opacity-75">{ltr([end, file.size && fileSize(file.size)].filter(Boolean).join(' · '))}</T></V>
     </B>
   )
 }
@@ -64,9 +64,9 @@ function Photo(p: Props) {
   const photo = useMemo(() => signedIn(url, side), [url, side])
   const width = Math.min(230, 256 * ratio)
   return (
-    <B flat label={tr(lang, 'photoW')} onPress={() => setOpen(true)} s={{ marginBottom: 6 }}>
+    <B flat label={tr(lang, 'photoW')} onPress={() => setOpen(true)} s={{ marginBottom: 8 }}>
       <Image source={photo} accessibilityLabel={file.fileName} contentFit="cover" transition={150}
-        onLoad={(e) => setRatio(e.source.width / e.source.height)} style={{ width, height: width / ratio, maxWidth: '100%', borderRadius: 14, backgroundColor: 'rgba(0,0,0,.12)' }} />
+        onLoad={(e) => setRatio(e.source.width / e.source.height)} style={{ width, height: width / ratio, maxWidth: '100%', borderRadius: 12, backgroundColor: 'rgba(0,0,0,.12)' }} />
       {open && <Full p={p} onClose={() => setOpen(false)}><Zoom><Image source={photo} accessibilityLabel={file.fileName} contentFit="contain" style={{ flex: 1 }} /></Zoom></Full>}
     </B>
   )
@@ -85,7 +85,7 @@ function Film(p: Props) {
   }
   return (
     <>
-      <B label={tr(lang, 'videoW')} disabled={busy} onPress={() => void open()} s={{ width: 230, maxWidth: '100%', height: 140, borderRadius: 14, marginBottom: 6, backgroundColor: '#11181d', alignItems: 'center', justifyContent: 'center' }}>
+      <B label={tr(lang, 'videoW')} disabled={busy} onPress={() => void open()} s={{ width: 230, maxWidth: '100%', height: 140, borderRadius: 12, marginBottom: 8, backgroundColor: '#11181d', alignItems: 'center', justifyContent: 'center' }}>
         <V c="a-shade" s={{ width: 56, height: 56 }}>{busy ? <ActivityIndicator color="#fff" /> : <Icon n="play" s={26} fill />}</V>
         <T ink="#ffffff" c="text-[12px]" s={{ position: 'absolute', bottom: 8, start: 12 }}>{tr(lang, 'videoW')}{file.size ? <>{' · '}{ltr(fileSize(file.size))}</> : null}</T>
       </B>
@@ -131,7 +131,7 @@ function VoiceRow({ lang, busy, on, time, part, onPress }: { lang: string; busy?
     <B c="flex items-center gap-3 mb-1" s={{ width: 214, maxWidth: '100%' }} label={`${tr(lang, on ? 'pauseW' : 'playW')}: ${tr(lang, 'voiceW')}`} disabled={busy} onPress={onPress}>
       <Tile n={on ? 'pause' : 'play'} busy={busy} />
       <V c="flex-1 gap-2">
-        <View style={{ height: 4, borderRadius: 2, overflow: 'hidden' }}><View style={[StyleSheet.absoluteFill, { backgroundColor: ink, opacity: 0.25 }]} /><View style={{ width: `${Math.min(100, part * 100)}%`, height: 4, backgroundColor: ink }} /></View>
+        <View style={{ height: 4, borderRadius: 999, overflow: 'hidden' }}><View style={[StyleSheet.absoluteFill, { backgroundColor: ink, opacity: 0.25 }]} /><View style={{ width: `${Math.min(100, part * 100)}%`, height: 4, backgroundColor: ink }} /></View>
         <V c="flex items-center gap-1"><Icon n="mic" s={13} /><T c="text-[12px] opacity-75">{ltr(time)}</T></V>
       </V>
     </B>
@@ -161,7 +161,7 @@ function Person(p: Props) {
   return (
     <>
       <B c="flex items-center gap-3 min-h-[48px]" label={`${tr(lang, 'atContact')}: ${name ?? ''}`} onPress={setAt}>
-        <Tile n="user" /><V s={{ flexShrink: 1 }}><T auto c="text-[15px] font-medium">{name || tr(lang, 'atContact')}</T>{phones.map((x) => <T key={x} c="text-[13px] opacity-75">{ltr(x)}</T>)}</V>
+        <Tile n="user" /><V s={{ flexShrink: 1 }}><T auto c="text-[16px] font-medium">{name || tr(lang, 'atContact')}</T>{phones.map((x) => <T key={x} c="text-[14px] opacity-75">{ltr(x)}</T>)}</V>
       </B>
       {at && <Menu at={at} label={name ?? tr(lang, 'atContact')} onClose={() => setAt(null)} items={[
         ...phones.map((x) => ({ key: x, icon: 'phone' as const, title: tr(lang, 'call'), sub: `\u2066${x}\u2069`, onClick: () => call(x.replace(/[^\d+*#]/g, '')) })),
@@ -176,7 +176,7 @@ export function PlaceCard({ at: spot, lang }: { at: { latitude: number; longitud
   return (
     <>
       <B c="flex items-center gap-3 min-h-[48px]" label={`${tr(lang, 'locationT')}, ${tr(lang, 'directions')}`} onPress={setAt}>
-        <Tile n="pin" /><V s={{ flexShrink: 1 }}><T c="text-[15px] font-medium">{tr(lang, 'locationT')}</T><T c="text-[13px] opacity-75">{tr(lang, 'placeOpen')}</T></V>
+        <Tile n="pin" /><V s={{ flexShrink: 1 }}><T c="text-[16px] font-medium">{tr(lang, 'locationT')}</T><T c="text-[14px] opacity-75">{tr(lang, 'placeOpen')}</T></V>
       </B>
       {at && <Menu at={at} label={tr(lang, 'directions')} onClose={() => setAt(null)} items={waysTo({ mapUrl: null, addressLine: null, city: null, ...spot })} />}
     </>

@@ -35,19 +35,19 @@ export function DatePick({ lang, value, min = '', max = '', canClear, onPick, we
     <>
       <V c="flex items-center">
         <B c="a-ic -ms-3" s={{ opacity: first ? 0.35 : 1 }} label={tr(lang, 'monthBefore')} disabled={first} onPress={() => go(-1)}><Icon n="back" flip /></B>
-        <T c="flex-1 text-center font-semibold text-[17px]">{format(month, 'LLLL yyyy', { locale })}</T>
+        <T c="flex-1 text-center font-semibold text-[16px]">{format(month, 'LLLL yyyy', { locale })}</T>
         <B c="a-ic -me-3" s={{ opacity: last ? 0.35 : 1 }} label={tr(lang, 'monthAfter')} disabled={last} onPress={() => go(1)}><Icon n="next" flip /></B>
       </V>
       <Grid n={7} gap={2}>
         {/* 4 January 2026 was a Sunday. */}
-        {[0, 1, 2, 3, 4, 5, 6].map((n) => <T key={`d${n}`} c="text-[13px] text-muted text-center py-1">{format(new Date(2026, 0, 4 + n), 'EEEEE', { locale })}</T>)}
+        {[0, 1, 2, 3, 4, 5, 6].map((n) => <T key={`d${n}`} c="text-[14px] text-muted text-center py-1">{format(new Date(2026, 0, 4 + n), 'EEEEE', { locale })}</T>)}
         {Array.from({ length: month.getDay() }, (_, i) => <View key={`e${i}`} />)}
         {Array.from({ length: getDaysInMonth(month) }, (_, i) => {
           const day = `${ym}-${String(i + 1).padStart(2, '0')}`, on = day === value
           const wk = !!chosenWeek && format(startOfWeek(parseISO(day)), 'yyyy-MM-dd') === chosenWeek
           return (
             <B key={day} c={`a-cald ${day === today ? 'now' : ''} ${wk ? 'wk' : ''}`} on={on} ink={tint?.on(day) && !on ? tint.colour : undefined} s={[tint?.on(day) && { backgroundColor: on ? tint.colour : fade(tint.colour, 0.18) }, !allowed(day) && { opacity: 0.35 }]} disabled={!allowed(day)} label={format(parseISO(day), 'd MMMM yyyy', { locale })} onPress={() => onPick(day)}>
-              <T maxFontSizeMultiplier={1.1}>{i + 1}</T>{marked?.has(day) && <View style={{ position: 'absolute', bottom: 5, width: 5, height: 5, borderRadius: 3, backgroundColor: on ? C.onAccent : C.ac }} />}
+              <T maxFontSizeMultiplier={1.1}>{i + 1}</T>{marked?.has(day) && <View style={{ position: 'absolute', bottom: 5, width: 5, height: 5, borderRadius: 999, backgroundColor: on ? C.onAccent : C.ac }} />}
             </B>
           )
         })}

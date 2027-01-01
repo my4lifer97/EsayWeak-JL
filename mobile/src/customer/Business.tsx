@@ -126,7 +126,7 @@ export function Hours({ b, lang }: { b: BusinessInfo; lang: string }) {
   return (
     <>
       <H2>{tr(lang, 'openingHours')}</H2>
-      <V c="a-card gap-2.5">
+      <V c="a-card gap-2">
         {b.openingHours.map((d, i) => (
           <V key={d.date} c={`flex justify-between gap-4 ${i === 0 ? 'font-semibold' : 'text-muted'}`}>
             <T>{i === 0 ? tr(lang, 'today') : formatDay(new Date(`${d.date}T00:00:00`), lang, 'long')}</T>

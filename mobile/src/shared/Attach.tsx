@@ -83,7 +83,7 @@ function Chosen({ files, lang, onRemove }: { files: Picked[]; lang: string; onRe
   const C = useColors()
   const one = files.length === 1
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
       {files.slice(0, MAX_AT_ONCE).map((f, i) => (
         <View key={f.uri + i} style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: C.up }}>
           {f.type.startsWith('image/')
@@ -135,7 +135,7 @@ export function Recorder({ lang, onDone }: { lang: string; onDone: (file: Picked
     <V c="flex items-center gap-2">
       <B c="a-ic" s={{ width: 52, height: 52 }} label={tr(lang, 'recDrop')} onPress={() => void finish(false)}><Icon n="trash" c="a-red" /></B>
       <V c="flex-1 flex items-center gap-3 px-4" role="status" s={{ minHeight: 52, borderRadius: 16, backgroundColor: C.up }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.red, opacity: Math.floor(state.durationMillis / 500) % 2 ? 0.35 : 1 }} />
+        <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: C.red, opacity: Math.floor(state.durationMillis / 500) % 2 ? 0.35 : 1 }} />
         <T c="flex-1">{tr(lang, 'recording')}</T><T c="font-medium">{ltr(clock(state.durationMillis / 1000 || length.current))}</T>
       </V>
       <B c="a-ic accent" s={{ width: 52, height: 52, opacity: ready ? 1 : 0.45 }} disabled={!ready} label={tr(lang, 'chatsSend')} onPress={() => void finish(true)}><Icon n="send" flip /></B>

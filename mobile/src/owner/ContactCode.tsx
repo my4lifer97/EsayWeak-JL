@@ -23,7 +23,7 @@ export default function ContactCode({ lang, kind, value, known }: { lang: string
   const [code, setCode] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const complete = kind === 'email' ? /^\S+@\S+\.\S+$/.test(contact) : id.length >= 8
   if (!complete || known.some((k) => same(kind, k) === id)) return null
-  if (confirmed.includes(id)) return <T role="status" c="a-mu font-semibold" ink={C.ac} s={{ marginTop: 10 }}>✓ {t(lang, 'contactConfirmed')}</T>
+  if (confirmed.includes(id)) return <T role="status" c="a-mu font-semibold" ink={C.ac} s={{ marginTop: 8 }}>✓ {t(lang, 'contactConfirmed')}</T>
 
   const waiting = sent?.id === id
   const [before, after = ''] = t(lang, waiting ? (sent.channel === 'whatsapp' ? 'contactSentWhatsApp' : 'contactSent') : 'contactConfirmHint').split('{contact}')
@@ -40,7 +40,7 @@ export default function ContactCode({ lang, kind, value, known }: { lang: string
     setConfirmed((c) => [...c, id]); setSent(null)
   })
   return (
-    <V c="gap-2.5 mt-3">
+    <V c="gap-2 mt-3">
       <T c="a-mu">{before}{ltr(contact)}{after}</T>
       {/* Six digits are checked at once; Enter must not save the form around it. */}
       {waiting && <Input kind="code" autoFocus label={t(lang, 'enterOtp')} placeholder="••••••" value={code} editable={!busy} onSubmitEditing={() => {}}

@@ -42,9 +42,9 @@ export default function Reviews() {
             const item = (lang === 'AR' ? r.itemNameAr : lang === 'HE' ? r.itemNameHe : null) || r.itemName
             return (
               <V key={r.id} c="a-card" s={{ opacity: r.isHidden ? 0.6 : 1 }}>
-                <V c="flex items-center gap-2"><T c="flex-1 font-semibold">{r.reviewerName}</T>{r.isHidden && <Badge>{t(lang, 'reviewHidden')}</Badge>}<T c="a-mu text-[13px]">{format(parseISO(r.createdAt), 'd MMM yyyy', { locale: dateLocale(lang) })}</T></V>
+                <V c="flex items-center gap-2"><T c="flex-1 font-semibold">{r.reviewerName}</T>{r.isHidden && <Badge>{t(lang, 'reviewHidden')}</Badge>}<T c="a-mu text-[14px]">{format(parseISO(r.createdAt), 'd MMM yyyy', { locale: dateLocale(lang) })}</T></V>
                 <V c="flex flex-wrap items-center gap-2 mt-1"><Stars value={r.rating} lang={lang} />{item && <T c="a-mu">{item}</T>}</V>
-                {r.comment && <T auto c="text-[15px] mt-2">{r.comment}</T>}
+                {r.comment && <T auto c="text-[16px] mt-2">{r.comment}</T>}
                 {r.ownerReply && <Reply text={r.ownerReply} lang={lang} />}
                 <V c="flex mt-3"><B c="a-btn soft" onPress={() => { setDraft(r.ownerReply ?? ''); setAt(r) }}>{t(lang, r.ownerReply ? 'editReply' : 'replyToReview')}</B></V>
               </V>

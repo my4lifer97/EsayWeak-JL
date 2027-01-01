@@ -44,7 +44,7 @@ function Filters({ lang, f, kinds }: { lang: string; f: ReturnType<typeof useFil
         <B c="flex-1 flex items-center gap-3 min-h-[52px]" onPress={() => go(`/account/search?list=${f.tab}`)}><Icon n="search" s={20} /><T c={`flex-1 truncate ${f.city ? 'text-ink font-semibold' : ''}`}>{bdi(f.city || tr(lang, 'findWhat'))}</T></B>
         {!!f.city && <B c="a-ic -me-3" label={tr(lang, 'cityOff')} onPress={() => f.put('city', '')}><Icon n="x" s={20} /></B>}
       </V>
-      <V c="flex flex-wrap gap-2.5">
+      <V c="flex flex-wrap gap-2">
         <B c="a-narrow" on={f.near} aria-pressed={f.near} onPress={() => f.put('near', f.near ? '' : '1')}><Icon n="target" s={18} />{tr(lang, 'closest')}</B>
         {(kinds.length > 1 || !!f.type) && <B c="a-narrow" on={!!f.type} label={tr(lang, 'kindOf')} onPress={setAt}>{f.type ? typeLabel(kinds, f.type, lang) : tr(lang, 'allKinds')}<Icon n="next" s={15} style={{ transform: [{ rotate: '90deg' }] }} /></B>}
       </V>

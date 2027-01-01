@@ -47,10 +47,10 @@ export default function Login() {
   return (
     <Screen head={<Head lang={lang} back={sent ? changePhone : '/'} right={<LangPill value={lang} onChange={setLang} />} />}>
       <Form lang={lang} onSubmit={() => void (sent ? verify() : sendCode())}>
-        <V c="gap-3.5 px-5 pt-6">
+        <V c="gap-3 px-4 pt-6">
           <V c="a-ring logo mb-2"><Icon n={sent ? 'lock' : 'phone'} s={40} /></V>
-          <T role="heading" c="text-center mt-1 text-[34px] font-bold leading-tight">{tr(lang, sent ? 'enterOtp' : 'loginTitle')}</T>
-          <T c="text-center mb-4 text-[17px] leading-snug text-muted">{sent ? sent.text : tr(lang, 'enterPhone')}</T>
+          <T role="heading" c="text-center mt-1 text-[32px] font-bold leading-tight">{tr(lang, sent ? 'enterOtp' : 'loginTitle')}</T>
+          <T c="text-center mb-4 text-[16px] leading-snug text-muted">{sent ? sent.text : tr(lang, 'enterPhone')}</T>
           {sent ? (
             <>
               <Input kind="code" required autoFocus label={tr(lang, 'enterOtp')} value={code} onChange={(v) => setCode(toAsciiDigits(v).replace(/\D/g, '').slice(0, 6))} />

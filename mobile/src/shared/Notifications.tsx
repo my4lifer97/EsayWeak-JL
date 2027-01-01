@@ -70,15 +70,15 @@ export default function Notifications({ side }: { side: Side }) {
             <B c="flex items-start gap-3" onPress={() => open(n)}>
               <View>
                 <Avatar name={n.name} url={n.logo} s={50} />
-                <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', bottom: -4, end: -4, width: 26, height: 26, borderRadius: 13, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n={ICONS[n.kind] ?? 'cal'} s={14} /></V>
+                <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', bottom: -4, end: -4, width: 26, height: 26, borderRadius: 999, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n={ICONS[n.kind] ?? 'cal'} s={14} /></V>
               </View>
               <V c="flex-1">
                 <T c="font-semibold text-[16px] leading-snug">{n.title}</T>
-                <T auto c="text-[15px] leading-snug mt-0.5">{n.text}</T>
+                <T auto c="text-[16px] leading-snug mt-0.5">{n.text}</T>
                 {n.over && <T c="a-mu">{tr(lang, 'gone')}</T>}
                 <T c="a-mu mt-1">{bdi(n.name)} · {bdi(messageTime(n.createdAt, lang))}</T>
               </V>
-              {title === 'alNew' && <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 6, backgroundColor: C.accent }} />}
+              {title === 'alNew' && <View style={{ width: 10, height: 10, borderRadius: 999, marginTop: 8, backgroundColor: C.accent }} />}
             </B>
             {!!n.actions?.length && <V c="flex flex-wrap gap-2 mt-3">{n.actions.map((a) => <B key={a} c={`a-btn ${LOOK[a] ?? ''}`} s={{ flexGrow: 1 }} disabled={busy} onPress={() => void answer(n, a)}>{tr(lang, LABELS[a])}</B>)}</V>}
           </V>
