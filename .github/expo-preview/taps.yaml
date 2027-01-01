@@ -23,6 +23,18 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: t03-second
+- swipe: {start: '40%,65%', end: '40%,20%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t10-next
+- swipe: {start: '40%,65%', end: '40%,20%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t11-next2
+- swipe: {start: '40%,25%', end: '40%,70%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t12-before
 - tapOn: {text: 'Back', optional: true}
 - waitForAnimationToEnd:
     timeout: 4000

@@ -69,27 +69,24 @@ function Viewer({ posts, at, slug, own, name, logo, lang, onClose, foot, tools }
   const { seen, watch } = useSeen(at)
   const list = useRef<FlatList<Post>>(null)
   const start = Math.max(0, posts.findIndex((p) => p.id === at))
+  const full = useFull({ posts, who: () => ({ slug, name, logo }), own, lang })
   return (
     <View {...dirOf(rtl)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
       <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{bdi(name)}</T></V>
-      <FlatList ref={list} data={posts} extraData={[seen, muted]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
+      <FlatList ref={list} data={posts} extraData={[seen, muted, full.key]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
         initialNumToRender={start + 2} windowSize={5} viewabilityConfig={watch.viewabilityConfig} onViewableItemsChanged={watch.onViewableItemsChanged}
         onLayout={() => { if (start) setTimeout(() => list.current?.scrollToIndex({ index: start, animated: false }), 50) }} onScrollToIndexFailed={(e) => { setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 200) }}
-        renderItem={({ item: p }) => <PostCard post={p} slug={slug} own={own} name={name} logo={logo} lang={lang} on={seen === p.id} muted={muted} onMute={() => setMuted(!muted)} tools={tools?.(p)} />} />
+        renderItem={({ item: p }) => <PostCard post={p} slug={slug} own={own} name={name} logo={logo} lang={lang} on={seen === p.id} muted={muted} onMute={() => setMuted(!muted)} tools={tools?.(p)} full={full} />} />
+      {full.node}
       {foot && <V c="px-5 pt-3" s={{ paddingBottom: 14 + sab, backgroundColor: C.surface }}>{foot}</V>}
     </View>
   )
 }
 
-// One post: whose it is, its photos and videos, likes and comments, and what was written about it. A tap on the picture
-// opens it over the whole screen.
-export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName }: {
-  post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void
-}) {
-  const max = useWindowDimensions().height * 0.6, env = useEnv()
-  const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth()
-  const [talk, setTalk] = useState<'read' | 'write' | null>(null), [full, setFull] = useState(false), [item, setItem] = useState(0), sending = useRef(false)
-  const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
+// What can be done with a post, the same on its card and over the whole screen.
+function useActions(p: Post, slug: string, name: string, lang: string, own?: boolean) {
+  const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth(), sending = useRef(false)
+  const likes = p.likeCount ?? 0
   async function like(liked: boolean) {
     if (!isAuthenticated) { go(`/login?next=${encodeURIComponent(`/${slug}`)}`); return }
     if (sending.current || !!p.liked === liked) return
@@ -104,8 +101,17 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
       toast(apiError(err) ?? tr(lang, 'somethingWentWrong'))
     } finally { sending.current = false }
   }
-  const twice = own || p.likeCount === undefined ? undefined : () => void like(true)
-  const share = () => shareLink(lang, `${SITE_URL}/${slug}?post=${p.id}`, name)
+  return { like, twice: own || p.likeCount === undefined ? undefined : () => void like(true), share: () => shareLink(lang, `${SITE_URL}/${slug}?post=${p.id}`, name) }
+}
+
+// One post: whose it is, its photos and videos, likes and comments, and what was written about it. A tap on the picture
+// opens it over the whole screen (`full`, from useFull).
+export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName, full }: {
+  post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void; full: Full
+}) {
+  const max = useWindowDimensions().height * 0.6, env = useEnv()
+  const { like, twice, share } = useActions(p, slug, name, lang, own), [talk, setTalk] = useState(false)
+  const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
   const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{bdi(name)}</T><T c="a-mu">{bdi(formatDay(new Date(p.createdAt), lang, 'short'))}</T></V></>
   const count = (n: number) => n > 0 && <T c="font-semibold text-[15px]">{n}</T>
   return (
@@ -114,20 +120,19 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
       <EnvCtx.Provider value={{ ...env, rtl: false }}>
         <V {...dirOf(false)} c="flex items-center gap-3 px-4 py-3" s={{ direction: 'ltr' }}>{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
       </EnvCtx.Provider>
-      <Media post={p} lang={lang} max={max} on={on && !full} muted={muted} onMute={onMute} start={item} onAt={setItem} onTap={() => setFull(true)} onTwice={twice} />
+      <Media post={p} lang={lang} max={max} on={on && !full.isOpen} muted={muted} onMute={onMute} start={full.item(p.id)} onAt={(i) => full.setItem(p.id, i)} onTap={() => full.open(p.id)} onTwice={twice} />
       {p.likeCount !== undefined && (
         <V c="flex items-center gap-5 px-4 pt-1">
           {own ? <V c="flex items-center gap-1.5 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[15px]">{likes}</T></V>
             : <B c={`flex items-center gap-1.5 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
-          {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk('read')}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
+          {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
           {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
           {/* The website's address: it opens this post in the app, or on the website without it. */}
           <B c="items-center justify-center min-h-[44px] min-w-[44px]" s={{ marginStart: 'auto' }} label={tr(lang, 'sharePost')} onPress={share}><Icon n="share" s={24} /></B>
         </V>
       )}
       {p.caption && <Caption name={name} text={p.caption} onName={onName} />}
-      {full && <Portal onClose={() => setFull(false)}><Full post={p} start={item} onAt={setItem} own={own} name={name} logo={logo} lang={lang} talk={!!talk} onTalk={setTalk} onLike={() => void like(!p.liked)} onTwice={twice} onShare={share} onName={onName} onClose={() => setFull(false)} /></Portal>}
-      {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} low={full} write={talk === 'write'} onClose={() => setTalk(null)} />}
+      {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} onClose={() => setTalk(false)} />}
     </View>
   )
 }
@@ -144,39 +149,78 @@ function Caption({ name, text, onName }: { name: string; text: string; onName?: 
   )
 }
 
-// One post over the whole screen, as on Instagram (owner, 2027-01-01): always dark, its buttons in a column on the right, whose it
-// is and the words at the bottom. While the comments are open it gets small above them and its video goes on.
+// Posts over the whole screen, as on Instagram (owner, 2027-01-01). A move up or down goes to the next or the previous post of
+// the list it was opened from, a move to the side goes through one post's photos and videos. `who`: whose post it is,
+// `onMore`: near the end of the list. The card and the full screen stay on the same photo or video.
+type Who = { slug: string; name: string; logo?: string | null }
+type Full = { isOpen: boolean; key: unknown; open: (id: string) => void; item: (id: string) => number; setItem: (id: string, i: number) => void; node: ReactNode }
+export function useFull<P extends Post>({ posts, who, own, lang, onName, onMore }: { posts: P[]; who: (p: P) => Who; own?: boolean; lang: string; onName?: (p: P) => void; onMore?: () => void }): Full {
+  const [at, setAt] = useState<string | null>(null), [items, setItems] = useState<Record<string, number>>({})
+  const item = (id: string) => items[id] ?? 0, setItem = (id: string, i: number) => setItems((was) => (was[id] === i ? was : { ...was, [id]: i }))
+  const start = at === null ? -1 : posts.findIndex((p) => p.id === at), close = () => setAt(null)
+  const node = start >= 0 && (
+    <Portal onClose={close}>
+      <FullList count={posts.length} start={start} lang={lang} onMore={onMore} onClose={close} idOf={(i) => posts[i]?.id ?? String(i)}
+        page={(i, on, mute) => { const p = posts[i]; return p && <FullPost post={p} {...who(p)} own={own} lang={lang} on={on} {...mute} item={item(p.id)} onItem={(n) => setItem(p.id, n)} onName={onName && (() => onName(p))} /> }} />
+    </Portal>
+  )
+  return { isOpen: start >= 0, key: [items, at], open: setAt, item, setItem, node }
+}
+
 const WHITE = '#fff', TOP = 56, WRITE = 66
-function Full({ post: p, start, onAt, own, name, logo, lang, talk, onTalk, onLike, onTwice, onShare, onName, onClose }: {
-  post: Post; start: number; onAt: (i: number) => void; own?: boolean; name: string; logo?: string | null; lang: string; talk: boolean; onTalk: (how: 'read' | 'write') => void
-  onLike: () => void; onTwice?: () => void; onShare: () => void; onName?: () => void; onClose: () => void
+type Mute = { muted: boolean; onMute: () => void; onTalking: (is: boolean) => void }
+function FullList({ count, start, lang, page, idOf, onMore, onClose }: { count: number; start: number; lang: string; page: (i: number, on: boolean, mute: Mute) => ReactNode; idOf: (i: number) => string; onMore?: () => void; onClose: () => void }) {
+  const env = useEnv(), { height } = useWindowDimensions()
+  const [now, setNow] = useState(start), [muted, setMuted] = useState(false), [talking, setTalking] = useState(false)
+  const [come] = useState(() => new Animated.Value(0))
+  useEffect(() => { Animated.timing(come, { toValue: 1, duration: 180, useNativeDriver: true }).start() }, [come])
+  const mute = { muted, onMute: () => setMuted(!muted), onTalking: setTalking }
+  return (
+    <Animated.View {...dirOf(false)} aria-modal role="dialog" aria-label={tr(lang, 'tabPosts')} style={[StyleSheet.absoluteFill, { direction: 'ltr', backgroundColor: '#000', opacity: come }]}>
+      <StatusBar style="light" />
+      <FlatList data={Array.from({ length: count }, (_, i) => i)} keyExtractor={idOf} extraData={page} renderItem={({ item: i }) => <View style={{ height }}>{page(i, i === now, mute)}</View>}
+        style={{ flex: 1 }} pagingEnabled scrollEnabled={!talking} showsVerticalScrollIndicator={false} initialScrollIndex={start} getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })}
+        initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3} scrollEventThrottle={32} onScroll={(e) => setNow(Math.max(0, Math.min(count - 1, Math.round(e.nativeEvent.contentOffset.y / height))))}
+        onEndReached={onMore} onEndReachedThreshold={2} />
+      {!talking && (
+        <EnvCtx.Provider value={{ ...env, rtl: false }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: env.sat, left: 12, height: TOP, justifyContent: 'center' }}>
+            <B c="a-ic" label={tr(lang, 'back')} onPress={onClose}><Icon n="back" s={26} color={WHITE} /></B>
+          </View>
+        </EnvCtx.Provider>
+      )}
+    </Animated.View>
+  )
+}
+
+// Always dark, its buttons in a column on the right, whose it is and the words at the bottom. While the comments are open it
+// gets small above them and its video goes on.
+function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onTalking, item, onItem, onName }: Who & Mute & {
+  post: Post; own?: boolean; lang: string; on: boolean; item: number; onItem: (i: number) => void; onName?: () => void
 }) {
   const env = useEnv(), { width, height } = useWindowDimensions(), { sat, sab } = env
-  const [muted, setMuted] = useState(false), [all, setAll] = useState(false)
-  const [come] = useState(() => new Animated.Value(0)), [small] = useState(() => new Animated.Value(0))
-  useEffect(() => { Animated.timing(come, { toValue: 1, duration: 180, useNativeDriver: true }).start() }, [come])
-  useEffect(() => { Animated.timing(small, { toValue: talk ? 1 : 0, duration: 220, useNativeDriver: true }).start() }, [small, talk])
+  const { like, twice, share } = useActions(p, slug, name, lang, own)
+  const [all, setAll] = useState(false), [talk, setTalk] = useState<'read' | 'write' | null>(null), talks = !!talk
+  const [small] = useState(() => new Animated.Value(0))
+  useEffect(() => { Animated.timing(small, { toValue: talks ? 1 : 0, duration: 220, useNativeDriver: true }).start() }, [small, talks])
+  const say = (how: 'read' | 'write' | null) => { setTalk(how); onTalking(!!how) }
   const known = p.likeCount !== undefined, likes = p.likeCount ?? 0, comments = p.commentCount ?? 0, writes = known && !!p.commentsOpen
   const top = sat + TOP, foot = sab + (writes ? WRITE : 12), h = height - top - foot
   // What the comments (a Sheet that is `low`) leave free.
   const room = height * 0.4 - sat - 8
   const between = (from: number, to: number) => small.interpolate({ inputRange: [0, 1], outputRange: [from, to] })
-  const gone = { opacity: between(1, 0) }, touch = talk ? 'none' : 'box-none'
+  const gone = { opacity: between(1, 0) }, touch = talks ? 'none' : 'box-none'
   const button = (n: IconName, label: string, onPress: (() => void) | undefined, count?: number, on?: boolean) => {
     const inside = <><Icon n={n} s={29} fill={on} color={on ? '#ff8f86' : WHITE} />{!!count && <T ltr c="text-[13px] font-semibold" ink={WHITE}>{count}</T>}</>
     const s = { minWidth: 52, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 } as const
     return onPress ? <B s={s} label={label} on={on} onPress={onPress}>{inside}</B> : <V s={s} aria-label={label}>{inside}</V>
   }
   return (
-    <Animated.View {...dirOf(false)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: 'ltr', backgroundColor: '#000', opacity: come }]}>
-      <StatusBar style="light" />
+    <View style={{ flex: 1, overflow: 'hidden' }}>
       <Animated.View style={{ position: 'absolute', top, left: 0, width, height: h, transform: [{ translateY: between(0, sat + room / 2 - top - h / 2) }, { scale: between(1, Math.min(1, room / h)) }] }}>
-        <Media post={p} lang={lang} box={{ w: width, h }} start={start} onAt={onAt} on muted={muted} onTwice={onTwice} />
+        <Media post={p} lang={lang} box={{ w: width, h }} start={item} onAt={onItem} on={on} muted={muted} onTwice={twice} />
       </Animated.View>
       <EnvCtx.Provider value={{ ...env, rtl: false }}>
-        <Animated.View pointerEvents={touch} style={[{ position: 'absolute', top: sat, left: 12, right: 12, height: TOP, justifyContent: 'center' }, gone]}>
-          <B c="a-ic" label={tr(lang, 'back')} onPress={onClose}><Icon n="back" s={26} color={WHITE} /></B>
-        </Animated.View>
         <Animated.View pointerEvents={touch} style={[{ position: 'absolute', left: 0, right: 0, bottom: foot }, gone]}>
           <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.75)']} style={[StyleSheet.absoluteFill, { top: -70 }]} />
           <V c="flex items-end gap-2" s={{ paddingLeft: 16, paddingRight: 8, paddingBottom: 12 }} pointerEvents="box-none">
@@ -185,19 +229,20 @@ function Full({ post: p, start, onAt, own, name, logo, lang, talk, onTalk, onLik
               {p.caption && <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.35 }} scrollEnabled={all}><Lean rtl={readsRtl(p.caption)}><T c="text-[15px] leading-snug" ink={WHITE} numberOfLines={all ? undefined : 2} onPress={() => setAll(!all)}>{p.caption}</T></Lean></ScrollView>}
             </V>
             <V c="items-center gap-2">
-              {known && button('heart', own ? `${tr(lang, 'likeIt')}: ${likes}` : `${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`, own ? undefined : onLike, likes, p.liked)}
-              {known && (own || p.commentsOpen) && button('chat', `${tr(lang, 'cmT')}, ${comments}`, () => onTalk('read'), comments)}
-              {button('share', tr(lang, 'sharePost'), onShare)}
-              {hasVideo(p) && button(muted ? 'mute' : 'sound', tr(lang, muted ? 'soundOn' : 'soundOff'), () => setMuted(!muted))}
+              {known && button('heart', own ? `${tr(lang, 'likeIt')}: ${likes}` : `${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`, own ? undefined : () => void like(!p.liked), likes, p.liked)}
+              {known && (own || p.commentsOpen) && button('chat', `${tr(lang, 'cmT')}, ${comments}`, () => say('read'), comments)}
+              {button('share', tr(lang, 'sharePost'), share)}
+              {hasVideo(p) && button(muted ? 'mute' : 'sound', tr(lang, muted ? 'soundOn' : 'soundOff'), onMute)}
             </V>
           </V>
         </Animated.View>
       </EnvCtx.Provider>
       {writes && (
         <Animated.View {...dirOf(env.rtl)} pointerEvents={touch} style={[{ position: 'absolute', left: 12, right: 12, bottom: sab, height: WRITE, justifyContent: 'center', direction: env.rtl ? 'rtl' : 'ltr' }, gone]}>
-          <B s={{ height: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: '#20262b' }} label={tr(lang, 'cmWrite')} onPress={() => onTalk('write')}><T ink="#c3ccd2">{tr(lang, 'cmWrite')}</T></B>
+          <B s={{ height: 48, borderRadius: 24, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: '#20262b' }} label={tr(lang, 'cmWrite')} onPress={() => say('write')}><T ink="#c3ccd2">{tr(lang, 'cmWrite')}</T></B>
         </Animated.View>
       )}
-    </Animated.View>
+      {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} low write={talk === 'write'} onClose={() => say(null)} />}
+    </View>
   )
 }

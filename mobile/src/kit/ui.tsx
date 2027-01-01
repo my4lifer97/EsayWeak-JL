@@ -96,13 +96,14 @@ export function Head({ lang, title, back, big, right }: { lang: string; title?: 
   )
 }
 
-// The top of each side's first tab: the picture, a greeting, the language and the theme. The words shrink once scrolled.
-export function Hello({ low, lang, onLang, name, first, start }: { low: boolean; lang: string; onLang: (l: string) => void; name: string; first: string; start: ReactNode }) {
+// The top of each side's first tab: the picture, a greeting, the language and the theme. The same at every scroll position (owner, 2027-01-01).
+export function Hello({ lang, onLang, name, start }: { lang: string; onLang: (l: string) => void; name: string; start: ReactNode }) {
   return (
     <V c="flex items-center gap-3 px-5 py-3 min-h-[76px]">
       {start}
-      <View style={{ flex: 1, minWidth: 0 }}>{low ? <T c="truncate font-semibold">{greeting(lang)}, {first}</T>
-        : <><T c="a-mu truncate">{greeting(lang)}</T><T auto c={`${name.length > 12 ? 'text-[17px]' : 'text-[20px]'} leading-tight font-bold`} numberOfLines={2}>{name}</T></>}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T c="a-mu truncate">{greeting(lang)}</T><T auto c={`${name.length > 12 ? 'text-[17px]' : 'text-[20px]'} leading-tight font-bold`} numberOfLines={2}>{name}</T>
+      </View>
       <LangPill value={lang} onChange={onLang} />
       <ThemeBtn lang={lang} />
     </V>
