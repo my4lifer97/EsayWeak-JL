@@ -10,7 +10,8 @@ public record ForgotPasswordRequest(string Email);
 public record ResetPasswordRequest(string Email, string Code, string NewPassword);
 
 public record ItemGalleryPhotoDto(string Id, string Url);
-public record ItemDto(string Id, string BusinessId, string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price, bool IsActive, string PhotoMode, bool IsBookable, List<ItemGalleryPhotoDto> GalleryPhotos);
+public record ItemDto(string Id, string BusinessId, string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price, bool IsActive, string PhotoMode, bool IsBookable, List<ItemGalleryPhotoDto> GalleryPhotos, string? Photo = null);
+public record SetItemPhotoRequest(string? Picture);
 public record CreateItemRequest(string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price, string PhotoMode = "None", bool IsBookable = true);
 
 public record WorkingHoursDto(string? Id, int DayOfWeek, string StartTime, string EndTime, bool IsActive);
@@ -141,7 +142,7 @@ public record NoShowRequest(bool NoShow);
 public record MonthSummaryDto(string Month, int Visits, int Cancelled, int NoShows, int NewCustomers, int? BusiestDay, int PreviousVisits);
 public record ItemSummary(
     string Id, string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price,
-    string PhotoMode = "None", List<ItemGalleryPhotoDto>? GalleryPhotos = null, bool IsBookable = true);
+    string PhotoMode = "None", List<ItemGalleryPhotoDto>? GalleryPhotos = null, bool IsBookable = true, string? Photo = null);
 public record BusinessSummary(string Name, string Slug, string Language);
 
 public record DashboardAppointmentDto(

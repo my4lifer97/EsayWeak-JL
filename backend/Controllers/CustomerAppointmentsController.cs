@@ -53,7 +53,7 @@ public class CustomerAppointmentsController(
             a.Id, a.Business.Slug, a.Business.Name, a.Date.ToString("yyyy-MM-dd"), a.StartTime, a.EndTime,
             a.Notes, AppointmentStatusHelper.CustomerFacingStatus(a.Status, a.PendingCancellationApproval, a.Date, a.EndTime), a.CancelToken,
             new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price,
-                a.Item.PhotoMode.ToString(), a.Item.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList()),
+                a.Item.PhotoMode.ToString(), a.Item.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList(), Photo: a.Item.Photo),
             a.PhotoUrl, a.CreatedAt, a.Business.ChatbotInquiryEnabled && !blockedBy.Contains(a.BusinessId),
             bookingRules.AcceptsBookings(a.Business) && !blockedBy.Contains(a.BusinessId),
             !AppointmentStatusHelper.TooLateToChange(a.Business.CancelHoursBefore, a.Date, a.StartTime), a.Business.CancelHoursBefore));

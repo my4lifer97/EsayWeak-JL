@@ -232,6 +232,8 @@ public class Item
     public decimal? Price { get; set; }
     public bool IsActive { get; set; } = true;
     public ItemPhotoMode PhotoMode { get; set; } = ItemPhotoMode.None;
+    // The service's own picture (Expo app): an uploaded photo, one from ReadyPictures, or "art:<name>", a picture drawn in the app.
+    public string? Photo { get; set; }
     // Whether this item can be booked as an appointment. A Both-model business can mix bookable
     // and non-bookable items, so this lives per-item rather than only on Business.BusinessModel.
     public bool IsBookable { get; set; } = true;
@@ -250,6 +252,14 @@ public class ItemGalleryPhoto
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Item Item { get; set; } = null!;
+}
+
+// A picture the platform admin offers to every business, to choose for a service that has none of its own.
+public class ReadyPicture
+{
+    [Key] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Url { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public class WorkingHours

@@ -71,6 +71,7 @@ public static class ApiErrorTranslations
         ["This service can't be booked"] = ("لا يمكن حجز هذه الخدمة", "אי אפשר להזמין את השירות הזה"),
         ["Your WhatsApp bot isn't linked, so messages can't be sent"] = ("بوت واتساب غير مربوط، لذلك لا يمكن إرسال الرسائل", "בוט הוואטסאפ לא מחובר, ולכן אי אפשר לשלוח הודעות"),
         ["Max bookings per day can't be more than per week"] = ("لا يمكن أن يزيد الحد اليومي للحجوزات عن الحد الأسبوعي", "מספר התורים ליום לא יכול להיות גדול מהמספר לשבוע"),
+        ["This picture is no longer in the gallery"] = ("هذه الصورة لم تعد في المعرض", "התמונה כבר לא בגלריה"),
         ["A service can have up to 20 photos"] = ("يمكن أن تحتوي الخدمة على 20 صورة كحد أقصى", "לשירות יכולות להיות עד 20 תמונות"),
         ["This was just changed. Please refresh and try again."] = ("تم تغيير هذا للتو. حدّث الصفحة وحاول مرة أخرى.", "זה השתנה הרגע. רעננו את הדף ונסו שוב."),
         ["Invalid status"] = ("حالة غير صالحة", "סטטוס לא תקין"),

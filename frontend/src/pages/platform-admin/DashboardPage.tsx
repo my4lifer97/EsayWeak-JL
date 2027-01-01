@@ -69,6 +69,7 @@ export default function PlatformAdminDashboardPage() {
           <h1 className="text-2xl font-bold">Platform Admin</h1>
           <div className="flex items-center gap-4 text-sm text-muted">
             <Link to="/platform-admin/requests" className="hover:text-ink transition-colors">Business requests</Link>
+            <Link to="/platform-admin/pictures" className="hover:text-ink transition-colors">Ready pictures</Link>
             <Link to="/platform-admin/support" className="hover:text-ink transition-colors">
               Support tickets{openTickets > 0 && <span className="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-coral text-on-coral">{openTickets}</span>}
             </Link>
