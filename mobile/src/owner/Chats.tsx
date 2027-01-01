@@ -112,5 +112,5 @@ export function DecideCancel({ id, lang, onClose }: { id: string; lang: string; 
     for (const key of ['notifications', 'appointments']) void queryClient.invalidateQueries({ queryKey: [key] })
     onClose()
   }
-  return <CancelOptions lang={lang} appointmentId={id} waitlistEnabled={settings?.waitlistEnabled ?? false} pending onClose={onClose} onDone={done} />
+  return <CancelOptions lang={lang} appointmentId={id} waitlistEnabled={settings?.waitlistEnabled ?? false} onClose={onClose} onDone={done} />
 }

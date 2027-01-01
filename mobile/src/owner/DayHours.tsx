@@ -22,7 +22,10 @@ export const later = (time: string, minutes: number) => {
   return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
 }
 // A break on one date is a blocked time with this as its reason, in the language it was made in.
-export const isBreak = (reason: string | null) => ['EN', 'HE', 'AR'].some((l) => tr(l, 'calBreak') === reason)
+// So is the time of a booking that was cancelled and frozen.
+const isReason = (key: 'calBreak' | 'frozen', reason: string | null) => ['EN', 'HE', 'AR'].some((l) => tr(l, key) === reason)
+export const isBreak = (reason: string | null) => isReason('calBreak', reason)
+export const isFrozen = (reason: string | null) => isReason('frozen', reason)
 
 export function HoursFields({ lang, v, onChange, breaks, onBreaks }: { lang: string; v: Range; onChange: (to: Partial<Range>) => void; breaks: Range[]; onBreaks: (to: Range[]) => void }) {
   const setBreak = (i: number, to: Partial<Range>) => onBreaks(breaks.map((b, n) => (n === i ? { ...b, ...to } : b)))
@@ -116,7 +119,7 @@ export function HourSheet({ lang, date, time, closes, onBook, onClose }: { lang:
 
 // A tapped break or blocked time. One made for this date can be taken away here; the weekly
 // breaks are on the working hours page.
-export type TimeInfo = { id?: string; label: string; startTime: string; endTime: string }
+export type TimeInfo = { id?: string; frozen?: boolean; label: string; startTime: string; endTime: string }
 export function TimeInfoCard({ at, lang, date, info, onHours, onClose }: { at: At; lang: string; date: string; info: TimeInfo; onHours: () => void; onClose: () => void }) {
   const { refresh } = useGuardedSave(lang)
   const [busy, setBusy] = useState(false)
@@ -133,7 +136,7 @@ export function TimeInfoCard({ at, lang, date, info, onHours, onClose }: { at: A
     <Pop wide at={at} label={info.label} onClose={onClose}>
       <T auto c="text-[19px] font-bold">{info.label}</T>
       <T c="font-semibold">{formatDay(parseISO(date), lang, 'long')}, {span(info.startTime, info.endTime)}</T>
-      <T c="a-mu">{tr(lang, info.id ? 'breakOnce' : 'calBreakBody')}</T>
+      <T c="a-mu">{tr(lang, info.frozen ? 'frozenBody' : info.id ? 'breakOnce' : 'calBreakBody')}</T>
       {info.id && <B c="a-btn lg soft a-red" disabled={busy} onPress={() => void remove()}>{tr(lang, 'remove')}</B>}
       <B c="a-btn lg soft" disabled={busy} onPress={() => { onClose(); onHours() }}>{tr(lang, 'calEditInSchedule')}</B>
     </Pop>

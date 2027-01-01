@@ -11,7 +11,7 @@ import { fade } from '../kit/theme'
 import { tr } from '../strings'
 import { NewAppointment } from './BookingSheets'
 import { fullName, useRange, type OwnerAppt } from './data'
-import { DateSheet, HourSheet, isBreak, span, TimeInfoCard, useChange, useDay, type TimeInfo } from './DayHours'
+import { DateSheet, HourSheet, isBreak, isFrozen, span, TimeInfoCard, useChange, useDay, type TimeInfo } from './DayHours'
 import { isSpecialDay, useSpecialColour } from './special'
 
 // Tall enough for a half-hour booking to be a full-size button.
@@ -81,7 +81,7 @@ export default function Calendar() {
     if (twice) edit(d)
   }
   function edit(d = date) { if (d < localToday()) toast(tr(lang, 'dayOver')); else if (schedule) setChanging(true) }
-  const pauses: TimeInfo[] = [...breaks.map((b) => ({ ...b, label: tr(lang, 'calBreak') })), ...blocks.filter((b) => b.startTime).map((b) => ({ id: b.id, startTime: b.startTime!, endTime: b.endTime!, label: isBreak(b.reason) ? tr(lang, 'calBreak') : b.reason || tr(lang, 'calBlocked') }))]
+  const pauses: TimeInfo[] = [...breaks.map((b) => ({ ...b, label: tr(lang, 'calBreak') })), ...blocks.filter((b) => b.startTime).map((b) => ({ id: b.id, startTime: b.startTime!, endTime: b.endTime!, frozen: isFrozen(b.reason), label: isBreak(b.reason) ? tr(lang, 'calBreak') : isFrozen(b.reason) ? tr(lang, 'frozen') : b.reason || tr(lang, 'calBlocked') }))]
   const LEGEND = [[C.cal, 'calLegendAppointment'], [C.calRec, 'calLegendRecurring'], [C.calAsk, 'calLegendCancelRequest'], [C.calDone, 'calLegendCompleted']] as const
 
   return (
