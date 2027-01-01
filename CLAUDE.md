@@ -234,6 +234,8 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   page with everything changed by a tap: logo, text, WhatsApp, Instagram, place, posts (`owner/Posts.tsx`: add, edit text, pin up
   to 3, delete), a guide to the next missing step, and the daily tools on its third tab. Migration `AddPostPins`,
   `docs/add-post-pins.sql`.
+  The strip at the top takes the owner's own photo (`Business.CoverPhoto`, `POST`/`DELETE /api/admin/settings/cover`; owner,
+  2027-01-01, Expo app only); without one it shows the trade's sign. Migration `AddCoverPhoto`, `docs/add-cover-photo.sql`.
 - **Near you**: `POST /api/businesses/near` (body, so the position is not in logged addresses; never stored). A business
   without its own point (`Latitude`/`Longitude`, or a map link with coordinates) counts from its city's centre
   (`PlaceFinder`) and is marked approximate. Migration `AddBusinessPage`, `docs/add-business-page.sql`.

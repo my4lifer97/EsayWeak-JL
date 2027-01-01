@@ -59,7 +59,7 @@ public record SettingsDto(
     // Tells the app that this server confirms alert contacts with a code (OwnerContactService).
     bool ContactCodes = true,
     // The person's own name, from the request the account was opened with; null for one opened without.
-    string? OwnerFirstName = null, string? OwnerFamilyName = null);
+    string? OwnerFirstName = null, string? OwnerFamilyName = null, string? CoverPhoto = null);
 
 public record ContactCodeRequest(string? Phone, string? Email, string? Code = null);
 
@@ -162,7 +162,7 @@ public record PublicBusinessDto(
     List<string> OpenDates, List<OpeningDayDto> OpeningHours, bool AcceptsBookings,
     string? BusinessTypeKey = null, int FollowerCount = 0,
     string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0,
-    bool TakesMessages = true);
+    bool TakesMessages = true, string? CoverPhoto = null);
 
 public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false,
     // CommentsOpen: for a customer, may they be read and written; for the owner, this post's own switch.

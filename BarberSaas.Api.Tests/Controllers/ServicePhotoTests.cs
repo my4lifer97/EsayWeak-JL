@@ -161,6 +161,34 @@ public class ServicePhotoTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync(second)).StatusCode);
     }
 
+    private record CoverResponse(string? CoverPhoto);
+
+    [Fact]
+    public async Task CoverPhoto_ShowsOnThePublicPage_IsReplacedAndRemoved()
+    {
+        const string slug = "cover-photo-shop";
+        var (businessToken, _) = await RegisterAndLoginBusiness("cover-photo@example.com", slug);
+        async Task<string?> OnPage() => (await Client.GetFromJsonAsync<CoverResponse>($"/api/{slug}/info"))!.CoverPhoto;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client.PostAsync("/api/admin/settings/cover", FakeImage())).StatusCode);
+        Assert.Null(await OnPage());
+
+        Authorize(Client, businessToken);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.PostAsync("/api/admin/settings/cover", FakeImage("c.png", "image/png", "<html>"u8.ToArray()))).StatusCode);
+
+        async Task<string> Upload() => (await (await Client.PostAsync("/api/admin/settings/cover", FakeImage("c.png", "image/png", PngBytes))).Content.ReadFromJsonAsync<CoverResponse>())!.CoverPhoto!;
+        var first = await Upload();
+        var second = await Upload();
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(first)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync(second)).StatusCode);
+        Assert.Equal(second, await OnPage());
+        Assert.Equal(second, (await Client.GetFromJsonAsync<CoverResponse>("/api/admin/settings"))!.CoverPhoto);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync("/api/admin/settings/cover")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(second)).StatusCode);
+        Assert.Null(await OnPage());
+    }
+
     [Fact]
     public async Task UploadGalleryPhoto_ForAnotherBusinessesService_ReturnsNotFound()
     {

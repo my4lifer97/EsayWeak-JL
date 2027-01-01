@@ -62,7 +62,7 @@ public class BookingController(
             await db.Follows.CountAsync(f => f.BusinessId == business.Id),
             business.Instagram, business.PublicWhatsApp, business.Latitude, business.Longitude,
             await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id),
-            business.ChatbotInquiryEnabled));
+            business.ChatbotInquiryEnabled, business.CoverPhoto));
     }
 
     [HttpGet("availability")]

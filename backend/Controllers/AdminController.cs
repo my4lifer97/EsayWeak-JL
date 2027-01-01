@@ -51,7 +51,7 @@ public class AdminController(
             b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber,
             b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email,
             b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude, !b.CommentsOff,
-            OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName));
+            OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName, CoverPhoto: b.CoverPhoto));
     }
 
     [HttpPost("settings/logo")]
@@ -67,11 +67,7 @@ public class AdminController(
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "logos");
         Directory.CreateDirectory(uploadsDir);
 
-        if (!string.IsNullOrEmpty(b.Logo))
-        {
-            var oldPath = Path.Combine(env.ContentRootPath, "wwwroot", b.Logo.Replace("/api/uploads/", "uploads/").Replace('/', Path.DirectorySeparatorChar));
-            if (System.IO.File.Exists(oldPath)) System.IO.File.Delete(oldPath);
-        }
+        DeleteUpload(b.Logo);
 
         // A new name per upload: with a fixed {id}{ext} name, browsers and the WhatsApp preview kept
         // showing the cached old logo at the same URL.
@@ -83,6 +79,50 @@ public class AdminController(
         await db.SaveChangesAsync();
         this.SetActivityDetail("Uploaded business logo");
         return Ok(new { logo = b.Logo });
+    }
+
+    // The wide photo at the top of the business's page. Without one the app draws the trade's sign there.
+    [HttpPost("settings/cover")]
+    [RequestSizeLimit(ImageUpload.MaxRequestBytes)]
+    public async Task<IActionResult> UploadCover(IFormFile? file)
+    {
+        var b = await db.Businesses.FindAsync(BusinessId);
+        if (b is null) return NotFound();
+        if (await ImageUpload.ValidateAsync(file) is not { } ext)
+            return BadRequest(new { error = ImageUpload.Error });
+
+        var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "covers");
+        Directory.CreateDirectory(uploadsDir);
+        var fileName = $"{b.Id}-{Guid.NewGuid():N}{ext}";
+        await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
+            await file!.CopyToAsync(stream);
+
+        var old = b.CoverPhoto;
+        b.CoverPhoto = $"/api/uploads/covers/{fileName}";
+        await db.SaveChangesAsync();
+        DeleteUpload(old);
+        this.SetActivityDetail("Uploaded page cover photo");
+        return Ok(new { coverPhoto = b.CoverPhoto });
+    }
+
+    [HttpDelete("settings/cover")]
+    public async Task<IActionResult> DeleteCover()
+    {
+        var b = await db.Businesses.FindAsync(BusinessId);
+        if (b is null) return NotFound();
+        var old = b.CoverPhoto;
+        b.CoverPhoto = null;
+        await db.SaveChangesAsync();
+        DeleteUpload(old);
+        this.SetActivityDetail("Removed page cover photo");
+        return NoContent();
+    }
+
+    private void DeleteUpload(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return;
+        var path = Path.Combine(env.ContentRootPath, "wwwroot", url.Replace("/api/uploads/", "uploads/").Replace('/', Path.DirectorySeparatorChar));
+        if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
     }
 
     public const int MaxChatbotMessageLength = 1000;

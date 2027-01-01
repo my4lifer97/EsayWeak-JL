@@ -369,6 +369,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<bool>("CommentsOff")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("CoverPhoto")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

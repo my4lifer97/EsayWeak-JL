@@ -26,6 +26,8 @@ public class Business
     public string? Phone { get; set; }
     public string Slug { get; set; } = "";
     public string? Logo { get; set; }
+    // The wide photo at the top of the business's page; null shows the drawn strip.
+    public string? CoverPhoto { get; set; }
     public string? Description { get; set; }
     public Language Language { get; set; } = Language.EN;
     // The phone number linked to this business's self-hosted WhatsApp chatbot session (Baileys,
