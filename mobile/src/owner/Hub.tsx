@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { addDays, format } from 'date-fns'
 import { useAuth } from '../lib/auth'
@@ -44,7 +44,7 @@ export default function Hub() {
   const wanted = q.tab ?? localStorage.getItem(TAB)
   const tab = TABS.find(([k]) => k === wanted)?.[0] ?? 'posts'
   const show = (k: string) => { localStorage.setItem(TAB, k); put({ tab: k }) }
-  const post = (at: At) => { show('posts'); setAdding(null); setTimeout(() => setAdding(at), 0) }
+  const post = (at: At) => { show('posts'); setAdding(at) }, asked = useCallback(() => setAdding(null), [])
   const placed = !!s && (!!s.city || !!s.addressLine || !!s.mapUrl || s.latitude != null)
   const reach = (icon: IconName, label: string, on: boolean, what: Edit) => (
     <View>
@@ -96,7 +96,7 @@ export default function Hub() {
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
       <Body pt={16}>
-        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} />}
+        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} onAsked={asked} />}
         {tab === 'services' && <ServicesTab lang={lang} type={b?.businessTypeKey} />}
         {tab === 'tools' && <Tools lang={lang} />}
       </Body>

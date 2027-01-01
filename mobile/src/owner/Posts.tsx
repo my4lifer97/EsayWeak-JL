@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
@@ -15,8 +15,9 @@ import { useSaveSettings } from './saving'
 
 export const useOwnPosts = () => useQuery({ queryKey: ['posts', 'own'], queryFn: () => api.get<Post[]>('/admin/posts').then((r) => r.data) })
 
-// The posts on the owner's page. `adding` changes each time the page's New post button is tapped.
-export function Posts({ slug, name, logo, lang, adding }: { slug: string; name: string; logo?: string | null; lang: string; adding: At | null }) {
+// The posts on the owner's page. `adding`: the page's New post button, when it was just tapped. It is the same object at
+// every tap, so it is handed back at once (`onAsked`); else only the first tap would open the menu.
+export function Posts({ slug, name, logo, lang, adding, onAsked }: { slug: string; name: string; logo?: string | null; lang: string; adding: At | null; onAsked: () => void }) {
   const queryClient = useQueryClient()
   const { data: posts = [], isLoading, isLoadingError, refetch } = useOwnPosts()
   // Undefined on a server without comments.
@@ -31,8 +32,7 @@ export function Posts({ slug, name, logo, lang, adding }: { slug: string; name: 
     const photos = all.filter((x) => !x.video)
     if (photos.length) { setFiles(photos); if (photos.length < all.length) toast(tr(lang, 'photosOnly')) } else if ((f.size ?? 0) > MAX_VIDEO_BYTES) toast(tr(lang, 'bigVideo')); else setFiles([f])
   }, { videos: true, many: MAX_PHOTOS })
-  const seen = useRef<At | null>(null)
-  useEffect(() => { if (adding && adding !== seen.current) { seen.current = adding; pick(adding) } }, [adding, pick])
+  useEffect(() => { if (adding) { pick(adding); onAsked() } }, [adding, pick, onAsked])
 
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['business'] }); return queryClient.invalidateQueries({ queryKey: ['posts'] }) }
   async function change(work: () => Promise<unknown>, gone = false) {
