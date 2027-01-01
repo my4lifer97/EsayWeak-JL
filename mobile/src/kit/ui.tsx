@@ -100,8 +100,8 @@ export function Hello({ low, lang, onLang, name, first, start }: { low: boolean;
     <V c="flex items-center gap-3 px-5 py-3 min-h-[76px]">
       {start}
       <View style={{ flex: 1, minWidth: 0 }}>{low ? <T c="truncate font-semibold">{greeting(lang)}, {first}</T>
-        : <><T c="a-mu truncate">{greeting(lang)}</T><T auto c="text-[20px] leading-tight font-bold" numberOfLines={2}>{name}</T></>}</View>
-      <LangPill short value={lang} onChange={onLang} />
+        : <><T c="a-mu truncate">{greeting(lang)}</T><T auto c={`${name.length > 12 ? 'text-[17px]' : 'text-[20px]'} leading-tight font-bold`} numberOfLines={2}>{name}</T></>}</View>
+      <LangPill value={lang} onChange={onLang} />
       <ThemeBtn lang={lang} />
     </V>
   )
@@ -290,14 +290,13 @@ export const LangSeg = ({ value, onChange }: { value: string; onChange: (l: stri
 export const LangMenu = ({ value, onChange, ...menu }: { at: At; value: string; onChange: (l: string) => void; onClose: () => void }) => (
   <Menu {...menu} label={tr(value, 'language')} items={LANGS.map(([k, name]) => ({ key: k, title: name, on: value === k, onClick: () => onChange(k) }))} />
 )
-// `short`: only the globe, where a name needs the room.
-export function LangPill({ value, onChange, short }: { value: string; onChange: (l: string) => void; short?: boolean }) {
+export function LangPill({ value, onChange }: { value: string; onChange: (l: string) => void }) {
   const [at, setAt] = useState<At | null>(null)
   return (
     <>
-      {short ? <B c="a-ic round" label={tr(value, 'language')} aria-expanded={!!at} onPress={setAt}><Icon n="globe" /></B> : <B c="flex items-center gap-1.5 min-h-[44px] text-[15px] font-medium" label={tr(value, 'language')} aria-expanded={!!at} onPress={setAt}>
+      <B c="flex items-center gap-1.5 min-h-[44px] text-[15px] font-medium" label={tr(value, 'language')} aria-expanded={!!at} onPress={setAt}>
         <Icon n="globe" s={18} /><T>{LANGS.find(([k]) => k === value)?.[1] ?? 'English'}</T><Icon n="next" s={14} c="opacity-70" style={{ transform: [{ rotate: at ? '-90deg' : '90deg' }] }} />
-      </B>}
+      </B>
       {at && <LangMenu at={at} value={value} onChange={onChange} onClose={() => setAt(null)} />}
     </>
   )
