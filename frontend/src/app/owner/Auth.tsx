@@ -89,7 +89,7 @@ export function OwnerLogin() {
   )
 }
 
-const ENGLISH = /^[A-Za-z][A-Za-z '-]*$/
+const NAME = /^\p{L}[\p{L}\p{M} .'’׳״-]*$/u
 
 // The website's account request, asked in three short steps instead of one long form.
 export function RequestAccount() {
@@ -119,7 +119,7 @@ export function RequestAccount() {
   function problem(): AnyKey | null {
     if (step === 1) {
       const digits = v.phone.replace(/\D/g, '').length
-      if (!ENGLISH.test(v.first.trim()) || !ENGLISH.test(v.family.trim())) return 'reqNamesEnglish'
+      if (!NAME.test(v.first.trim()) || !NAME.test(v.family.trim())) return 'reqNames'
       if (!v.email || sentTo !== v.email) return 'reqVerifyEmailFirst'
       if (v.code.length !== 6) return 'reqEnterCode'
       if (digits < 7 || digits > 15) return 'reqPhoneInvalid'
@@ -163,7 +163,6 @@ export function RequestAccount() {
             <div className="flex-1 min-w-0"><Field label={tr(lang, 'reqFirstName')} required dir="ltr" autoComplete="given-name" {...bind('first')} /></div>
             <div className="flex-1 min-w-0"><Field label={tr(lang, 'reqFamilyName')} required dir="ltr" autoComplete="family-name" {...bind('family')} /></div>
           </div>
-          <p className="a-mu px-1 m-0">{tr(lang, 'reqEnglishNamesHint')}</p>
           <Field label={tr(lang, 'reqEmail')} type="email" dir="ltr" required autoComplete="email" {...bind('email')} />
           <button type="button" className="a-btn soft" disabled={busy || !/\S+@\S+\.\S+/.test(v.email)} onClick={() => void sendCode()}>{tr(lang, sentTo && sentTo === v.email ? 'reqResend' : 'reqSendCode')}</button>
           {sentTo && sentTo === v.email && <><CodeField lang={lang} value={v.code} onChange={(code) => setV({ ...v, code })} /><p className="a-mu px-1 m-0">{tr(lang, 'reqCheckSpam')}</p></>}

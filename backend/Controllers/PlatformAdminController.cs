@@ -731,7 +731,7 @@ public class PlatformAdminController(
         // Username is generated here (never by the client) from the owner's name and made unique
         // against every existing Business.Username, guarded further by the DB unique index.
         var username = await UsernameGenerator.GenerateUniqueAsync(
-            request.OwnerFirstName, request.OwnerFamilyName,
+            request.OwnerFirstName, request.OwnerFamilyName, request.Email,
             candidate => db.Businesses.AnyAsync(b => b.Username == candidate));
 
         var tempPassword = GenerateTempPassword();

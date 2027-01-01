@@ -7,8 +7,8 @@ namespace BarberSaas.Api.Services;
 //
 // The caller is responsible for uniqueness — GenerateUniqueAsync walks "jamelma", "jamelma1",
 // "jamelma2", ... against a caller-supplied "already taken?" check (a DB lookup) until one is free.
-// Names are validated as English-letters-only before they ever reach here (see
-// BusinessOwnerRequestsController.Create), so the stripping below is just defence in depth.
+// Names may be in any language. A username is typed to sign in, so only English letters count; a name
+// without enough of them (דנה לוי) takes the part of the email before the @ instead.
 public static class UsernameGenerator
 {
     public static string BaseUsername(string firstName, string familyName)
@@ -20,10 +20,11 @@ public static class UsernameGenerator
     }
 
     public static async Task<string> GenerateUniqueAsync(
-        string firstName, string familyName, Func<string, Task<bool>> isTaken)
+        string firstName, string familyName, string email, Func<string, Task<bool>> isTaken)
     {
         var root = BaseUsername(firstName, familyName);
-        if (string.IsNullOrEmpty(root)) root = "owner";
+        if (root.Length < 3) root = new string(email.Split('@')[0].ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).Take(30).ToArray());
+        if (root.Length < 3) root = "owner";
 
         if (!await isTaken(root)) return root;
         for (var n = 1; ; n++)
@@ -37,7 +38,7 @@ public static class UsernameGenerator
     {
         var sb = new StringBuilder(s.Length);
         foreach (var c in s)
-            if (char.IsLetter(c)) sb.Append(c);
+            if (char.IsAsciiLetter(c)) sb.Append(c);
         return sb.ToString();
     }
 }

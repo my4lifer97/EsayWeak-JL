@@ -32,9 +32,9 @@ public class BusinessOwnerRequestsController(
         return Ok(types);
     }
 
-    // First name / family name are restricted to English letters (plus space, hyphen, apostrophe)
-    // because the backend derives the login username from them -- see UsernameGenerator.
-    private static readonly Regex EnglishNameRegex = new(@"\A[A-Za-z][A-Za-z '-]*\z", RegexOptions.Compiled);
+    // First name / family name: letters of any language (plus space, hyphen, apostrophe, dot and the Hebrew geresh).
+    // The username takes only the English ones -- see UsernameGenerator.
+    private static readonly Regex PersonNameRegex = new(@"\A\p{L}[\p{L}\p{M} .'’׳״\u200C\u200D-]{0,99}\z", RegexOptions.Compiled);
 
     // Proves the requester actually controls the email address before their request ever reaches
     // the admin's review queue -- sent via the admin's own Gmail (IOwnerEmailSender), same as the
@@ -93,8 +93,8 @@ public class BusinessOwnerRequestsController(
     [HttpPost("api/business-owner-requests")]
     public async Task<IActionResult> Create([FromBody] CreateBusinessOwnerRequestRequest req)
     {
-        var firstName = (req.OwnerFirstName ?? "").Trim();
-        var familyName = (req.OwnerFamilyName ?? "").Trim();
+        var firstName = TextClean.Name(req.OwnerFirstName ?? "");
+        var familyName = TextClean.Name(req.OwnerFamilyName ?? "");
 
         // Cleaned like a self-service sign-up's name: line breaks went on into Business.Name and an
         // email subject (QA run 11).
@@ -103,8 +103,8 @@ public class BusinessOwnerRequestsController(
             return BadRequest(new { error = "Business name is required" });
         if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(familyName))
             return BadRequest(new { error = "First name and family name are required" });
-        if (!EnglishNameRegex.IsMatch(firstName) || !EnglishNameRegex.IsMatch(familyName))
-            return BadRequest(new { error = "First name and family name must be in English letters" });
+        if (!PersonNameRegex.IsMatch(firstName) || !PersonNameRegex.IsMatch(familyName))
+            return BadRequest(new { error = "First name and family name can only have letters" });
         var email = EmailAddress.Normalize(req.Email);
         // The full check, not just an "@": a line break in the address went on into the email's
         // To: header, so anyone could add their own headers and text (QA run 7).

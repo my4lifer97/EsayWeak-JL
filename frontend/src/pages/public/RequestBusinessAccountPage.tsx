@@ -11,8 +11,8 @@ type BusinessType = { id: string; key: string; displayNameEn: string; displayNam
 // A translation key, or the server's own message (which is not translated).
 type Message = { key: TKey } | { text: string }
 
-// First name / family name feed the auto-generated login username, so they must be English letters.
-const ENGLISH_NAME = /^[A-Za-z][A-Za-z '-]*$/
+// Letters of any language, as the server checks.
+const PERSON_NAME = /^\p{L}[\p{L}\p{M} .'’׳״-]*$/u
 
 export default function RequestBusinessAccountPage() {
   // A prospective owner: same language preference as the owner sign-in pages.
@@ -42,7 +42,7 @@ export default function RequestBusinessAccountPage() {
   })
 
   const nameError =
-    (firstName && !ENGLISH_NAME.test(firstName.trim())) || (familyName && !ENGLISH_NAME.test(familyName.trim()))
+    (firstName && !PERSON_NAME.test(firstName.trim())) || (familyName && !PERSON_NAME.test(familyName.trim()))
 
   const phoneDigitCount = phone.replace(/\D/g, '').length
   const phoneError = phone.length > 0 && (phoneDigitCount < 7 || phoneDigitCount > 15)
@@ -79,8 +79,8 @@ export default function RequestBusinessAccountPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!ENGLISH_NAME.test(firstName.trim()) || !ENGLISH_NAME.test(familyName.trim())) {
-      setError({ key: 'reqNamesEnglish' })
+    if (!PERSON_NAME.test(firstName.trim()) || !PERSON_NAME.test(familyName.trim())) {
+      setError({ key: 'reqNames' })
       return
     }
     if (phoneDigitCount < 7 || phoneDigitCount > 15) {
@@ -159,9 +159,7 @@ export default function RequestBusinessAccountPage() {
                   placeholder={t(lang, 'reqFamilyName')} autoComplete="family-name" className={inputClass}
                 />
               </div>
-              <p className={`text-xs ${nameError ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
-                {t(lang, 'reqEnglishNamesHint')}
-              </p>
+              {nameError && <p className="text-xs text-red-600 dark:text-red-400">{t(lang, 'reqNames')}</p>}
               <div className="flex gap-2">
                 <input
                   type="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)}

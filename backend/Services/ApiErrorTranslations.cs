@@ -132,7 +132,7 @@ public static class ApiErrorTranslations
         ["This URL is reserved"] = ("هذا الرابط محجوز", "הכתובת שמורה"),
         ["Slug must be lowercase letters, numbers and hyphens (3-60 characters)"] = ("يجب أن يتكون الرابط من أحرف إنجليزية صغيرة وأرقام وشرطات (3 إلى 60 حرفًا)", "הכתובת חייבת להכיל אותיות אנגליות קטנות, ספרות ומקפים (3 עד 60 תווים)"),
         ["First name and family name are required"] = ("الاسم الأول واسم العائلة مطلوبان", "נדרשים שם פרטי ושם משפחה"),
-        ["First name and family name must be in English letters"] = ("يجب كتابة الاسم الأول واسم العائلة بأحرف إنجليزية", "שם פרטי ושם משפחה חייבים להיות באותיות אנגליות"),
+        ["First name and family name can only have letters"] = ("الاسم الأول واسم العائلة يجب أن يحتويا على أحرف فقط", "שם פרטי ושם משפחה יכולים להכיל רק אותיות"),
         ["A request from this email is already pending review."] = ("يوجد طلب من هذا البريد قيد المراجعة بالفعل.", "בקשה מהאימייל הזה כבר ממתינה לבדיקה."),
         ["Please enter a valid phone number"] = ("يرجى إدخال رقم هاتف صالح", "נא להזין מספר טלפון תקין"),
         ["Phone is required"] = ("رقم الهاتف مطلوب", "נדרש מספר טלפון"),

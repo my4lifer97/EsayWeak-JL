@@ -186,15 +186,31 @@ public class BusinessOwnerRequestsTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
 
-    [Fact]
-    public async Task Create_NonEnglishName_ReturnsBadRequest()
+    [Theory]
+    [InlineData("جمال", "عبد الله", HttpStatusCode.Created)]
+    [InlineData("דנה", "בן-דוד", HttpStatusCode.Created)]
+    [InlineData("Zoë", "O'Neil", HttpStatusCode.Created)]
+    [InlineData("Dana1", "Levi", HttpStatusCode.BadRequest)]
+    [InlineData("<b>", "Levi", HttpStatusCode.BadRequest)]
+    [InlineData("\u200B", "Levi", HttpStatusCode.BadRequest)]
+    public async Task Create_NameIsLettersOfAnyLanguage(string first, string family, HttpStatusCode expected)
     {
         var typeId = await SeedBusinessType();
 
         var resp = await Client.PostAsJsonAsync("/api/business-owner-requests",
-            await ValidRequest(typeId, email: "arabic-name@example.com", first: "جمال", family: "Marie"));
+            await ValidRequest(typeId, email: "any-name@example.com", first: first, family: family));
 
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        Assert.Equal(expected, resp.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Jamel", "Marie", "x@example.com", "jamelma")]
+    [InlineData("דנה", "לוי", "Dana.Levi+shop@example.com", "danalevishop")]
+    [InlineData("جمال", "مرعي", "a@example.com", "owner")]
+    public async Task Username_TakesTheEmailWhenTheNameHasNoEnglishLetters(string first, string family, string email, string expected)
+    {
+        Assert.Equal(expected, await UsernameGenerator.GenerateUniqueAsync(first, family, email, _ => Task.FromResult(false)));
+        Assert.Equal(expected + "1", await UsernameGenerator.GenerateUniqueAsync(first, family, email, u => Task.FromResult(u == expected)));
     }
 
     [Fact]
