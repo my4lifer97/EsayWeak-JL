@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
+import { Children, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react'
 import { Animated, FlatList, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type FlatListProps, type NativeScrollEvent, type NativeSyntheticEvent, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -41,6 +41,8 @@ export function Screen({ list, head, children, tabbed, bar, sticky, onScroll, sc
 }) {
   const C = useColors(), { sat, sab } = useEnv(), client = useQueryClient()
   const { box, y } = useFieldInView()
+  // Given on at every drawing: a ScrollView keeps the ref it first got, and a page that was loading had none to give.
+  useLayoutEffect(() => { if (typeof scroll === 'function') scroll(box.current); else if (scroll) scroll.current = box.current })
   const [under, setUnder] = useState(false), [low, setLow] = useState(false), [busy, setBusy] = useState(false)
   async function refresh() {
     setBusy(true)
@@ -61,7 +63,7 @@ export function Screen({ list, head, children, tabbed, bar, sticky, onScroll, sc
           <FlatList {...same} data={list.data} extraData={list.extraData} renderItem={({ item }) => list.item(item)} keyExtractor={list.id} ListHeaderComponent={<>{children}</>} ListFooterComponent={list.foot ?? undefined}
             onEndReached={list.onEndReached} onEndReachedThreshold={1.5} viewabilityConfig={list.viewabilityConfig} onViewableItemsChanged={list.onViewableItemsChanged} initialNumToRender={2} maxToRenderPerBatch={3} windowSize={5} />
         ) : (
-          <ScrollView {...same} ref={(el) => { box.current = el; if (typeof scroll === 'function') scroll(el); else if (scroll) scroll.current = el }} stickyHeaderIndices={sticky}>{children}</ScrollView>
+          <ScrollView {...same} ref={box} stickyHeaderIndices={sticky}>{children}</ScrollView>
         )}
         {under && head && !sticky && <LinearGradient pointerEvents="none" colors={[C.bg, C.bg0]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 14 }} />}
       </View>

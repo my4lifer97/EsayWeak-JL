@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
@@ -20,6 +20,15 @@ export function Tabs({ items, now, lang, onPick }: { items: TabItem[]; now: stri
   return <V c="a-tabs" role="tablist">{items.map(([k, icon, label]) => <B key={k} role="tab" c="a-tab" on={now === k} onPress={() => onPick(k)}><Icon n={icon} s={21} /><T c="truncate" maxFontSizeMultiplier={1.15}>{tr(lang, label)}</T></B>)}</V>
 }
 
+// The number of posts at the top of a page is tapped: down to the posts themselves. `low` makes room under a few
+// posts, or the page would end before they reach the top.
+export function useToPosts(show: (k: string) => void) {
+  const box = useRef<Scroller>(null), body = useRef(0), [room, setRoom] = useState(false), { height } = useWindowDimensions()
+  // After the posts' tab has its place.
+  const down = () => { show('posts'); setRoom(true); setTimeout(() => box.current?.scrollTo({ y: body.current - 70, animated: true }), 250) }
+  return { box, body, down, low: room ? { minHeight: height - 190 } : undefined }
+}
+
 export default function Business() {
   const q = useQ(), put = usePut(), go = useGo(), slug = q.slug ?? ''
   const { isAuthenticated, language: lang } = useCustomerAuth()
@@ -30,7 +39,8 @@ export default function Business() {
   // The Book button stays at hand once the one at the top has been scrolled away.
   const acts = useRef(9999), [low, setLow] = useState(false)
   // Opened for its reviews: they come into view once everything above them has its place.
-  const box = useRef<Scroller>(null), body = useRef(0), reviews = useRef(0), toReviews = useRef(!!q.review)
+  const show = (k: string) => put({ tab: k }), { box, body, down, low: room } = useToPosts(show)
+  const reviews = useRef(0), toReviews = useRef(!!q.review)
   function look() { if (toReviews.current && body.current && reviews.current) setTimeout(() => { box.current?.scrollTo({ y: body.current + reviews.current - 70, animated: true }); toReviews.current = false }, 250) }
 
   if (!b) {
@@ -48,15 +58,14 @@ export default function Business() {
     ['info', 'info', 'tabInfo'],
   ]
   const tab = tabs.find(([k]) => k === q.tab)?.[0] ?? (b.postCount ? 'posts' : 'services')
-  const show = (k: string) => put({ tab: k })
   const books = b.acceptsBookings !== false && b.items.some((i) => i.isBookable)
   return (
     <Screen scroll={box} sticky={[1]} head={<Head lang={lang} back={back} title={b.name} right={<B c="a-ic round" label={tr(lang, 'sharePage')} onPress={() => shareLink(lang, `${SITE_URL}/${b.slug}`, b.name)}><Icon n="share" /></B>} />} onScroll={(y) => setLow(y > acts.current - 10)}
       bar={books && low && <B c="a-btn lg flex-1" onPress={() => go(`/${b.slug}/book`)}><Icon n="cal" s={20} />{tr(lang, 'bookBtn')}</B>}>
       <Front b={b} lang={lang} sub={dots(typeLabel(types, b.businessTypeKey, lang), b.city)} books={books} busy={busy}
-        onFollow={() => void toggle(b.slug, b.isFollowed)} onPosts={() => show('posts')} onReviews={() => show('info')} onActs={(y) => { acts.current = y }} />
+        onFollow={() => void toggle(b.slug, b.isFollowed)} onPosts={down} onReviews={() => show('info')} onActs={(y) => { acts.current = y }} />
       <View style={{ paddingTop: 12 }}><Tabs items={tabs} now={tab} lang={lang} onPick={show} /></View>
-      <View onLayout={(e) => { body.current = e.nativeEvent.layout.y; look() }}><Body pt={16}>
+      <View style={room} onLayout={(e) => { body.current = e.nativeEvent.layout.y; look() }}><Body pt={16}>
         {tab === 'posts' && <Posts b={b} lang={lang} books={books} />}
         {tab === 'services' && <Offers b={b} lang={lang} />}
         {tab === 'visits' && <VisitsHere slug={b.slug} lang={lang} books={books} />}

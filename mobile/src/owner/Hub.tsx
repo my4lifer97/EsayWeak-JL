@@ -7,7 +7,7 @@ import { itemName } from '../lib/i18n'
 import { Area, Avatar, B, Body, Form, Head, Icon, Loading, Nothing, Row, Screen, Sheet, T, toast, useColors, useConfirmDialog, useGo, usePut, useQ, V, type At, type IconName } from '../kit/ui'
 import { shareLink } from '../kit/pickers'
 import { Cover } from '../customer/art'
-import { Tabs, type TabItem } from '../customer/Business'
+import { Tabs, useToPosts, type TabItem } from '../customer/Business'
 import { typeLabel, useBusiness, useTypes } from '../customer/data'
 import { Reach, ServiceRow, Stat } from '../customer/Storefront'
 import { useFilePick } from '../shared/files'
@@ -44,6 +44,7 @@ export default function Hub() {
   const wanted = q.tab ?? localStorage.getItem(TAB)
   const tab = TABS.find(([k]) => k === wanted)?.[0] ?? 'posts'
   const show = (k: string) => { localStorage.setItem(TAB, k); put({ tab: k }) }
+  const { box, body, down, low } = useToPosts(show)
   const post = (at: At) => { show('posts'); setAdding(at) }, asked = useCallback(() => setAdding(null), [])
   const placed = !!s && (!!s.city || !!s.addressLine || !!s.mapUrl || s.latitude != null)
   const reach = (icon: IconName, label: string, on: boolean, what: Edit) => (
@@ -53,7 +54,7 @@ export default function Hub() {
     </View>
   )
   return (
-    <Screen tabbed sticky={[1]} head={<Head lang={lang} title={name} right={<>
+    <Screen tabbed scroll={box} sticky={[1]} head={<Head lang={lang} title={name} right={<>
       <B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => { showIn(lang); go(`/${user?.slug ?? ''}`) }}><Icon n="eye" /></B>
       <B c="a-ic round" label={tr(lang, 'settings')} onPress={() => go('/admin/settings')}><Icon n="gear" /></B></>} />}>
       <V c="gap-4 px-5">
@@ -70,7 +71,7 @@ export default function Hub() {
             <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', bottom: 0, end: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n="cam" s={16} /></V>
           </B>
           <V c="flex-1 flex justify-around" s={{ paddingTop: 54, gap: 2 }}>
-            <Stat value={posts?.length ?? '–'} label={tr(lang, 'tabPosts')} onPress={() => show('posts')} />
+            <Stat value={posts?.length ?? '–'} label={tr(lang, 'tabPosts')} onPress={down} />
             <Stat value={b?.followerCount ?? '–'} label={tr(lang, b?.followerCount === 1 ? 'follower1' : 'followersW')} onPress={() => go('/admin/followers')} />
             <Stat value={<><Icon n="star" s={16} c="a-star" /><T>{b?.ratingCount ? b.ratingAverage.toFixed(1) : tr(lang, 'newW')}</T></>} label={tr(lang, 'ratingW')} onPress={() => go('/admin/reviews')} />
           </V>
@@ -95,11 +96,11 @@ export default function Hub() {
         {logoMenu}{coverMenu}
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
-      <Body pt={16}>
+      <View style={low} onLayout={(e) => { body.current = e.nativeEvent.layout.y }}><Body pt={16}>
         {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} onAsked={asked} />}
         {tab === 'services' && <ServicesTab lang={lang} type={b?.businessTypeKey} />}
         {tab === 'tools' && <Tools lang={lang} />}
-      </Body>
+      </Body></View>
       {s && edit && <EditSheet key={edit} what={edit} s={s} lang={lang} onClose={() => setEdit(null)} />}
     </Screen>
   )
