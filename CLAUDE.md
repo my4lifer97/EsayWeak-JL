@@ -223,7 +223,8 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   (`Business.CommentsOff`, setting `postComments`) and for each (`BusinessPost.CommentsOff`); closed hides them from customers and keeps
   them. Migration `AddPostTalk`, `docs/add-post-talk.sql`.
 - **Sharing** (owner, 2027-01-01; share buttons in the Expo app only): a post is shared as `/{slug}?post={id}` and a business as
-  `/{slug}`, on the website's address. Without the app it opens `pages/public/BusinessPage.tsx`, which shows that post
+  `/{slug}`, on the website's address, through the phone's own share window (`shareLink` in the Expo app's `kit/pickers.tsx`; the
+  one exception to "no phone-system windows", owner, 2027-01-01). Without the app it opens `pages/public/BusinessPage.tsx`, which shows that post
   (`components/customer/BusinessPosts.tsx`) with booking at the bottom. The link to the app there appears once `lib/appLinks.ts` has a
   store address. Opening the app itself from the link needs an installed app (Expo Go can't) and
   `/.well-known/apple-app-site-association` on the website with the Apple team ID.
