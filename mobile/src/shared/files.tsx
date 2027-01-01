@@ -25,15 +25,13 @@ export const FORM = { headers: { 'Content-Type': 'multipart/form-data' } }
 async function jpeg(source: string | ImageRef | VideoThumbnail, width: number, height: number, side: number): Promise<Picked> {
   const work = ImageManipulator.manipulate(source as string)
   if (Math.max(width, height) > side) work.resize(width >= height ? { width: side } : { height: side })
-  const t0 = Date.now(); console.log('PIC start', width, height)
-  const drawn = await work.renderAsync(); console.log('PIC drawn', Date.now() - t0)
-  const { uri } = await drawn.saveAsync({ compress: 0.85, format: SaveFormat.JPEG }); console.log('PIC saved', Date.now() - t0)
+  const { uri } = await (await work.renderAsync()).saveAsync({ compress: 0.85, format: SaveFormat.JPEG })
   return { uri, name: 'photo.jpg', type: 'image/jpeg' }
 }
 // A photo the phone never finishes drawing must end in a message, not in nothing.
 const inTime = <X,>(work: Promise<X>) => {
   let timer: ReturnType<typeof setTimeout>
-  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('photo took too long')), 900000) })]).finally(() => clearTimeout(timer))
+  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('photo took too long')), 60000) })]).finally(() => clearTimeout(timer))
 }
 // A still from the start of a video, shown until it plays.
 export const coverOf = async (still: VideoThumbnail) => ({ ...(await jpeg(still, still.width, still.height, 900)), name: 'cover.jpg' })
@@ -42,7 +40,8 @@ export const coverOf = async (still: VideoThumbnail) => ({ ...(await jpeg(still,
 const DOCS = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'text/csv', 'text/comma-separated-values', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'video/quicktime', 'image/*']
 export const MAX_AT_ONCE = 10
-export const MAX_PHOTOS = 20 // in one post, as on Instagram (PostMedia.MaxPhotos on the server)
+// In one post, photos and videos together, as on Instagram (PostMedia on the server).
+export const MAX_IN_POST = 20, MAX_POST_BYTES = 200 * 1024 * 1024
 
 export async function choose(from: 'camera' | 'photos' | 'files', lang: string, { videos, chat, many, onWork }: { videos?: boolean; chat?: boolean; many?: number; onWork?: () => void } = {}): Promise<Picked[]> {
   if (from === 'files') {

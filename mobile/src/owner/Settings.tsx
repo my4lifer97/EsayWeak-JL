@@ -10,6 +10,8 @@ import { Area, Avatar, B, Body, DarkRow, Err, Field, Form as Checked, H2, Head, 
 import { useFilePick } from '../shared/files'
 import { tr, type AnyKey } from '../strings'
 import { rememberSide } from '../util'
+import { forgetPush } from '../lib/push'
+import { PushSwitch } from '../shared/Push'
 import ContactCode from './ContactCode'
 import { useSettings, type Settings } from './data'
 import { InstaField, WhatsField } from './PageLinks'
@@ -35,7 +37,7 @@ export function SettingsMenu() {
   const { data: s } = useSettings()
   const language = useOwnerLanguage()
   const ended = !!s && planEnded(s)
-  function signOut() { rememberSide(null); over('/', logout) }
+  async function signOut() { await forgetPush('owner'); rememberSide(null); over('/', logout) }
   return (
     <Screen head={<Head lang={lang} back="/admin/business" title={tr(lang, 'settings')} />}>
       <Body>
@@ -54,7 +56,7 @@ export function SettingsMenu() {
           <Row icon="doc" title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onPress={() => go(`/terms?lang=${lang}`)} />
           <Row icon="lock" tile={C.pink} title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
           <Row icon="help" tile={C.gold} title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
-          <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={signOut} />
+          <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
         </V>
       </Body>
     </Screen>
@@ -192,6 +194,7 @@ export function AlertSettings() {
   return (
     <Form title="setAl">{(v, set, lang, saved) => (
       <>
+        <PushSwitch side="owner" lang={lang} />
         <T c="a-mu">{tr(lang, 'cancelAsk')}</T>
         <Ways way="cancelApproval" v={v} set={set} lang={lang} saved={saved} />
         {v.whatsAppNumber && <V c="a-card"><T>{tr(lang, 'whatsappSetup')}</T><T c="a-mu mt-0.5">{ltr(v.whatsAppNumber)}</T></V>}

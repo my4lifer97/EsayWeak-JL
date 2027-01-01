@@ -15,6 +15,7 @@ import '../lib/store'
 import { AuthProvider } from '../lib/auth'
 import { CustomerAuthProvider } from '../lib/customerAuth'
 import { OverlayHost } from '../kit/overlay'
+import { PushWatch } from '../shared/Push'
 import { ThemeProvider, useColors } from '../kit/theme'
 
 void SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -67,6 +68,7 @@ export default function Layout() {
             <AuthProvider>
               <CustomerAuthProvider>
                 <Screens />
+                <PushWatch />
                 <OverlayHost />
               </CustomerAuthProvider>
             </AuthProvider>

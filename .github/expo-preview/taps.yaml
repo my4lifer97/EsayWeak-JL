@@ -5,10 +5,44 @@ appId: host.exp.Exponent
 - swipe: {start: '50%,70%', end: '50%,55%'}
 - waitForAnimationToEnd:
     timeout: 4000
-- swipe: {start: '50%,75%', end: '50%,32%'}
+- swipe: {start: '50%,75%', end: '50%,45%'}
 - waitForAnimationToEnd:
     timeout: 4000
-- doubleTapOn: {point: '50%,45%', delay: 60}
+- takeScreenshot: t01-feed
+- swipe: {start: '50%,75%', end: '50%,45%'}
 - waitForAnimationToEnd:
     timeout: 4000
-- takeScreenshot: t05-double
+- takeScreenshot: t02-feed
+- swipe: {start: '50%,75%', end: '50%,45%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t03-feed
+- swipe: {start: '50%,75%', end: '50%,45%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t04-feed
+- swipe: {start: '50%,30%', end: '50%,80%'}
+- swipe: {start: '50%,30%', end: '50%,65%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t05-before
+- tapOn: {point: '50%,45%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t06-full
+- swipe: {start: '80%,40%', end: '15%,40%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t07-swiped
+- tapOn: {text: 'Comments, .*', index: 0, optional: true}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t08-talk
+- swipe: {start: '50%,43%', end: '50%,85%'}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t09-down
+- tapOn: {text: 'Back', optional: true}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t10-closed

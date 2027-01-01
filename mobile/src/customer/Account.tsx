@@ -9,6 +9,8 @@ import Chat, { ChatList } from '../shared/Chat'
 import { useDraft } from '../lib/drafts'
 import { tr } from '../strings'
 import { rememberSide } from '../util'
+import { forgetPush } from '../lib/push'
+import { PushSwitch } from '../shared/Push'
 import { Hours, Place } from './Business'
 import { isOpen, useBookings, useBusiness, useChats, useFollowed } from './data'
 import { BusinessLines, when } from './parts'
@@ -46,7 +48,7 @@ export function Me() {
   const { data: followed } = useFollowed()
   const back = useBack('/account/home')
   const [at, setAt] = useState<At | null>(null)
-  const signOut = () => { rememberSide(null); over('/', logout) }
+  const signOut = async () => { await forgetPush('customer'); rememberSide(null); over('/', logout) }
   return (
     <Screen>
       <LinearGradient colors={[C.g1, C.bg0]} style={{ paddingTop: 14 + sat, paddingHorizontal: 20, paddingBottom: 26, marginBottom: 16, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 }}>
@@ -58,13 +60,14 @@ export function Me() {
           <Row icon="cal" title={tr(lang, 'myBookingsTitle')} sub={tr(lang, 'subBook')} onPress={() => go('/account/bookings')} />
           <Row icon="heart" tile={C.pink} title={tr(lang, 'followedBusinesses')} sub={tr(lang, 'subFollow')} end={followed?.length || ''} onPress={() => go('/account/following')} />
         </V>
+        <PushSwitch side="customer" lang={lang} />
         <V c="a-rows">
           <Row icon="globe" tile={C.green} title={tr(lang, 'language')} sub={tr(lang, 'subLang')} onPress={setAt} />
           <Row icon="shop" title={tr(lang, 'ownQ')} sub={tr(lang, 'ownSub')} onPress={() => go('/admin/dashboard')} />
           <Row icon="doc" tile={C.blue} title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onPress={() => go(`/terms?lang=${lang}`)} />
           <Row icon="lock" tile={C.pink} title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
           <Row icon="help" tile={C.gold} title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
-          <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={signOut} />
+          <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
           {/* The person asked for no "Delete my account" here (2026-12-30). /account/delete still works; Apple wants a way to it in the app before the App Store. */}
         </V>
       </Body>
