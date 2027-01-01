@@ -131,6 +131,8 @@ export const APP = {
   gPlace: ["Show where you are", "הצגת מיקום העסק", "أظهر مكان عملك"],
   gPost: ["Share your first photo or video", "שיתוף תמונה או סרטון ראשונים", "شارك أول صورة أو فيديو"],
   addPost: ["Add photos or a video", "הוספת תמונות או סרטון", "إضافة صور أو فيديو"],
+  filesWork: ["Getting your files ready…", "מכינים את הקבצים…", "نجهّز الملفات…"],
+  filesWorkS: ["A long video can take a minute. Keep the app open.", "סרטון ארוך יכול לקחת דקה. השאירו את האפליקציה פתוחה.", "قد يستغرق الفيديو الطويل دقيقة. أبقِ التطبيق مفتوحًا."],
   photosWork: ["Getting your photos ready…", "מכינים את התמונות…", "نجهّز الصور…"],
   nOf: ["{n} of {all}", "{n} מתוך {all}", "{n} من {all}"],
   photosAdd: ["More photos or videos", "עוד תמונות או סרטונים", "صور أو فيديوهات أخرى"],
