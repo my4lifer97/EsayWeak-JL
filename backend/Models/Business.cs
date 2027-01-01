@@ -63,6 +63,10 @@ public class Business
     // Null means unlimited. Enforced per-customer (matched by phone) in BookingController.
     public int? MaxBookingsPerDay { get; set; }
     public int? MaxBookingsPerWeek { get; set; }
+    // How many hours before the start a customer can still cancel or move a booking. Null: until it starts.
+    public int? CancelHoursBefore { get; set; }
+    // Up to when the owner has seen the comments under their posts, on Notifications.
+    public DateTime CommentsSeenAt { get; set; } = DateTime.UtcNow;
 
     public bool WaitlistEnabled { get; set; } = false;
     // When true, a customer cancelling doesn't finalize the cancellation immediately -- the slot
@@ -384,6 +388,8 @@ public class Customer
     public string Phone { get; set; } = "";
     public string BusinessId { get; set; } = "";
     public string? CustomerAccountId { get; set; }
+    // What the owner wrote down about them, for the owner only: never in an answer to a customer.
+    public string? OwnerNotes { get; set; }
 
     public Business Business { get; set; } = null!;
     public CustomerAccount? CustomerAccount { get; set; }
@@ -422,6 +428,9 @@ public class Appointment
     // kept out of the customer's and the owner's appointment lists (QA run 2: it showed up there
     // as a phantom "Cancelled" appointment next to the moved one).
     public bool IsWaitlistCarrier { get; set; } = false;
+
+    // The owner marked that the customer didn't come. Only on a visit that is over; not shown to the customer.
+    public bool NoShow { get; set; } = false;
 
     public Business Business { get; set; } = null!;
     public Customer Customer { get; set; } = null!;

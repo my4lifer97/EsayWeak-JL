@@ -59,7 +59,8 @@ public record SettingsDto(
     // Tells the app that this server confirms alert contacts with a code (OwnerContactService).
     bool ContactCodes = true,
     // The person's own name, from the request the account was opened with; null for one opened without.
-    string? OwnerFirstName = null, string? OwnerFamilyName = null, string? CoverPhoto = null);
+    string? OwnerFirstName = null, string? OwnerFamilyName = null, string? CoverPhoto = null,
+    int? CancelHoursBefore = null);
 
 public record ContactCodeRequest(string? Phone, string? Email, string? Code = null);
 
@@ -81,7 +82,7 @@ public record UpdateSettingsRequest(
     bool CancelApprovalNotifyViaWhatsApp = true, string? CancelApprovalWhatsAppNumber = null,
     bool CancelApprovalNotifyViaEmail = false, string? CancelApprovalEmail = null,
     // Sent by the app only.
-    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, bool PostComments = true);
+    string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, bool PostComments = true, int? CancelHoursBefore = null);
 
 
 public record BookAppointmentRequest(
@@ -132,7 +133,12 @@ public record AppointmentDetailDto(
 
 public record CustomerSummary(string Id, string Name, string FamilyName, string Phone);
 // AccountId: null for someone without an app account, who can't write there and so can't be blocked.
-public record CustomerListItemDto(string Id, string Name, string FamilyName, string Phone, int Visits, string? LastVisit, string? NextVisit, string? AccountId, bool Blocked);
+public record CustomerListItemDto(string Id, string Name, string FamilyName, string Phone, int Visits, string? LastVisit, string? NextVisit, string? AccountId, bool Blocked,
+    int NoShows = 0, string? OwnerNotes = null);
+public record OwnerNotesRequest(string? Notes);
+public record NoShowRequest(bool NoShow);
+// One month of a business. Visits: booked and not cancelled, without the ones who didn't come. BusiestDay: 0 = Sunday.
+public record MonthSummaryDto(string Month, int Visits, int Cancelled, int NoShows, int NewCustomers, int? BusiestDay, int PreviousVisits);
 public record ItemSummary(
     string Id, string NameEn, string NameAr, string NameHe, int? DurationMinutes, decimal? Price,
     string PhotoMode = "None", List<ItemGalleryPhotoDto>? GalleryPhotos = null, bool IsBookable = true);
@@ -141,7 +147,8 @@ public record BusinessSummary(string Name, string Slug, string Language);
 public record DashboardAppointmentDto(
     string Id, string Date, string StartTime, string EndTime,
     string Status, string? Notes, CustomerSummary Customer, ItemSummary Item, decimal? Price, string? PhotoUrl,
-    string? RecurringSeriesId = null, bool PendingCancellationApproval = false, string? AttendanceStatus = null);
+    string? RecurringSeriesId = null, bool PendingCancellationApproval = false, string? AttendanceStatus = null,
+    bool NoShow = false, string? OwnerNotes = null);
 
 public record ScheduleResponse(
     List<WorkingHoursDto> WorkingHours,
@@ -162,7 +169,7 @@ public record PublicBusinessDto(
     List<string> OpenDates, List<OpeningDayDto> OpeningHours, bool AcceptsBookings,
     string? BusinessTypeKey = null, int FollowerCount = 0,
     string? Instagram = null, string? PublicWhatsApp = null, double? Latitude = null, double? Longitude = null, int PostCount = 0,
-    bool TakesMessages = true, string? CoverPhoto = null);
+    bool TakesMessages = true, string? CoverPhoto = null, int? CancelHoursBefore = null);
 
 public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false,
     // CommentsOpen: for a customer, may they be read and written; for the owner, this post's own switch.
@@ -196,7 +203,9 @@ public record CustomerAppointmentDto(
     string Id, string BusinessSlug, string BusinessName, string Date, string StartTime, string EndTime,
     string? Notes, string Status, string CancelToken, ItemSummary Item, string? PhotoUrl, DateTime CreatedAt, bool TakesMessages = true,
     // Can this customer move it or book there again.
-    bool CanBook = true);
+    bool CanBook = true,
+    // May they still cancel or move it themselves, and until how many hours before the start (null: until it starts).
+    bool CanChange = true, int? CancelHoursBefore = null);
 
 public record UpdateAppointmentPhotoRequest(string? GalleryPhotoId, string? CustomerPhotoUrl);
 

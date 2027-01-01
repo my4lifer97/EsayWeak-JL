@@ -42,7 +42,7 @@ public class CustomerAccountController(AppDbContext db, ReviewService reviews, I
         await db.WaitlistEntries.Where(w => w.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.ActivityLogs.Where(l => l.CustomerAccountId == accountId).ExecuteDeleteAsync();
         await db.Customers.Where(c => c.CustomerAccountId == accountId)
-            .ExecuteUpdateAsync(u => u.SetProperty(c => c.CustomerAccountId, (string?)null));
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.CustomerAccountId, (string?)null).SetProperty(c => c.OwnerNotes, (string?)null));
         await db.CustomerOtps.Where(o => o.Phone == account.Phone).ExecuteDeleteAsync();
         await db.WhatsAppBookingTokens.Where(t => t.Phone == account.Phone).ExecuteDeleteAsync();
         // The app chats go too, with the files in them (the messages alone would leave the files behind).

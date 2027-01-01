@@ -19,6 +19,11 @@ public static class AppointmentStatusHelper
         return endsAt < AppClock.Now ? "COMPLETED" : status.ToString();
     }
 
+    // Past the last moment a customer may cancel or move it (Business.CancelHoursBefore). The owner always may.
+    public const string TooLate = "It's too late to cancel or move this appointment here. Please contact the business.";
+    public static bool TooLateToChange(int? hoursBefore, DateTime date, string startTime) =>
+        hoursBefore is { } hours && date.Date.Add(TimeSpan.Parse(startTime)).AddHours(-hours) < AppClock.Now;
+
     // What the CUSTOMER sees. A PendingCancellationApproval appointment is still stored as
     // CONFIRMED (so it keeps blocking the slot exactly like a normal booking -- see
     // AppointmentCancellationService.CancelFromCustomerAsync), but the customer already asked to

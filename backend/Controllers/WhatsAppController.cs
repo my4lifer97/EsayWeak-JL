@@ -1805,6 +1805,10 @@ public class WhatsAppController(
             || AppointmentStatusHelper.EffectiveStatus(appointment.Status, appointment.Date, appointment.EndTime) != "CONFIRMED")
             return null;
 
+        var hoursBefore = await db.Businesses.Where(b => b.Id == businessId).Select(b => b.CancelHoursBefore).FirstAsync();
+        if (AppointmentStatusHelper.TooLateToChange(hoursBefore, appointment.Date, appointment.StartTime))
+            return ApiErrorTranslations.Translate(lang, AppointmentStatusHelper.TooLate);
+
         if (!await cancellationService.CancelFromCustomerAsync(appointment)) return null;
         await db.SaveChangesAsync();
         return CancelResultMessage(appointment, lang);

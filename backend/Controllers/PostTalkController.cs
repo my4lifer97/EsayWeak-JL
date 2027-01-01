@@ -13,7 +13,7 @@ namespace BarberSaas.Api.Controllers;
 // (Business.CommentsOff) and for each one (BusinessPost.CommentsOff). Closed: customers see none and
 // write none, and what was written comes back when they are opened again.
 [ApiController]
-public class PostTalkController(AppDbContext db) : ControllerBase
+public class PostTalkController(AppDbContext db, PushService push) : ControllerBase
 {
     public const int MaxLength = 500, PerHour = 20, Page = 30;
 
@@ -68,7 +68,14 @@ public class PostTalkController(AppDbContext db) : ControllerBase
         var hourAgo = DateTime.UtcNow.AddHours(-1);
         if (await db.PostComments.CountAsync(c => c.CustomerAccountId == Me && c.CreatedAt > hourAgo) >= PerHour)
             return StatusCode(StatusCodes.Status429TooManyRequests, new { error = "Too many comments. Please try again later." });
-        return await Save(id, req.Text, Me);
+        var answer = await Save(id, req.Text, Me);
+        if (push.Enabled && answer is ObjectResult { StatusCode: 201 })
+        {
+            var from = await db.CustomerAccounts.Where(a => a.Id == Me).Select(a => new { a.Name, a.FamilyName }).FirstAsync();
+            var (name, text) = (ActivityDetailExtensions.FullName(from.Name, from.FamilyName), TextCut.Cut(TextClean.Note(req.Text) ?? "", 180));
+            push.ToOwner(post.BusinessId, new(lang => I18nService.T(lang, "push.comment.title"), _ => $"{name}: {text}", AppChatService.CommentUrl(id)));
+        }
+        return answer;
     }
 
     [HttpDelete("api/customer/comments/{id}")]

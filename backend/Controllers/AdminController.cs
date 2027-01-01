@@ -51,7 +51,8 @@ public class AdminController(
             b.CancelApprovalNotifyViaWhatsApp, b.CancelApprovalWhatsAppNumber,
             b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email,
             b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude, !b.CommentsOff,
-            OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName, CoverPhoto: b.CoverPhoto));
+            OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName, CoverPhoto: b.CoverPhoto,
+            CancelHoursBefore: b.CancelHoursBefore));
     }
 
     [HttpPost("settings/logo")]
@@ -140,6 +141,8 @@ public class AdminController(
             return "Max bookings per day must be between 1 and 1000, or empty for unlimited";
         if (has("maxBookingsPerWeek") && req.MaxBookingsPerWeek is < 1 or > 1000)
             return "Max bookings per week must be between 1 and 1000, or empty for unlimited";
+        if (has("cancelHoursBefore") && req.CancelHoursBefore is < 1 or > 168)
+            return "The time to cancel must be between 1 and 168 hours, or empty";
         // QA run 6: accepted, though the week limit then always wins.
         var day = has("maxBookingsPerDay") ? req.MaxBookingsPerDay : b.MaxBookingsPerDay;
         var week = has("maxBookingsPerWeek") ? req.MaxBookingsPerWeek : b.MaxBookingsPerWeek;
@@ -330,6 +333,7 @@ public class AdminController(
         // not "is req.X null", so a caller can still explicitly send null to clear a limit.
         if (Has("maxBookingsPerDay")) b.MaxBookingsPerDay = req.MaxBookingsPerDay;
         if (Has("maxBookingsPerWeek")) b.MaxBookingsPerWeek = req.MaxBookingsPerWeek;
+        if (Has("cancelHoursBefore")) b.CancelHoursBefore = req.CancelHoursBefore;
         if (Has("waitlistEnabled")) b.WaitlistEnabled = req.WaitlistEnabled;
         if (Has("requireApprovalOnCustomerCancel")) b.RequireApprovalOnCustomerCancel = req.RequireApprovalOnCustomerCancel;
         if (Has("chatbotEnabled")) b.ChatbotEnabled = req.ChatbotEnabled;
@@ -1340,7 +1344,8 @@ public class AdminController(
         AppointmentStatusHelper.EffectiveStatus(a.Status, a.Date, a.EndTime), a.Notes,
         new CustomerSummary(a.Customer.Id, a.Customer.Name, a.Customer.FamilyName, a.Customer.Phone),
         new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price),
-        a.Item.Price, a.PhotoUrl, a.RecurringSeriesId, a.PendingCancellationApproval, a.AttendanceStatus);
+        a.Item.Price, a.PhotoUrl, a.RecurringSeriesId, a.PendingCancellationApproval, a.AttendanceStatus,
+        a.NoShow, a.Customer.OwnerNotes);
 
     // ─── Manual appointment creation ───────────────────────────────────────
 
@@ -1371,18 +1376,68 @@ public class AdminController(
         // A confirmed appointment that has ended counts as a visit, as in the appointments list.
         var visits = await db.Appointments
             .Where(a => a.BusinessId == BusinessId && !a.IsWaitlistCarrier && a.Status != AppointmentStatus.CANCELLED)
-            .Select(a => new { a.CustomerId, a.Date, Over = a.Status == AppointmentStatus.COMPLETED || a.Date < today || (a.Date == today && string.Compare(a.EndTime, nowTime) <= 0) })
+            .Select(a => new { a.CustomerId, a.Date, a.NoShow, Over = a.Status == AppointmentStatus.COMPLETED || a.Date < today || (a.Date == today && string.Compare(a.EndTime, nowTime) <= 0) })
             .GroupBy(a => a.CustomerId)
-            .Select(g => new { g.Key, Visits = g.Count(a => a.Over), Last = g.Where(a => a.Over).Max(a => (DateTime?)a.Date), Next = g.Where(a => !a.Over).Min(a => (DateTime?)a.Date) })
+            .Select(g => new { g.Key, Visits = g.Count(a => a.Over && !a.NoShow), NoShows = g.Count(a => a.Over && a.NoShow), Last = g.Where(a => a.Over && !a.NoShow).Max(a => (DateTime?)a.Date), Next = g.Where(a => !a.Over).Min(a => (DateTime?)a.Date) })
             .ToDictionaryAsync(g => g.Key);
         var customers = await db.Customers.Where(c => c.BusinessId == BusinessId)
-            .Select(c => new { c.Id, c.Name, c.FamilyName, c.Phone, c.CustomerAccountId }).ToListAsync();
+            .Select(c => new { c.Id, c.Name, c.FamilyName, c.Phone, c.CustomerAccountId, c.OwnerNotes }).ToListAsync();
         var blocked = await appChat.BlockedAccountsAsync(BusinessId);
         return Ok(customers
             .Select(c => (c, v: visits.GetValueOrDefault(c.Id)))
             .OrderByDescending(x => x.v?.Last ?? x.v?.Next ?? DateTime.MinValue).ThenBy(x => x.c.Name)
             .Select(x => new CustomerListItemDto(x.c.Id, x.c.Name, x.c.FamilyName, x.c.Phone, x.v?.Visits ?? 0, x.v?.Last?.ToString("yyyy-MM-dd"), x.v?.Next?.ToString("yyyy-MM-dd"),
-                x.c.CustomerAccountId, x.c.CustomerAccountId is { } account && blocked.Contains(account))));
+                x.c.CustomerAccountId, x.c.CustomerAccountId is { } account && blocked.Contains(account),
+                x.v?.NoShows ?? 0, x.c.OwnerNotes)));
+    }
+
+    // The owner's own words about a customer. Never logged and never shown to the customer.
+    [HttpPut("customers/{id}/notes")]
+    public async Task<IActionResult> SetCustomerNotes(string id, [FromBody] OwnerNotesRequest req)
+    {
+        var notes = TextClean.Note(req.Notes);
+        if (notes?.Length > 1000) return BadRequest(new { error = "A note can be at most 1000 characters" });
+        var saved = await db.Customers.Where(c => c.Id == id && c.BusinessId == BusinessId)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.OwnerNotes, notes));
+        if (saved == 0) return NotFound(new { error = "Not found" });
+        this.SetActivityDetail("Changed the private notes about a customer");
+        return Ok(new { notes });
+    }
+
+    // "Did not come", or the mark taken off again.
+    [HttpPut("appointments/{id}/no-show")]
+    public async Task<IActionResult> SetNoShow(string id, [FromBody] NoShowRequest req)
+    {
+        var appt = await db.Appointments.FirstOrDefaultAsync(a => a.Id == id && a.BusinessId == BusinessId && !a.IsWaitlistCarrier);
+        if (appt is null) return NotFound(new { error = "Not found" });
+        if (AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "COMPLETED")
+            return Conflict(new { error = "Only a visit that is over can be marked" });
+        appt.NoShow = req.NoShow;
+        await db.SaveChangesAsync();
+        this.SetActivityDetail(req.NoShow ? "Marked a customer as not coming" : "Took off a did-not-come mark");
+        return Ok(new { ok = true });
+    }
+
+    // The month "yyyy-MM", or this one. This month counts up to now, so what is still to come isn't a visit yet.
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetSummary([FromQuery] string? month = null)
+    {
+        var now = AppClock.Now;
+        var first = new DateTime(now.Year, now.Month, 1);
+        if (month is not null && (!DateTime.TryParseExact(month, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out first)
+            || first.Year is < 2000 or > 2100)) return BadRequest(new { error = "Invalid date" });
+        first = DateTime.SpecifyKind(first, DateTimeKind.Utc);
+        var (before, next) = (first.AddMonths(-1), first.AddMonths(1));
+        var rows = await db.Appointments.Where(a => a.BusinessId == BusinessId && !a.IsWaitlistCarrier && a.Date >= before && a.Date < next)
+            .Select(a => new { a.Date, a.EndTime, a.Status, a.NoShow }).ToListAsync();
+        var came = rows.Where(a => !a.NoShow && AppointmentStatusHelper.EffectiveStatus(a.Status, a.Date, a.EndTime) == "COMPLETED").ToList();
+        var mine = rows.Where(a => a.Date >= first).ToList();
+        var visits = came.Where(a => a.Date >= first).ToList();
+        var isNew = await db.Appointments.Where(a => a.BusinessId == BusinessId && !a.IsWaitlistCarrier && a.Status != AppointmentStatus.CANCELLED)
+            .GroupBy(a => a.CustomerId).Select(g => g.Min(a => a.Date)).CountAsync(d => d >= first && d < next);
+        return Ok(new MonthSummaryDto(first.ToString("yyyy-MM"), visits.Count, mine.Count(a => a.Status == AppointmentStatus.CANCELLED), mine.Count(a => a.NoShow), isNew,
+            visits.GroupBy(a => a.Date.DayOfWeek).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => (int?)g.Key).FirstOrDefault(),
+            came.Count(a => a.Date < first)));
     }
 
     [HttpGet("customers/search")]

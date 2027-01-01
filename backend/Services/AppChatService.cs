@@ -138,17 +138,35 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
             }).ToListAsync();
         var texts = await AppChatNotices.RenderAsync(db,
             rows.Select(r => new AppChatNotices.Source(r.Id, r.BusinessId, r.CustomerAccountId, r.Kind, r.AppointmentId, r.Details)).ToList(), forOwner, lang);
-        return rows.Where(r => texts.ContainsKey(r.Id)).Select(r =>
+        var notices = rows.Where(r => texts.ContainsKey(r.Id)).Select(r =>
         {
             var (text, n) = texts[r.Id];
             return forOwner
                 ? new NoticeDto(r.Id, r.CustomerAccountId, ActivityDetailExtensions.FullName(r.Name, r.FamilyName), null, n.Kind, n.Title, text, r.CreatedAt, r.IsNew, n.AppointmentId, n.Url, n.Over, n.Actions)
                 : new NoticeDto(r.Id, r.Slug, r.Business, r.Logo, n.Kind, n.Title, text, r.CreatedAt, r.IsNew, n.AppointmentId, n.Url, n.Over, n.Actions);
         }).ToList();
+        return forOwner ? notices.Concat(await CommentNoticesAsync(businessId!, lang)).OrderByDescending(n => n.CreatedAt).Take(NoticesShown).ToList() : notices;
     }
 
-    public Task<int> CountNewNoticesAsync(string? businessId, string? accountId) =>
-        Notices(businessId, accountId).CountAsync(m => m.FromOwner != (businessId != null) && !m.IsRead);
+    // What customers wrote under this business's posts. Read from the comments themselves, so one that is deleted
+    // is gone here too; new until the owner opens Notifications (Business.CommentsSeenAt).
+    private IQueryable<PostComment> Comments(string businessId) => db.PostComments.Where(c => c.Post.BusinessId == businessId && c.CustomerAccountId != null
+        && !db.AppChatBlocks.Any(b => b.BusinessId == businessId && b.CustomerAccountId == c.CustomerAccountId));
+
+    private Task<int> NewCommentsAsync(string businessId) => Comments(businessId).CountAsync(c => c.CreatedAt > c.Post.Business.CommentsSeenAt);
+
+    private async Task<List<NoticeDto>> CommentNoticesAsync(string businessId, string lang) =>
+        (await Comments(businessId).OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).Take(NoticesShown)
+            .Select(c => new { c.Id, c.PostId, c.Text, c.CreatedAt, AccountId = c.CustomerAccountId!, c.CustomerAccount!.Name, c.CustomerAccount.FamilyName, IsNew = c.CreatedAt > c.Post.Business.CommentsSeenAt })
+            .ToListAsync())
+        .Select(c => new NoticeDto(c.Id, c.AccountId, ActivityDetailExtensions.FullName(c.Name, c.FamilyName), null, "comment", I18nService.T(lang, "push.comment.title"),
+            TextCut.Cut(c.Text, 200), c.CreatedAt, c.IsNew, null, CommentUrl(c.PostId), false, [])).ToList();
+
+    public static string CommentUrl(string postId) => $"/admin/posts?comments={postId}";
+
+    public async Task<int> CountNewNoticesAsync(string? businessId, string? accountId) =>
+        await Notices(businessId, accountId).CountAsync(m => m.FromOwner != (businessId != null) && !m.IsRead)
+        + (businessId is null ? 0 : await NewCommentsAsync(businessId));
 
     // The number on the app: messages in the chats and notifications together.
     public async Task<(int Count, int Notices)> UnreadAsync(string? businessId, string? accountId)
@@ -160,9 +178,13 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         return (await InChat(written).CountAsync(m => !m.IsRead) + notices, notices);
     }
 
-    public Task<int> MarkNoticesReadAsync(string? businessId, string? accountId) =>
-        Notices(businessId, accountId).Where(m => m.FromOwner != (businessId != null) && !m.IsRead)
+    public async Task MarkNoticesReadAsync(string? businessId, string? accountId)
+    {
+        await Notices(businessId, accountId).Where(m => m.FromOwner != (businessId != null) && !m.IsRead)
             .ExecuteUpdateAsync(u => u.SetProperty(m => m.IsRead, true));
+        var now = DateTime.UtcNow;
+        if (businessId is not null) await db.Businesses.Where(b => b.Id == businessId).ExecuteUpdateAsync(u => u.SetProperty(b => b.CommentsSeenAt, now));
+    }
 
     // The latest message of each conversation. `mine`: only messages InChat.
     public async Task<List<LastMessage>> LastAsync(IQueryable<AppChatMessage> mine) =>

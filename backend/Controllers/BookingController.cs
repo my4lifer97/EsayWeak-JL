@@ -63,7 +63,7 @@ public class BookingController(
             await db.Follows.CountAsync(f => f.BusinessId == business.Id),
             business.Instagram, blocked ? null : business.PublicWhatsApp, business.Latitude, business.Longitude,
             blocked ? 0 : await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id),
-            business.ChatbotInquiryEnabled && !blocked, business.CoverPhoto));
+            business.ChatbotInquiryEnabled && !blocked, business.CoverPhoto, business.CancelHoursBefore));
     }
 
     [HttpGet("availability")]
@@ -367,6 +367,8 @@ public class BookingController(
         if (AppointmentStatusHelper.EffectiveStatus(appointment.Status, appointment.Date, appointment.EndTime) != "CONFIRMED")
             return Conflict(new { error = "This appointment can no longer be modified" });
 
+        if (AppointmentStatusHelper.TooLateToChange(appointment.Business.CancelHoursBefore, appointment.Date, appointment.StartTime))
+            return Conflict(new { error = AppointmentStatusHelper.TooLate });
         if (!await cancellationService.CancelFromCustomerAsync(appointment))
         {
             await db.Entry(appointment).ReloadAsync();
@@ -405,6 +407,8 @@ public class BookingController(
         if (!appointment.Item.IsBookable || appointment.Item.DurationMinutes is null)
             return Conflict(new { error = "This appointment can no longer be modified" });
 
+        if (AppointmentStatusHelper.TooLateToChange(appointment.Business.CancelHoursBefore, appointment.Date, appointment.StartTime))
+            return Conflict(new { error = AppointmentStatusHelper.TooLate });
         var slots = await availability.GetAvailableSlots(appointment.BusinessId, req.Date, appointment.Item.DurationMinutes.Value, appointment.Id);
         if (!slots.Any(s => s.Start == req.StartTime))
             return Conflict(new { error = "Slot not available" });

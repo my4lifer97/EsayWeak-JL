@@ -171,8 +171,11 @@ public class AppChatNotices(NotificationOutbox outbox)
                 else if (on && !appointment.PendingCancellationApproval && !Ended.Contains(m.Kind!) && m.Kind != "ownerBookedSeries")
                 {
                     if (m.Kind is "reminderTomorrow" or "reminderSoon" && appointment.AttendanceStatus != AttendanceQuestion.Confirmed) actions.Add("coming");
-                    if (item?.IsBookable == true && !closed) actions.Add("move");
-                    actions.Add("cancel");
+                    if (!AppointmentStatusHelper.TooLateToChange(business.CancelHoursBefore, appointment.Date, appointment.StartTime))
+                    {
+                        if (item?.IsBookable == true && !closed) actions.Add("move");
+                        actions.Add("cancel");
+                    }
                 }
                 else if (!closed && Ended.Contains(m.Kind!) && item is { IsBookable: true, IsActive: true })
                 {

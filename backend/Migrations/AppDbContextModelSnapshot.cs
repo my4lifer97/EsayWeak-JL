@@ -182,6 +182,9 @@ namespace BarberSaas.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("NoShow")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Notes")
                         .HasColumnType("text");
 
@@ -316,6 +319,9 @@ namespace BarberSaas.Api.Migrations
                     b.Property<string>("CancelApprovalWhatsAppNumber")
                         .HasColumnType("text");
 
+                    b.Property<int?>("CancelHoursBefore")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CardcomLastLowProfileId")
                         .HasColumnType("text");
 
@@ -368,6 +374,9 @@ namespace BarberSaas.Api.Migrations
 
                     b.Property<bool>("CommentsOff")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CommentsSeenAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CoverPhoto")
                         .HasColumnType("text");
@@ -888,6 +897,9 @@ namespace BarberSaas.Api.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OwnerNotes")
                         .HasColumnType("text");
 
                     b.Property<string>("Phone")

@@ -119,6 +119,9 @@ Two related, independently-toggleable `Business` settings (`Settings > Booking L
   - A customer can't join the waitlist for **their own** appointment (400). On the booking page
     (`BookingWizard`) their own booked slot shows as "Your appointment" and opens their
     `AppointmentCard` (note / reschedule / cancel) instead of the waitlist modal.
+- **`Business.CancelHoursBefore`** (null = until it starts) — the last moment a *customer* may cancel or move a booking, checked by
+  `AppointmentStatusHelper.TooLateToChange` in My Bookings, the magic link and WhatsApp (409 `TooLate`). The owner always may.
+  Set in the Expo app only; customers see it before confirming (`/api/{slug}/info`) and as `canChange` on their bookings.
 - **`RequireApprovalOnCustomerCancel`** — changes what happens when a *customer* cancels (magic-link,
   logged-in "My Bookings", or the WhatsApp `cancel` keyword — all three now route through
   `AppointmentCancellationService.CancelFromCustomerAsync` instead of flipping status directly).

@@ -55,7 +55,8 @@ public class CustomerAppointmentsController(
             new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price,
                 a.Item.PhotoMode.ToString(), a.Item.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList()),
             a.PhotoUrl, a.CreatedAt, a.Business.ChatbotInquiryEnabled && !blockedBy.Contains(a.BusinessId),
-            bookingRules.AcceptsBookings(a.Business) && !blockedBy.Contains(a.BusinessId)));
+            bookingRules.AcceptsBookings(a.Business) && !blockedBy.Contains(a.BusinessId),
+            !AppointmentStatusHelper.TooLateToChange(a.Business.CancelHoursBefore, a.Date, a.StartTime), a.Business.CancelHoursBefore));
 
         return Ok(dtos.OrderBy(d => d.Status == "CONFIRMED" ? 0 : 1));
     }
@@ -73,6 +74,8 @@ public class CustomerAppointmentsController(
         if (AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED")
             return Conflict(new { error = "This appointment can no longer be modified" });
 
+        if (AppointmentStatusHelper.TooLateToChange(appt.Business.CancelHoursBefore, appt.Date, appt.StartTime))
+            return Conflict(new { error = AppointmentStatusHelper.TooLate });
         if (!await cancellationService.CancelFromCustomerAsync(appt))
         {
             await db.Entry(appt).ReloadAsync();
@@ -107,6 +110,8 @@ public class CustomerAppointmentsController(
         if (!appt.Item.IsBookable || appt.Item.DurationMinutes is null)
             return Conflict(new { error = "This appointment can no longer be modified" });
 
+        if (AppointmentStatusHelper.TooLateToChange(appt.Business.CancelHoursBefore, appt.Date, appt.StartTime))
+            return Conflict(new { error = AppointmentStatusHelper.TooLate });
         var slots = await availability.GetAvailableSlots(appt.BusinessId, req.Date, appt.Item.DurationMinutes.Value, appt.Id);
         if (!slots.Any(s => s.Start == req.StartTime))
             return Conflict(new { error = "Slot not available" });

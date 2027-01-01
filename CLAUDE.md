@@ -214,6 +214,8 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
 - **Business page** (owner, 2026-12-26, like a profile): `customer/Business.tsx` tabs Posts, Services, My visits, Info
   (`?tab=`; `#reviews` opens Info). WhatsApp and Instagram show only when the owner fills `Business.PublicWhatsApp` /
   `Instagram` for customers; never use their private phone or alert numbers there. Quick book: `customer/Quick.tsx`.
+- **Comment alerts**: the owner's notifications list (`AppChatService.CommentNoticesAsync`) reads customers' comments straight from `PostComments`, new until
+  `Business.CommentsSeenAt`; no stored notice, so a deleted comment disappears there too.
 - **Posts** (`BusinessPost`, `PostsController`, limits in `PostMedia`): files in `wwwroot/uploads/posts/{businessId}`.
   The app redraws photos before sending (size, and the photo's location is dropped) and makes the video's still.
   A post has up to 20 photos and videos together, like Instagram (`MoreUrls`, the ones after `Url`, a video known by its ending; owner,
