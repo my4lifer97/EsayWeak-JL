@@ -24,7 +24,7 @@ export default function Tour() {
   useEffect(() => {
     void (async () => {
       await wait(4000)
-      for (const [i, to] of PAGES.filter((p, i) => ONLY.test(p) || i === PAGES.length - 1).entries()) {
+      for (const [i, to] of PAGES.filter((p, i) => ONLY.test(p) || false).entries()) {
         goTo(router as never, to, !/m1|cedar$|a3|c9|t1/.test(to))
         await wait(3000)
         await fetch(`${API_URL}/shot?name=${String(i).padStart(2, '0')}${to.replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`).catch(() => {})
