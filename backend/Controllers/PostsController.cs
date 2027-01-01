@@ -62,7 +62,8 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
             !forOwner && (p.CommentsOff || p.Business.CommentsOff) ? 0 : p.Comments.Count, !p.CommentsOff && (forOwner || !p.Business.CommentsOff), p.MoreUrls))
         .ToListAsync();
 
-    // `file` is the video or the first photo, `more` the photos after it.
+    // `file` is the first photo or video, `more` the ones after it, photos and videos together (owner, 2027-01-01).
+    // `cover` is a still of the first when that is a video; the others show their own first picture.
     [HttpPost("api/admin/posts")]
     [Authorize(Policy = "BusinessOnly")]
     [RequestSizeLimit(PostMedia.MaxRequestBytes)]
@@ -77,11 +78,13 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         var ext = photo ?? await PostMedia.VideoExtensionAsync(file);
         if (ext is null) return BadRequest(new { error = PostMedia.Error });
         more ??= [];
-        if (more.Count >= PostMedia.MaxPhotos) return BadRequest(new { error = $"A post can have up to {PostMedia.MaxPhotos} photos" });
+        if (more.Count >= PostMedia.MaxFiles) return BadRequest(new { error = $"A post can have up to {PostMedia.MaxFiles} photos and videos" });
+        if (file.Length + more.Sum(f => f.Length) > PostMedia.MaxPostBytes)
+            return BadRequest(new { error = $"The files are too big together. A post can be up to {PostMedia.MaxPostBytes / 1024 / 1024}MB." });
         var moreExts = new List<string>();
         foreach (var f in more)
         {
-            if (photo is null || await ImageUpload.ValidateAsync(f) is not { } e) return BadRequest(new { error = PostMedia.Error });
+            if ((await ImageUpload.ValidateAsync(f) ?? await PostMedia.VideoExtensionAsync(f)) is not { } e) return BadRequest(new { error = PostMedia.Error });
             moreExts.Add(e);
         }
         var coverExt = photo is null ? await ImageUpload.ValidateAsync(cover) : null;

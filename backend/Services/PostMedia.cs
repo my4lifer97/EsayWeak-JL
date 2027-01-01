@@ -1,13 +1,15 @@
 namespace BarberSaas.Api.Services;
 
-// What an owner may share on their page: photos (the rules of ImageUpload), up to MaxPhotos in one post, or a short video.
+// What an owner may share on their page: photos (the rules of ImageUpload) and short videos, up to MaxFiles in one post.
 public static class PostMedia
 {
     public const long MaxVideoBytes = 60 * 1024 * 1024;
-    // Above the file limit, so a too-big video still gets Error and not a bare "Invalid request".
-    public const long MaxRequestBytes = 2 * MaxVideoBytes;
+    // All the files of one post together.
+    public const long MaxPostBytes = 200 * 1024 * 1024;
+    // Above the limits, so too much still gets its own error and not a bare "Invalid request".
+    public const long MaxRequestBytes = MaxPostBytes + MaxVideoBytes;
     public const int MaxPosts = 60;
-    public const int MaxPhotos = 20; // as many as Instagram allows (owner, 2027-01-01)
+    public const int MaxFiles = 20; // as many as Instagram allows (owner, 2027-01-01)
     public const int MaxPinned = 3;
     public const long MaxBytesPerBusiness = 600L * 1024 * 1024;
     public const int MaxCaptionLength = 1000;

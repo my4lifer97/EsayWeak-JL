@@ -42,7 +42,7 @@ public class BusinessPageTests : IntegrationTestBase
         var form = new MultipartFormDataContent { { Part(data, type), "file", name } };
         if (cover is not null) form.Add(Part(cover, "image/jpeg"), "cover", "cover.jpg");
         if (caption is not null) form.Add(new StringContent(caption), "caption");
-        foreach (var m in more ?? []) form.Add(Part(m, "image/jpeg"), "more", "m.jpg");
+        foreach (var m in more ?? []) form.Add(Part(m, "image/jpeg"), "more", m == Mov ? "m.mov" : "m.jpg");
         return form;
     }
 
@@ -100,11 +100,26 @@ public class BusinessPageTests : IntegrationTestBase
         await Send(HttpMethod.Delete, $"/api/admin/posts/{post.Id}", token);
         foreach (var url in urls) Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(url)).StatusCode);
 
-        // Up to MaxPhotos, photos only, and not beside a video.
-        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", more: [.. Enumerable.Repeat(Jpg, PostMedia.MaxPhotos)]))).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", more: [Mov]))).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Mov, "b.mov", "video/quicktime", more: [Jpg]))).StatusCode);
+        // Up to MaxFiles, and only photos and videos.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", more: [.. Enumerable.Repeat(Jpg, PostMedia.MaxFiles)]))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", more: [[1, 2, 3, 4, 5, 6, 7, 8, 9]]))).StatusCode);
         Assert.Empty(await Read<List<PostDto>>("/api/admin/posts", token));
+    }
+
+    [Fact]
+    public async Task A_post_can_mix_photos_and_videos()
+    {
+        var token = await SeedShop("posts-mixed");
+        foreach (var (first, name, type, other, video) in new[] { (Jpg, "a.jpg", "image/jpeg", Mov, false), (Mov, "b.mov", "video/quicktime", Jpg, true) })
+        {
+            var made = await Send(HttpMethod.Post, "/api/admin/posts", token, Form(first, name, type, more: [other]));
+            Assert.Equal(HttpStatusCode.Created, made.StatusCode);
+            var post = (await made.Content.ReadFromJsonAsync<PostDto>())!;
+            Assert.Equal(video, post.IsVideo);
+            Assert.EndsWith(video ? ".mp4" : ".jpg", post.Url);
+            Assert.EndsWith(video ? ".jpg" : ".mp4", Assert.Single(post.MoreUrls!));
+            Assert.Equal(other, await Client.GetByteArrayAsync(post.MoreUrls![0]));
+        }
     }
 
     [Fact]

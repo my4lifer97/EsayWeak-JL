@@ -10,7 +10,8 @@ public class BusinessPost
     public string BusinessId { get; set; } = "";
     public bool IsVideo { get; set; }
     public string Url { get; set; } = "";
-    // The other photos of a post with several, in their order; Url is the first. Null for one photo or a video.
+    // The other photos and videos of a post with several, in their order; Url is the first. A video is known by its
+    // ending (.mp4, .webm: PostMedia.VideoExtensionAsync). Null when there is only the first.
     public List<string>? MoreUrls { get; set; }
     // A still picture of a video, made on the phone before it is sent. Null when that failed.
     public string? CoverUrl { get; set; }

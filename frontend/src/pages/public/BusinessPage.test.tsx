@@ -102,7 +102,7 @@ describe('BusinessPage (public storefront)', () => {
   describe('a link shared from the app', () => {
     const posts = [
       { id: 'p1', isVideo: false, url: '/api/uploads/1.jpg', coverUrl: null, caption: 'Fresh fade', createdAt: '2026-12-31T10:00:00Z' },
-      { id: 'p2', isVideo: false, url: '/api/uploads/2.jpg', moreUrls: ['/api/uploads/3.jpg'], coverUrl: null, caption: null, createdAt: '2026-12-30T10:00:00Z' },
+      { id: 'p2', isVideo: false, url: '/api/uploads/2.jpg', moreUrls: ['/api/uploads/3.jpg', '/api/uploads/4.mp4'], coverUrl: null, caption: null, createdAt: '2026-12-30T10:00:00Z' },
     ]
     const service = { id: 'i', nameEn: 'Cut', nameAr: '', nameHe: '', durationMinutes: 30, price: 50, isBookable: true }
     beforeEach(() => {
@@ -121,9 +121,10 @@ describe('BusinessPage (public storefront)', () => {
       expect(screen.queryByText('Book here in the app')).not.toBeInTheDocument()
     })
 
-    it('shows every photo of a post with several', async () => {
+    it('shows every photo and video of a post with several', async () => {
       renderPage('/joe?post=p2')
-      expect(await screen.findByRole('img', { name: 'Photo (2/2)' })).toBeInTheDocument()
+      expect(await screen.findByRole('img', { name: 'Photo (2/3)' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Photo (3/3)').tagName).toBe('VIDEO')
     })
 
     it('links to the app once it is in the store', async () => {
