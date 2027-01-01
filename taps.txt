@@ -1,0 +1,19 @@
+Running on iPhone 16 Pro - iOS 26.2 - 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
+ > Flow taps
+Wait for animation to end within 4000 ms... COMPLETED
+Swipe from (50%,70%) to (50%,55%) in 400 ms... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Scrolling DOWN until "שיתוף" is visible with speed 40, visibility percentage 100%, timeout 20000 ms, with centering enabled... COMPLETED
+Wait for animation to end within 4000 ms... COMPLETED
+Take screenshot t01-post... COMPLETED
+Tap on (Optional) "שיתוף"... COMPLETED
+Wait for animation to end within 9000 ms... COMPLETED
+Take screenshot t02-share-post... COMPLETED
+Running on iPhone 16 Pro - iOS 26.2 - 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
+ > Flow taps-owner
+Wait for animation to end within 4000 ms... COMPLETED
+Tap on (Optional) "שיתוף העמוד"... WARNED
+Wait for animation to end within 9000 ms... COMPLETED
+Take screenshot t03-share-page... COMPLETED
+bin
+lib
