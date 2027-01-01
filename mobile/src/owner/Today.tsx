@@ -35,7 +35,7 @@ export default function Today() {
   const clock = format(new Date(), 'HH:mm')
   const passed = today.filter((a) => a.startTime <= clock).length
   return (
-    <Screen tabbed head={(low) => <Hello low={low} lang={lang} onLang={(l) => void setLang(l)} name={person} first={first} start={<Avatar name={name} url={s?.logo} s={46} />} />}>
+    <Screen tabbed head={<Hello lang={lang} onLang={(l) => void setLang(l)} name={person} start={<Avatar name={name} url={s?.logo} s={46} />} />}>
       <V c="items-center px-5">
         <T role="heading" c="text-[25px] leading-tight font-bold text-center">{formatDay(new Date(), lang, 'long')}</T>
         {known && <T c="a-mu mt-1">{today.length === 1 ? tr(lang, 'oneToday') : `${today.length} ${tr(lang, 'apptsToday')}`}</T>}
