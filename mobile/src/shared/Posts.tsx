@@ -71,7 +71,7 @@ function Viewer({ posts, at, slug, own, name, logo, lang, onClose, foot, tools }
   const start = Math.max(0, posts.findIndex((p) => p.id === at))
   return (
     <View {...dirOf(rtl)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
-      <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{name}</T></V>
+      <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{bdi(name)}</T></V>
       <FlatList ref={list} data={posts} extraData={[seen, muted]} keyExtractor={(p) => p.id} style={{ flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center' }} contentContainerStyle={{ paddingBottom: 30 + (foot ? 0 : sab) }}
         initialNumToRender={start + 2} windowSize={5} viewabilityConfig={watch.viewabilityConfig} onViewableItemsChanged={watch.onViewableItemsChanged}
         onLayout={() => { if (start) setTimeout(() => list.current?.scrollToIndex({ index: start, animated: false }), 50) }} onScrollToIndexFailed={(e) => { setTimeout(() => list.current?.scrollToIndex({ index: e.index, animated: false }), 200) }}
