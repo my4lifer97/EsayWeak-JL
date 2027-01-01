@@ -46,8 +46,9 @@ export function OpenNow({ b, lang }: { b: Business; lang: string }) {
   )
 }
 
-export function Reach({ icon, label, onPress, none }: { icon: IconName; label: string; onPress: (at: At) => void; none?: boolean }) {
-  return <B c="a-reach" onPress={onPress}><V c={`a-reachs ${none ? 'none' : ''}`}><Icon n={icon} /></V><T c="text-[13px]">{label}</T></B>
+// `main`: the one thing this screen is for; the others stay quiet beside it.
+export function Reach({ icon, label, onPress, none, main }: { icon: IconName; label: string; onPress: (at: At) => void; none?: boolean; main?: boolean }) {
+  return <B c="a-reach" onPress={onPress}><V c={`a-reachs ${none ? 'none' : main ? 'main' : ''}`}><Icon n={icon} /></V><T c="text-[13px]">{label}</T></B>
 }
 export function Stat({ value, label, onPress }: { value: ReactNode; label: string; onPress?: () => void }) {
   const inside = <><V c="flex items-center gap-1 text-xl font-bold leading-normal text-ink">{value}</V><T c="text-[13px]">{label}</T></>

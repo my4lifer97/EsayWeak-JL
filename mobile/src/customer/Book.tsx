@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { usePreventRemove } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiError } from '../lib/apiError'
 import { customerApi } from '../lib/customerApi'
@@ -44,6 +45,11 @@ function Steps({ b }: { b: Business }) {
   const [photo, setPhoto] = useState<PhotoChoice>({})
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [bookedId, setBookedId] = useState<string>()
+
+  // The steps are one screen, so the phone's own back (a swipe, Android's button) goes one step back too, with everything chosen kept.
+  const toServices = step === 'time' && !!item && items.length > 1 && !q.itemId
+  const stepBack = () => { if (step === 'details') setStep('time'); else { setItem(undefined); setSlot(undefined) } }
+  usePreventRemove((step === 'details' && !busy) || toServices, stepBack)
 
   const day = useQuery<Day>({
     queryKey: ['book-day', b.slug, item?.id, date], enabled: !!item && !!date,
@@ -113,7 +119,7 @@ function Steps({ b }: { b: Business }) {
   }
   if (step === 'details' && slot) {
     return (
-      <Screen head={<Head lang={lang} back={() => setStep('time')} title={tr(lang, 'lastStep')} />} bar={<B c="a-btn lg flex-1" disabled={busy || !photoOk} onPress={() => void confirm()}>{busy ? '…' : tr(lang, 'confirm')}</B>}>
+      <Screen head={<Head lang={lang} back={stepBack} title={tr(lang, 'lastStep')} />} bar={<B c="a-btn lg flex-1" disabled={busy || !photoOk} onPress={() => void confirm()}>{busy ? '…' : tr(lang, 'confirm')}</B>}>
         <Body>
           {ticket()}
           {item.photoMode !== 'None' && <PhotoPick slug={b.slug} item={item} lang={lang} value={photo} onChange={setPhoto} />}
@@ -125,7 +131,7 @@ function Steps({ b }: { b: Business }) {
   }
   const slots = day.data?.slots ?? []
   return (
-    <Screen head={<Head lang={lang} back={items.length > 1 && !q.itemId ? () => { setItem(undefined); setSlot(undefined) } : `/${b.slug}`} title={tr(lang, 'selectTime')} />}
+    <Screen head={<Head lang={lang} back={toServices ? stepBack : `/${b.slug}`} title={tr(lang, 'selectTime')} />}
       bar={<>
         <V c="flex-1">{slot ? <><T c="font-semibold">{when(date, slot.start, lang)}</T><T c="a-mu">{item.price !== null ? formatPrice(item.price) : ''}</T></> : <T c="a-mu">{tr(lang, 'pickOne')}</T>}</V>
         <B c="a-btn" disabled={!slot} onPress={() => setStep('details')}>{tr(lang, 'cont')}</B>

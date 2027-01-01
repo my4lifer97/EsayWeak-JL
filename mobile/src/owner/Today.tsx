@@ -39,7 +39,7 @@ export default function Today() {
         <T role="heading" c="text-[25px] leading-tight font-bold text-center">{formatDay(new Date(), lang, 'long')}</T>
         {known && <T c="a-mu mt-1">{today.length === 1 ? tr(lang, 'oneToday') : `${today.length} ${tr(lang, 'apptsToday')}`}</T>}
         <V c="flex justify-center gap-2 mt-4">
-          <Reach icon="plus" label={tr(lang, 'qNew')} onPress={() => setAdding(true)} />
+          <Reach main icon="plus" label={tr(lang, 'qNew')} onPress={() => setAdding(true)} />
           <Reach icon="clock" label={tr(lang, 'hoursT')} onPress={() => go('/admin/schedule')} />
           <Reach icon="list" label={tr(lang, 'appointments')} onPress={() => go('/admin/appointments')} />
           <Reach icon="share" label={tr(lang, 'qShare')} onPress={() => shareLink(lang, websiteUrl(user?.slug), name)} />
@@ -115,5 +115,5 @@ function TodayRow({ a, lang, onPress }: { a: OwnerAppt; lang: string; onPress: (
 // Where the clock stands among today's appointments.
 function Now({ lang, clock }: { lang: string; clock: string }) {
   const C = useColors()
-  return <V c="a-today min-h-[30px]" s={{ backgroundColor: C.bg }}><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'now')}</T><T c="text-muted">{ltr(clock)}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>
+  return <V c="a-today min-h-[30px]"><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.accent }} /><T c="a-ac font-semibold">{tr(lang, 'now')}</T><T c="text-muted">{ltr(clock)}</T><View style={{ flex: 1, height: 1, backgroundColor: C.rule }} /></V>
 }

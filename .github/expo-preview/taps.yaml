@@ -1,6 +1,6 @@
 appId: host.exp.Exponent
 ---
-- tapOn: ".*קבע מחדש.*"
+- tapOn: ".*הזזת התור.*"
 - waitForAnimationToEnd
 - tapOn: ".*14:30.*"
 - takeScreenshot: t02-move-time
@@ -10,17 +10,17 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd
 - takeScreenshot: t03-directions
 - tapOn: {point: "50%,92%"}
-- tapOn: {text: ".*בטל תור.*", optional: true}
+- tapOn: {text: ".*ביטול התור.*", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t04-cancel
 - tapOn: {text: ".*לא, להשאיר.*", optional: true}
 - waitForAnimationToEnd
-- tapOn: {text: "חזור", optional: true}
+- tapOn: {text: "חזרה", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t05-back
 - tapOn: {text: "בית", optional: true}
 - waitForAnimationToEnd
-- tapOn: {text: ".*עברית.*", optional: true}
+- tapOn: {text: ".*(עברית|שפה).*", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t06-language
 - tapOn: {text: "English", optional: true}
@@ -39,3 +39,12 @@ appId: host.exp.Exponent
 - tapOn: {point: "50%,46%"}
 - inputText: "Short on the sides"
 - takeScreenshot: t10-typing
+# The phone's own back: one step at a time, the chosen time kept.
+- tapOn: {point: "50%,20%"}
+- waitForAnimationToEnd
+- swipe: {start: "0%,55%", end: "85%,55%", duration: 400}
+- waitForAnimationToEnd
+- takeScreenshot: t11-swipe-to-times
+- swipe: {start: "0%,55%", end: "85%,55%", duration: 400}
+- waitForAnimationToEnd
+- takeScreenshot: t12-swipe-again

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQueries, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { Appointment } from './types'
 import { customerApi } from '../lib/customerApi'
+import { localToday } from '../lib/localDate'
 import type { ChatRow } from '../shared/Chat'
 
 export type { Appointment }
@@ -93,5 +94,5 @@ export function useMyPlaces() {
   }
 }
 
-// Asked to cancel counts as still coming up: the owner hasn't answered yet.
-export const isOpen = (a: Appointment) => a.status === 'CONFIRMED' || a.status === 'CANCELLATION_PENDING'
+// Asked to cancel counts as still coming up until its day is over: the owner hasn't answered yet.
+export const isOpen = (a: Appointment) => a.status === 'CONFIRMED' || (a.status === 'CANCELLATION_PENDING' && a.date.slice(0, 10) >= localToday())

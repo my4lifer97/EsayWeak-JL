@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { addDays, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
 import { useAuth } from '../lib/auth'
 import { dateLocale, formatDay } from '../lib/dateLocale'
 import { itemName } from '../lib/i18n'
 import { localToday } from '../lib/localDate'
-import { B, bdi, Body, Head, Icon, LoadFailed, Loading, ltr, Pop, Screen, T, toast, useColors, useGo, V, type At } from '../kit/ui'
+import { B, bdi, Body, Head, Icon, LoadFailed, Loading, ltr, Pop, Screen, T, toast, useColors, useEnv, useGo, V, type At, type Scroller } from '../kit/ui'
 import { DatePick } from '../kit/pickers'
 import { fade } from '../kit/theme'
 import { tr } from '../strings'
@@ -36,9 +36,17 @@ function lanes(list: OwnerAppt[]) {
   return { lane, count: Math.max(1, ends.length) }
 }
 
+// The minute of the day, kept up to date while the calendar is open.
+function useNow() {
+  const read = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
+  const [now, setNow] = useState(read)
+  useEffect(() => { const timer = setInterval(() => setNow(read()), 30_000); return () => clearInterval(timer) }, [])
+  return now
+}
+
 export default function Calendar() {
   const { language: lang } = useAuth()
-  const go = useGo(), C = useColors()
+  const go = useGo(), C = useColors(), { focused } = useEnv()
   const [date, setDate] = useState(localToday())
   const [adding, setAdding] = useState<{ time?: string } | null>(null)
   const [jumping, setJumping] = useState<At | null>(null), [changing, setChanging] = useState(false)
@@ -56,6 +64,12 @@ export default function Calendar() {
   const to = Math.ceil(Math.max(hours ? min(hours.endTime) : 17 * 60, ...todays.map((a) => min(a.endTime))) / 60)
   const y = (t: string) => ((min(t) - from * 60) / 60) * HOUR
   const { lane, count } = lanes(todays)
+  // Today opens at the present hour, with the one before it in sight. Again after half an hour away.
+  const now = useNow(), isToday = date === localToday(), nowAt = ((now - from * 60) / 60) * HOUR
+  const box = useRef<Scroller>(null), shownAt = useRef(0), [gridAt, setGridAt] = useState<number | null>(null)
+  const toNow = () => { shownAt.current = Date.now(); box.current?.scrollTo({ y: Math.max(0, (gridAt ?? 0) + nowAt - HOUR), animated: false }) }
+  useEffect(() => { shownAt.current = 0; if (!isToday) box.current?.scrollTo({ y: 0, animated: false }) }, [date, isToday])
+  useEffect(() => { if (focused && isToday && gridAt !== null && range.data && Date.now() - shownAt.current > 30 * 60_000) { const timer = setTimeout(toNow, 60); return () => clearTimeout(timer) } }, [focused, isToday, gridAt, !!range.data])
   const over = date < localToday()
   const colour = (a: OwnerAppt) => (a.status === 'COMPLETED' ? C.calDone : a.pendingCancellationApproval ? C.calAsk : a.recurringSeriesId ? C.calRec : C.cal)
 
@@ -71,9 +85,10 @@ export default function Calendar() {
   const LEGEND = [[C.cal, 'calLegendAppointment'], [C.calRec, 'calLegendRecurring'], [C.calAsk, 'calLegendCancelRequest'], [C.calDone, 'calLegendCompleted']] as const
 
   return (
-    <Screen tabbed head={<Head lang={lang} big title={tr(lang, 'tCal')} right={
-      <><B c="a-btn soft" s={{ minHeight: 44 }} onPress={() => setDate(localToday())}>{tr(lang, 'today')}</B><B c="a-ic accent" label={tr(lang, 'newAppointment')} onPress={() => setAdding({})}><Icon n="plus" /></B></>} />}>
-      <Body>
+    <Screen tabbed scroll={box} head={<><Head lang={lang} big title={tr(lang, 'tCal')} right={
+      <><B c="a-btn soft" s={{ minHeight: 44 }} onPress={() => { if (isToday) toNow(); else setDate(localToday()) }}>{tr(lang, 'today')}</B><B c="a-ic accent" label={tr(lang, 'newAppointment')} onPress={() => setAdding({})}><Icon n="plus" /></B></>} />
+      {/* The week stays in sight while the hours scroll. */}
+      <V c="gap-3 px-5 pb-2">
         <V c="flex items-center justify-between">
           <B c="a-ic round" label={tr(lang, 'prevWeek')} onPress={() => setDate(iso(addDays(day, -7)))}><Icon n="back" s={18} flip /></B>
           <B c="a-chip gap-2" onPress={setJumping}><Icon n="cal" s={17} /><T>{format(day, 'LLLL yyyy', { locale: dateLocale(lang) })}</T><Icon n="next" s={15} c="opacity-70" style={{ transform: [{ rotate: '90deg' }] }} /></B>
@@ -90,6 +105,8 @@ export default function Calendar() {
             )
           })}
         </V>
+      </V></>}>
+      <Body>
         {schedule && !over && (
           <B c="a-chip gap-2" onPress={() => edit()}><Icon n="clock" s={17} /><T c="flex-1">{closed ? tr(lang, 'dayClosedLabel') : span(hours!.startTime, hours!.endTime)}</T><T c="a-ac font-semibold">{tr(lang, 'changeDay')}</T></B>
         )}
@@ -99,7 +116,7 @@ export default function Calendar() {
         </V>
         {closed && (!wholeDay || wholeDay.reason) && <B c="a-card" onPress={() => edit()}><T c="font-semibold">{tr(lang, wholeDay ? 'calBlocked' : 'calClosedTitle')}</T><T c="a-mu mt-1">{wholeDay ? wholeDay.reason : tr(lang, 'calClosedBody')}</T></B>}
         {range.isLoading ? <Loading lang={lang} /> : range.isError && !range.data ? <LoadFailed lang={lang} onRetry={() => void range.refetch()} /> : (!closed || todays.length > 0) && (
-          <View style={{ height: (to - from) * HOUR + 16 }}>
+          <View onLayout={(e) => setGridAt(e.nativeEvent.layout.y)} style={{ height: (to - from) * HOUR + 16 }}>
             {Array.from({ length: to - from + 1 }, (_, i) => (
               <View key={i} style={{ position: 'absolute', start: 0, end: 0, top: i * HOUR, flexDirection: 'row' }}>
                 <T c="a-mu text-[13px] leading-tight" s={{ width: 42 }} maxFontSizeMultiplier={1}>{ltr(`${String(from + i).padStart(2, '0')}:00`)}</T>
@@ -115,6 +132,12 @@ export default function Calendar() {
                 <T c="text-sm text-muted" maxFontSizeMultiplier={1.1}>{ltr(b.startTime.slice(0, 5))}</T><T auto c="flex-1 truncate text-sm text-muted" maxFontSizeMultiplier={1.1}>{b.label}</T>
               </B>
             ))}
+            {/* Under the bookings, so that it never crosses a name. Its dot stays in sight beside them. */}
+            {isToday && nowAt >= 0 && nowAt <= (to - from) * HOUR && (
+              <View pointerEvents="none" aria-label={`${tr(lang, 'now')} ${hhmm(now)}`} style={{ position: 'absolute', top: nowAt - 5, start: SIDE - 5, end: 0, flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.red }} /><View style={{ flex: 1, height: 2, backgroundColor: C.red }} />
+              </View>
+            )}
             <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, start: SIDE, end: 0 }}>
               {todays.map((a) => (
                 <B key={a.id} onPress={() => go(`/admin/appointments/${a.id}`)} c="flex items-center gap-2 px-3 text-sm hide" ink={a.pendingCancellationApproval && a.status === 'CONFIRMED' ? '#1c1304' : '#fff'}
