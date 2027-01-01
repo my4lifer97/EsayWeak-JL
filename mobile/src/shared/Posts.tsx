@@ -10,7 +10,7 @@ import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { mediaUrl } from '../lib/media'
 import { Avatar, B, BackBtn, bdi, Icon, T, toast, useColors, useEnv, useGo, V, type IconName } from '../kit/ui'
-import { dirOf } from '../kit/env'
+import { dirOf, EnvCtx } from '../kit/env'
 import { shareLink } from '../kit/pickers'
 import { Portal } from '../kit/overlay'
 import { tr } from '../strings'
@@ -82,7 +82,7 @@ function Viewer({ posts, at, slug, own, name, logo, lang, onClose, foot, tools }
 export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName }: {
   post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void
 }) {
-  const max = useWindowDimensions().height * 0.6
+  const max = useWindowDimensions().height * 0.6, env = useEnv()
   const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth()
   const [talk, setTalk] = useState(false), sending = useRef(false)
   const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
@@ -100,11 +100,14 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
       toast(apiError(err) ?? tr(lang, 'somethingWentWrong'))
     } finally { sending.current = false }
   }
-  const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{name}</T><T c="a-mu">{formatDay(new Date(p.createdAt), lang, 'short')}</T></V></>
+  const who = <><Avatar name={name} url={logo} s={38} /><V c="flex-1"><T c="truncate font-semibold">{bdi(name)}</T><T c="a-mu">{bdi(formatDay(new Date(p.createdAt), lang, 'short'))}</T></V></>
   const count = (n: number) => n > 0 && <T c="font-semibold text-[15px]">{n}</T>
   return (
     <View style={{ marginBottom: 14 }}>
-      <V c="flex items-center gap-3 px-4 py-3">{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
+      {/* Whose it is stands on the left in every language (owner, 2027-01-01). */}
+      <EnvCtx.Provider value={{ ...env, rtl: false }}>
+        <V {...dirOf(false)} c="flex items-center gap-3 px-4 py-3" s={{ direction: 'ltr' }}>{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
+      </EnvCtx.Provider>
       {p.isVideo ? <Video post={p} lang={lang} muted={muted} onMute={onMute} on={on} max={max} /> : <Photos post={p} max={max} lang={lang} onTwice={own || p.likeCount === undefined ? undefined : () => void like(true)} />}
       {p.likeCount !== undefined && (
         <V c="flex items-center gap-5 px-4 pt-1">
