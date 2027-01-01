@@ -61,15 +61,15 @@ export function useSeen(first = '') {
 }
 
 // `own`: the owner looking at their own posts.
-type ViewProps = { posts: Post[]; at: string; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; onClose: () => void; foot?: ReactNode; tools?: (p: Post) => ReactNode }
+type ViewProps = { posts: Post[]; at: string; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; onClose: () => void; onBook?: () => void; foot?: ReactNode; tools?: (p: Post) => ReactNode }
 export function PostView(props: ViewProps) { return <Portal onClose={props.onClose}><Viewer {...props} /></Portal> }
-function Viewer({ posts, at, slug, own, name, logo, lang, onClose, foot, tools }: ViewProps) {
+function Viewer({ posts, at, slug, own, name, logo, lang, onClose, onBook, foot, tools }: ViewProps) {
   const C = useColors(), { rtl, sat, sab } = useEnv()
   const [muted, setMuted] = useState(false)
   const { seen, watch } = useSeen(at)
   const list = useRef<FlatList<Post>>(null)
   const start = Math.max(0, posts.findIndex((p) => p.id === at))
-  const full = useFull({ posts, who: () => ({ slug, name, logo }), own, lang })
+  const full = useFull({ posts, who: () => ({ slug, name, logo }), own, lang, onBook })
   return (
     <View {...dirOf(rtl)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: rtl ? 'rtl' : 'ltr', backgroundColor: C.bg, paddingTop: sat }]}>
       <V c="flex items-center gap-2 px-5 min-h-[64px]"><BackBtn lang={lang} onPress={onClose} /><T role="heading" c="flex-1 ms-1 truncate text-[19px] font-semibold">{bdi(name)}</T></V>
@@ -106,8 +106,8 @@ function useActions(p: Post, slug: string, name: string, lang: string, own?: boo
 
 // One post: whose it is, its photos and videos, likes and comments, and what was written about it. A tap on the picture
 // opens it over the whole screen (`full`, from useFull).
-export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName, full }: {
-  post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void; full: Full
+export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMute, tools, onName, onBook, full }: {
+  post: Post; slug: string; own?: boolean; name: string; logo?: string | null; lang: string; on: boolean; muted: boolean; onMute: () => void; tools?: ReactNode; onName?: () => void; onBook?: () => void; full: Full
 }) {
   const max = useWindowDimensions().height * 0.6, env = useEnv()
   const { like, twice, share } = useActions(p, slug, name, lang, own), [talk, setTalk] = useState(false)
@@ -127,8 +127,9 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
             : <B c={`flex items-center gap-1.5 min-h-[44px] min-w-[44px] ${p.liked ? 'a-red' : ''}`} aria-pressed={!!p.liked} label={`${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`} onPress={() => void like(!p.liked)}><Icon n="heart" s={25} fill={p.liked} />{count(likes)}</B>}
           {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
           {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
+          {onBook && <B c="a-btn soft" s={{ marginStart: 'auto', minHeight: 44 }} label={`${tr(lang, 'bookBtn')}, ${name}`} onPress={onBook}><Icon n="cal" s={18} />{tr(lang, 'bookBtn')}</B>}
           {/* The website's address: it opens this post in the app, or on the website without it. */}
-          <B c="items-center justify-center min-h-[44px] min-w-[44px]" s={{ marginStart: 'auto' }} label={tr(lang, 'sharePost')} onPress={share}><Icon n="share" s={24} /></B>
+          <B c="items-center justify-center min-h-[44px] min-w-[44px]" s={onBook ? undefined : { marginStart: 'auto' }} label={tr(lang, 'sharePost')} onPress={share}><Icon n="share" s={24} /></B>
         </V>
       )}
       {p.caption && <Caption name={name} text={p.caption} onName={onName} />}
@@ -154,14 +155,14 @@ function Caption({ name, text, onName }: { name: string; text: string; onName?: 
 // `onMore`: near the end of the list. The card and the full screen stay on the same photo or video.
 type Who = { slug: string; name: string; logo?: string | null }
 type Full = { isOpen: boolean; key: unknown; open: (id: string) => void; item: (id: string) => number; setItem: (id: string, i: number) => void; node: ReactNode }
-export function useFull<P extends Post>({ posts, who, own, lang, onName, onMore }: { posts: P[]; who: (p: P) => Who; own?: boolean; lang: string; onName?: (p: P) => void; onMore?: () => void }): Full {
+export function useFull<P extends Post>({ posts, who, own, lang, onName, onBook, onMore }: { posts: P[]; who: (p: P) => Who; own?: boolean; lang: string; onName?: (p: P) => void; onBook?: (p: P) => void; onMore?: () => void }): Full {
   const [at, setAt] = useState<string | null>(null), [items, setItems] = useState<Record<string, number>>({})
   const item = (id: string) => items[id] ?? 0, setItem = (id: string, i: number) => setItems((was) => (was[id] === i ? was : { ...was, [id]: i }))
   const start = at === null ? -1 : posts.findIndex((p) => p.id === at), close = () => setAt(null)
   const node = start >= 0 && (
     <Portal onClose={close}>
       <FullList count={posts.length} start={start} lang={lang} onMore={onMore} onClose={close} idOf={(i) => posts[i]?.id ?? String(i)}
-        page={(i, on, mute) => { const p = posts[i]; return p && <FullPost post={p} {...who(p)} own={own} lang={lang} on={on} {...mute} item={item(p.id)} onItem={(n) => setItem(p.id, n)} onName={onName && (() => onName(p))} /> }} />
+        page={(i, on, mute) => { const p = posts[i]; return p && <FullPost post={p} {...who(p)} own={own} lang={lang} on={on} {...mute} item={item(p.id)} onItem={(n) => setItem(p.id, n)} onName={onName && (() => onName(p))} onBook={onBook && (() => onBook(p))} /> }} />
     </Portal>
   )
   return { isOpen: start >= 0, key: [items, at], open: setAt, item, setItem, node }
@@ -195,8 +196,8 @@ function FullList({ count, start, lang, page, idOf, onMore, onClose }: { count: 
 
 // Always dark, its buttons in a column on the right, whose it is and the words at the bottom. While the comments are open it
 // gets small above them and its video goes on.
-function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onTalking, item, onItem, onName }: Who & Mute & {
-  post: Post; own?: boolean; lang: string; on: boolean; item: number; onItem: (i: number) => void; onName?: () => void
+function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onTalking, item, onItem, onName, onBook }: Who & Mute & {
+  post: Post; own?: boolean; lang: string; on: boolean; item: number; onItem: (i: number) => void; onName?: () => void; onBook?: () => void
 }) {
   const env = useEnv(), { width, height } = useWindowDimensions(), { sat, sab } = env
   const { like, twice, share } = useActions(p, slug, name, lang, own)
@@ -227,6 +228,7 @@ function FullPost({ post: p, slug, name, logo, own, lang, on, muted, onMute, onT
             <V c="flex-1 gap-2" pointerEvents="box-none">
               <B c="flex items-center gap-3 self-start min-h-[44px]" label={name} disabled={!onName} onPress={onName}><Avatar name={name} url={logo} s={36} /><T c="truncate font-semibold" ink={WHITE}>{bdi(name)}</T></B>
               {p.caption && <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.35 }} scrollEnabled={all}><Lean rtl={readsRtl(p.caption)}><T c="text-[15px] leading-snug" ink={WHITE} numberOfLines={all ? undefined : 2} onPress={() => setAll(!all)}>{p.caption}</T></Lean></ScrollView>}
+              {onBook && <B c="a-btn self-start" label={`${tr(lang, 'bookBtn')}, ${name}`} onPress={onBook}><Icon n="cal" s={18} />{tr(lang, 'bookBtn')}</B>}
             </V>
             <V c="items-center gap-2">
               {known && button('heart', own ? `${tr(lang, 'likeIt')}: ${likes}` : `${tr(lang, p.liked ? 'unlikeIt' : 'likeIt')}, ${likes}`, own ? undefined : () => void like(!p.liked), likes, p.liked)}

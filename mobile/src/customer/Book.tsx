@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePreventRemove } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiError } from '../lib/apiError'
@@ -13,6 +13,7 @@ import { useBookings, useBusiness, type Business, type Item } from './data'
 import { DayPick, Ticket, Times, when } from './parts'
 import { PhotoPick, type PhotoChoice } from './PhotoPick'
 import { meta, ServiceRow } from './Storefront'
+import { AddToCalendar } from './AddToCalendar'
 
 type Slot = { start: string; end: string; available: boolean; appointmentId?: string }
 const HOPS = 14 // open days looked through for a free time
@@ -68,11 +69,15 @@ function Steps({ b }: { b: Business }) {
     if (next && hop < HOPS - 1) { setHop(hop + 1); setDate(next) }
     else { setHop(HOPS); setDate(b.openDates?.[0] ?? date) }
   }, [day.data])
+  const went = useRef(false)
   const searching = hop < HOPS && !!day.data
   // The offered time from the link, chosen if it is still free.
   useEffect(() => {
     const s = date === q.date && q.time ? day.data?.slots.find((x) => x.start === q.time && x.available) : undefined
-    if (s) setSlot((now) => now ?? s)
+    if (!s) return
+    setSlot((now) => now ?? s)
+    // From "first free time": only the last details are left. Once, so going back shows the times.
+    if (q.go && !went.current) { went.current = true; setStep('details') }
   }, [day.data])
 
   if (!item) {
@@ -104,15 +109,17 @@ function Steps({ b }: { b: Business }) {
   }
 
   if (step === 'done' && slot) {
+    const toBooking = () => go(bookedId ? `/account/bookings/${bookedId}` : '/account/bookings', true)
     return (
       <Screen>
         <V c="my-auto gap-4 px-5" s={{ paddingTop: 18 + sat }}>
           <Icon n="check" s={64} c="a-ac -ms-2" />
           <T c="text-[34px] font-bold leading-tight" role="heading">{tr(lang, 'bookingSuccessTitle')}</T>
           <T c="leading-snug text-muted">{tr(lang, 'doneNote')}</T>
-          <V c="my-2">{ticket(() => go(bookedId ? `/account/bookings/${bookedId}` : '/account/bookings', true))}</V>
-          {b.takesMessages !== false && <B c="a-btn lg" onPress={() => go(`/account/chats/${b.slug}`, true)}>{tr(lang, 'message')}</B>}
-          <B c={`a-btn lg ${b.takesMessages === false ? '' : 'soft'}`} onPress={() => go('/account/home', true)}>{tr(lang, 'toHome')}</B>
+          <V c="my-2">{ticket(toBooking)}</V>
+          <B c="a-btn lg" onPress={toBooking}>{tr(lang, 'seeBooking')}</B>
+          <AddToCalendar date={date} start={slot.start} end={slot.end} item={item} business={b.name} place={[b.addressLine, b.city].filter(Boolean).join(', ')} lang={lang} />
+          <B c="a-btn link" onPress={() => go('/account/home', true)}>{tr(lang, 'toHome')}</B>
         </V>
       </Screen>
     )

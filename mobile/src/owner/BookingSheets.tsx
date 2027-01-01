@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiError } from '../lib/apiError'
 import { api } from '../lib/api'
 import { itemName, t } from '../lib/i18n'
-import { Area, B, bdi, Err, Grid, ltr, Quiet, Sheet, T, Tick, V } from '../kit/ui'
+import { Area, B, bdi, Err, Grid, Icon, ltr, Quiet, Sheet, T, Tick, V } from '../kit/ui'
 import { DateField, Select, TimeField } from '../kit/pickers'
 import { tr } from '../strings'
 import CustomerPicker, { type CustomerSelection, type Person } from './CustomerPicker'
@@ -112,6 +112,7 @@ export function Reschedule({ lang, appointmentId, itemId, onClose, onDone }: { l
 export function CancelOptions({ lang, appointmentId, waitlistEnabled, onClose, onDone }: {
   lang: string; appointmentId: string; waitlistEnabled: boolean; onClose: () => void; onDone: () => void
 }) {
+  const [more, setMore] = useState(false)
   const [replacing, setReplacing] = useState(false), [who, setWho] = useState<CustomerSelection | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [tell, setTell] = useState(true)
   const { data: waiting = [] } = useQuery<Person[]>({ queryKey: ['appointment-waitlist', appointmentId], queryFn: () => api.get(`/admin/appointments/${appointmentId}/waitlist`).then((r) => r.data) })
@@ -147,23 +148,27 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, onClose, o
     const target = 'waitlistEntryId' in who ? { waitlistEntryId: who.waitlistEntryId } : 'customerId' in who ? { customerId: who.customerId } : who
     void run(() => api.patch(`${url}/customer`, { ...target, notifyCustomer: tell }))
   }
-  const choice = (title: string, hint: string | false, onPress: () => void, main?: boolean) => (
-    <B disabled={busy} c={`px-4 py-3 rounded-[18px] ${main ? 'bg-accent text-on' : 'bg-up'}`} s={{ opacity: busy ? 0.5 : 1 }} onPress={onPress}><T c="font-semibold">{title}</T>{hint && <T c={`text-sm mt-0.5 ${main ? '' : 'text-muted'}`}>{hint}</T>}</B>
+  const choice = (title: string, hint: string, onPress: () => void) => (
+    <B disabled={busy} c="px-4 py-3 rounded-[18px] bg-up" s={{ opacity: busy ? 0.5 : 1 }} onPress={onPress}><T c="font-semibold">{title}</T><T c="text-sm mt-0.5 text-muted">{hint}</T></B>
   )
+  const offer = choice(t(lang, 'offerToWaitlist'), t(lang, 'offerToWaitlistHint'), () => cancel(true))
   return (
     <Sheet title={t(lang, 'cancelOptionsTitle')} onClose={onClose}>
       <Err>{error}</Err>
       {settings?.whatsAppNumber && <Tick label={t(lang, 'notifyCustomerWhatsApp')} on={tell} onChange={setTell} />}
       {!replacing ? (
         <>
+          {/* The two used most, and the waitlist's while somebody is on it. The rest opens with a tap. */}
+          {choice(t(lang, 'cancelSilently'), tr(lang, 'cancelOnlyH'), () => cancel(false))}
           {choice(tr(lang, 'freezeB'), tr(lang, 'freezeH'), () => void run(freeze))}
-          {waitlistEnabled && choice(t(lang, 'offerToWaitlist'), t(lang, 'offerToWaitlistHint'), () => cancel(true), true)}
-          {choice(t(lang, 'cancelSilently'), waitlistEnabled && t(lang, 'cancelSilentlyHint'), () => cancel(false))}
-          {choice(t(lang, 'replaceCustomer'), t(lang, 'replaceCustomerHint'), () => setReplacing(true))}
-          <V c="gap-1.5 pt-2">
+          {waitlistEnabled && waiting.length > 0 && offer}
+          <B c="a-fold self-start" aria-expanded={more} onPress={() => setMore(!more)}><Icon n="next" s={16} style={{ transform: [{ rotate: more ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'moreWays')}</T></B>
+          {more && waitlistEnabled && waiting.length === 0 && offer}
+          {more && choice(t(lang, 'replaceCustomer'), t(lang, 'replaceCustomerHint'), () => setReplacing(true))}
+          {(more || waiting.length > 0) && <V c="gap-1.5 pt-2">
             <T c="text-sm font-semibold text-muted">{t(lang, 'currentWaitlistTitle')}{waiting.length > 0 ? ` ${ltr(`(${waiting.length})`)}` : ''}</T>
             {waiting.length === 0 ? <T c="a-mu">{t(lang, 'noOneOnWaitlist')}</T> : waiting.map((w) => <T key={w.id}>{bdi(fullName(w))} · {ltr(w.phone)}</T>)}
-          </V>
+          </V>}
         </>
       ) : (
         <>

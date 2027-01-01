@@ -21,6 +21,5 @@ export function setToken(key: TokenKey, value: string | null) {
   else void SecureStore.deleteItemAsync(key).catch(() => {})
 }
 
-// Dark is the app's own look, and both sides start in Hebrew.
-if (!localStorage.getItem('theme')) localStorage.setItem('theme', 'dark')
+// Both sides start in Hebrew. 'theme' is there only once light or dark was chosen (kit/theme).
 if (!localStorage.getItem('lang')) localStorage.setItem('lang', localStorage.getItem('customerLang') ?? 'HE')

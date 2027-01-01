@@ -86,6 +86,7 @@ function Posts({ b, lang, books }: { b: BusinessInfo; lang: string; books: boole
   const { data = [], isLoading, isLoadingError, refetch } = usePosts(b.slug, !!b.postCount)
   // From a shared link: that one opens right away.
   const [open, setOpen] = useState<string | null>(q.post ?? null)
+  const book = () => { setOpen(null); go(`/${b.slug}/book`) }
   const gone = !isLoading && !isLoadingError && !!open && !data.some((p) => p.id === open)
   useEffect(() => { if (gone) { toast(tr(lang, 'postGone')); setOpen(null) } }, [gone, lang])
   if (isLoading) return <Loading lang={lang} />
@@ -94,7 +95,7 @@ function Posts({ b, lang, books }: { b: BusinessInfo; lang: string; books: boole
   return (
     <>
       <PostGrid posts={data} lang={lang} onOpen={setOpen} />
-      {open && !gone && <PostView posts={data} at={open} slug={b.slug} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)} foot={books && <B c="a-btn lg" onPress={() => { setOpen(null); go(`/${b.slug}/book`) }}>{tr(lang, 'bookBtn')}</B>} />}
+      {open && !gone && <PostView posts={data} at={open} slug={b.slug} name={b.name} logo={b.logo} lang={lang} onClose={() => setOpen(null)} onBook={books ? book : undefined} foot={books && <B c="a-btn lg" onPress={book}>{tr(lang, 'bookBtn')}</B>} />}
     </>
   )
 }

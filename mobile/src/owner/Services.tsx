@@ -35,7 +35,7 @@ export default function Services() {
   const wanted = services.find((s) => s.id === q.edit), isNew = !!q.new
   useEffect(() => { if (wanted || isNew) { setOpen(wanted ?? 'new'); put({ edit: undefined, new: undefined }) } }, [wanted, isNew, put])
   return (
-    <Screen head={<Head lang={lang} back="/admin/business?tab=services" title={t(lang, 'services')} right={<B c="a-ic accent" label={tr(lang, 'svcAdd')} onPress={() => setOpen('new')}><Icon n="plus" /></B>} />}>
+    <Screen head={<Head lang={lang} back="/admin/business?tab=services" title={t(lang, 'services')} />}>
       <Body>
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : services.length === 0 ? <Nothing icon="tag" title={t(lang, 'noServicesYet')} action={<B c="a-btn" onPress={() => setOpen('new')}><Icon n="plus" s={18} />{tr(lang, 'svcAdd')}</B>} />
@@ -53,7 +53,7 @@ function Edit({ lang, start, services, onClose }: { lang: string; start: Item | 
   const client = useQueryClient()
   const [ask, dialog] = useConfirmDialog(lang)
   const [item, setItem] = useState(start), [v, setV] = useState<Values>(start ? valuesOf(start) : EMPTY), [saved, setSaved] = useState(v)
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [sending, setSending] = useState(false), [photoError, setPhotoError] = useState('')
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [sending, setSending] = useState(false), [photoError, setPhotoError] = useState(''), [more, setMore] = useState(false)
   // The newest photos of the service while it is open.
   const now = item && (services.find((s) => s.id === item.id) ?? item)
   const dirty = JSON.stringify(v) !== JSON.stringify(saved)
@@ -111,8 +111,10 @@ function Edit({ lang, start, services, onClose }: { lang: string; start: Item | 
     <>
       <Sheet title={item ? t(lang, 'editServiceTitle') : tr(lang, 'svcAdd')} onClose={() => void close()}>
         <Form lang={lang} onSubmit={() => void save()}>
-          {[...NAMES].sort((a, b) => Number(b[1] === mine) - Number(a[1] === mine)).map(([, key, language]) => (
-            <Field key={key} label={`${t(lang, 'name')} (${t(lang, language)})${key === mine ? '' : ` · ${t(lang, 'optional')}`}`} required={key === mine} ltr={key === 'nameEn'} maxLength={200} value={v[key]} onChange={(x) => set({ [key]: x })} />
+          <Field label={t(lang, 'name')} required ltr={mine === 'nameEn'} maxLength={200} value={v[mine]} onChange={(x) => set({ [mine]: x })} />
+          <B c="a-fold self-start" aria-expanded={more} onPress={() => setMore(!more)}><Icon n="next" s={16} style={{ transform: [{ rotate: more ? '-90deg' : '90deg' }] }} /><T>{tr(lang, 'moreLangs')}</T></B>
+          {more && NAMES.filter(([, key]) => key !== mine).map(([, key, language]) => (
+            <Field key={key} label={`${t(lang, 'name')} (${t(lang, language)}) · ${t(lang, 'optional')}`} ltr={key === 'nameEn'} maxLength={200} value={v[key]} onChange={(x) => set({ [key]: x })} />
           ))}
           <SwitchLine label={t(lang, 'isBookable')} on={v.isBookable} onChange={(isBookable) => set({ isBookable })} />
           <Grid n={2} gap={12}>

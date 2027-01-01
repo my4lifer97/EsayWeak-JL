@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Redirect, type Href } from 'expo-router'
 import { apiError } from '../lib/apiError'
 import { useCustomerAuth } from '../lib/customerAuth'
@@ -25,7 +25,7 @@ export default function Login() {
     setBusy(true); setError('')
     try {
       const r = await requestOtp(phone, business)
-      setCode(r.devOtp ?? '')
+      setCode(r.devOtp ?? ''); setWait(30)
       setSent({ isNew: r.isNewCustomer, text: r.channel === 'whatsapp' ? tr(lang, 'otpSentWhatsApp').replace('{business}', r.businessName ?? '') : tr(lang, 'codeSent') })
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status
@@ -40,6 +40,9 @@ export default function Login() {
       go(next, true)
     } catch (err) { setError(apiError(err) ?? tr(lang, 'invalidOtp')); setBusy(false) }
   }
+  // A new code only after a while: the last one may still be on its way.
+  const [wait, setWait] = useState(0)
+  useEffect(() => { if (wait > 0) { const timer = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(timer) } }, [wait])
   const changePhone = () => { setSent(null); setCode(''); setError('') }
   return (
     <Screen head={<Head lang={lang} back={sent ? changePhone : '/'} right={<LangPill value={lang} onChange={setLang} />} />}>
@@ -62,7 +65,12 @@ export default function Login() {
           ) : <Field label={tr(lang, 'phoneNumber')} kind="tel" ltr autoComplete="tel" required autoFocus value={phone} onChange={setPhone} placeholder="050 000 0000" />}
           <Err>{error}</Err>
           <Submit disabled={busy || (sent ? code.length < 6 || (sent.isNew && (!first.trim() || !family.trim())) : !phone.trim())}>{busy ? '…' : tr(lang, sent ? 'verifyCode' : 'sendCode')}</Submit>
-          {sent ? <B c="a-btn link" onPress={changePhone}>{tr(lang, 'changePhone')}</B> : <T c="a-mu text-center"><Consent lang={lang} /></T>}
+          {sent ? (
+            <>
+              <B c="a-btn soft" disabled={busy || wait > 0} onPress={() => void sendCode()}>{wait > 0 ? tr(lang, 'codeAgainIn').replace('{n}', String(wait)) : tr(lang, 'codeAgain')}</B>
+              <B c="a-btn link" disabled={busy} onPress={changePhone}>{tr(lang, 'changePhone')}</B>
+            </>
+          ) : <T c="a-mu text-center"><Consent lang={lang} /></T>}
         </V>
       </Form>
     </Screen>

@@ -41,7 +41,6 @@ export default function Today() {
         {known && <T c="a-mu mt-1">{today.length === 1 ? tr(lang, 'oneToday') : `${today.length} ${tr(lang, 'apptsToday')}`}</T>}
         <V c="flex justify-center gap-2 mt-4">
           <Reach main icon="plus" label={tr(lang, 'qNew')} onPress={() => setAdding(true)} />
-          <Reach icon="clock" label={tr(lang, 'hoursT')} onPress={() => go('/admin/schedule')} />
           <Reach icon="list" label={tr(lang, 'appointments')} onPress={() => go('/admin/appointments')} />
           <Reach icon="share" label={tr(lang, 'qShare')} onPress={() => shareLink(lang, websiteUrl(user?.slug), name)} />
         </V>

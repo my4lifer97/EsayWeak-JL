@@ -14,16 +14,16 @@ export default function Home() {
   const { user } = useCustomerAuth()
   const { lang, setLang } = useAppLang('customer')
   const go = useGo()
-  const { next, places, isLoading, failed, retry } = useMyPlaces()
+  const { next, places, mine, isLoading, failed, retry } = useMyPlaces()
   const { focused } = useEnv(), { seen, watch } = useSeen(), [muted, setMuted] = useState(true)
   const feed = useFeed(), ready = !isLoading && !failed
   // A post shared meanwhile moves the pages, so one can come twice.
   const posts = [...new Map((feed.data?.pages.flat() ?? []).map((p) => [p.id, p])).values()]
   const more = () => { if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage() }
-  const full = useFull({ posts, who: (p) => ({ slug: p.businessSlug, name: p.businessName, logo: p.logo }), lang, onName: (p) => go(`/${p.businessSlug}`), onMore: more })
+  const full = useFull({ posts, who: (p) => ({ slug: p.businessSlug, name: p.businessName, logo: p.logo }), lang, onName: (p) => go(`/${p.businessSlug}`), onBook: (p) => go(`/${p.businessSlug}/book`), onMore: more })
   const list = listOf<FeedPost>({
     data: ready ? posts : [], id: (p) => p.id, extraData: [seen, muted, focused, lang, full.key], ...watch,
-    item: (p) => <PostCard post={p} slug={p.businessSlug} name={p.businessName} logo={p.logo} lang={lang} on={focused && seen === p.id} muted={muted} onMute={() => setMuted(!muted)} onName={() => go(`/${p.businessSlug}`)} full={full} />,
+    item: (p) => <PostCard post={p} slug={p.businessSlug} name={p.businessName} logo={p.logo} lang={lang} on={focused && seen === p.id} muted={muted} onMute={() => setMuted(!muted)} onName={() => go(`/${p.businessSlug}`)} onBook={() => go(`/${p.businessSlug}/book`)} full={full} />,
     onEndReached: more,
     foot: feed.isFetchingNextPage ? <Loading pad lang={lang} /> : null,
   })
@@ -52,7 +52,7 @@ export default function Home() {
         <PushOffer side="customer" lang={lang} />
         {isLoading ? <Loading lang={lang} /> : failed ? <LoadFailed lang={lang} onRetry={retry} /> : (
           <>
-            {places.length > 0 && <V c="gap-3"><H2>{tr(lang, 'places')}</H2><PlaceRow places={places} /></V>}
+            {mine.length > 0 && <V c="gap-3"><H2>{tr(lang, 'myBiz')}</H2><PlaceRow places={mine} /></V>}
             <H2>{tr(lang, 'feedT')}</H2>
             {feed.isLoading ? <Loading lang={lang} /> : feed.isLoadingError ? <LoadFailed lang={lang} onRetry={() => void feed.refetch()} /> : posts.length === 0 && (
               <V c="a-card gap-3.5"><T>{tr(lang, 'feedNone')}</T><B c="a-btn soft" onPress={() => go('/browse?tab=other')}>{tr(lang, 'findPlace')}</B></V>

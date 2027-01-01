@@ -71,7 +71,7 @@ export function typeLabel(types: BusinessType[] | undefined, key: string | null 
   return type && (lang === 'AR' ? type.displayNameAr : lang === 'HE' ? type.displayNameHe : type.displayNameEn)
 }
 
-export type MyPlace = { slug: string; name: string; logo?: string | null; last?: Appointment }
+export type MyPlace = { slug: string; name: string; logo?: string | null; last?: Appointment; followed?: boolean }
 
 // The customer's own businesses: the one they booked with last comes first, then the one before it, then the ones they only follow.
 export function useMyPlaces() {
@@ -86,8 +86,11 @@ export function useMyPlaces() {
   // Not where they can no longer book: closed for bookings, or closed to this customer.
   for (const a of booked) if (a.canBook !== false && !places.has(a.businessSlug)) places.set(a.businessSlug, { slug: a.businessSlug, name: a.businessName })
   for (const p of places.values()) p.last = past.find((a) => a.businessSlug === p.slug)
-  for (const b of followed.data ?? []) places.set(b.slug, { ...places.get(b.slug), slug: b.slug, name: b.name, logo: b.logo })
+  for (const b of followed.data ?? []) places.set(b.slug, { ...places.get(b.slug), slug: b.slug, name: b.name, logo: b.logo, followed: true })
   return {
+    // "My businesses" everywhere: the followed ones only, as on Businesses (booking follows by itself). Quick book also offers
+    // those booked before and no longer followed.
+    mine: [...places.values()].filter((p) => p.followed),
     // Not one the customer has asked to cancel. It stays in My bookings until the owner answers.
     next: open.find((a) => a.status === 'CONFIRMED'), places: [...places.values()], isLoading: all.isLoading || followed.isLoading, failed: all.isLoadingError || followed.isLoadingError,
     retry: () => { void all.refetch(); void followed.refetch() },
@@ -96,3 +99,17 @@ export function useMyPlaces() {
 
 // Asked to cancel counts as still coming up until its day is over: the owner hasn't answered yet.
 export const isOpen = (a: Appointment) => a.status === 'CONFIRMED' || (a.status === 'CANCELLATION_PENDING' && a.date.slice(0, 10) >= localToday())
+
+// The first free time for a service, looked for day by day among the next open days.
+const DAYS_AHEAD = 14
+export const useFirstFree = (b: Business | undefined, itemId: string | undefined) => useQuery({
+  queryKey: ['book-day', b?.slug, itemId, 'first'], enabled: !!b && !!itemId && !!b.openDates?.length,
+  queryFn: async () => {
+    for (const date of b!.openDates!.slice(0, DAYS_AHEAD)) {
+      const { slots } = await get<{ slots: { start: string; available: boolean }[] }>(`/${b!.slug}/availability/full?date=${date}&itemId=${itemId}`)()
+      const free = slots.find((s) => s.available)
+      if (free) return { date, time: free.start }
+    }
+    return null
+  },
+})

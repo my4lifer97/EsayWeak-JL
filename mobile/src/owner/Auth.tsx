@@ -154,14 +154,15 @@ export function SetPassword() {
   )
 }
 
-const ENGLISH = /^[A-Za-z][A-Za-z '-]*$/
+// Any language. The server has the last word.
+const isName = (v: string) => !!v.trim() && !/[\d<>@/]/.test(v)
 
-// The website's account request, asked in three short steps instead of one long form.
+// The website's account request, asked in two short steps instead of one long form.
 export function RequestAccount() {
   const { lang } = useAppLang('owner')
   const go = useGo(), C = useColors()
   const [step, setStep] = useState(1)
-  const [v, setV] = useState({ first: '', family: '', email: '', code: '', phone: '', business: '', typeId: '', about: '', needs: '' })
+  const [v, setV] = useState({ first: '', family: '', email: '', code: '', phone: '', business: '', typeId: '', about: '' })
   const [sentTo, setSentTo] = useState(''), [agreed, setAgreed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const { data: types } = useQuery<BusinessType[]>({ queryKey: ['business-types'], queryFn: () => api.get('/business-types').then((r) => r.data) })
   const bind = (k: keyof typeof v) => ({ value: v[k], onChange: (x: string) => { setV((now) => ({ ...now, [k]: x })); setError('') } })
@@ -181,48 +182,47 @@ export function RequestAccount() {
   function problem(): AnyKey | null {
     if (step === 1) {
       const digits = toAsciiDigits(v.phone).replace(/\D/g, '').length
-      if (!ENGLISH.test(v.first.trim()) || !ENGLISH.test(v.family.trim())) return 'reqNamesEnglish'
+      if (!isName(v.first) || !isName(v.family)) return 'reqNames'
       if (!waiting) return 'reqVerifyEmailFirst'
       if (v.code.length !== 6) return 'reqEnterCode'
       if (digits < 7 || digits > 15) return 'reqPhoneInvalid'
     }
     if (step === 2 && !v.typeId) return 'reqChooseType'
-    if (step === 3 && !agreed) return 'consentRequired'
+    if (step === 2 && !agreed) return 'consentRequired'
     return null
   }
   async function next() {
     const p = problem()
     if (p) { setError(tr(lang, p)); return }
     setError('')
-    if (step < 3) { setStep(step + 1); return }
+    if (step < 2) { setStep(step + 1); return }
     setBusy(true)
     try {
       await api.post('/business-owner-requests', {
         businessName: v.business, ownerFirstName: v.first.trim(), ownerFamilyName: v.family.trim(), email, phone: v.phone, businessTypeId: v.typeId,
-        businessDescription: v.about || null, systemNeeds: v.needs || null, code: v.code, acceptedTerms: agreed,
+        businessDescription: v.about || null, code: v.code, acceptedTerms: agreed,
       })
-      setStep(4)
+      setStep(3)
     } catch (err) {
       const r = failure(err)
       setError(r?.status === 409 ? tr(lang, 'reqAlreadyPending') : r?.data?.error ?? tr(lang, 'reqSubmitFailed'))
     } finally { setBusy(false) }
   }
-  if (step === 4) return (
+  if (step === 3) return (
     <Shell back="/" icon="check" title="reqSubmittedTitle" sub={tr(lang, 'reqSubmittedBody')} onSubmit={() => go('/admin/login', true)}>
       <Submit>{tr(lang, 'authSignIn')}</Submit>
     </Shell>
   )
   return (
     <Form key={step} lang={lang} onSubmit={() => void next()}>
-      <Screen key={step} head={<Head lang={lang} back={step > 1 ? () => { setStep(step - 1); setError('') } : '/admin/login'} title={tr(lang, step === 1 ? 'reqOwner' : step === 2 ? 'reqBusiness' : 'reqTitle')} right={<T c="a-mu">{ltr(`${step} / 3`)}</T>} />}>
-        <View accessible aria-label={tr(lang, 'step').replace('{a}', String(step)).replace('{b}', '3')} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 20, paddingBottom: 16 }}>{[1, 2, 3].map((n) => <View key={n} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: n <= step ? C.accent : C.up }} />)}</View>
+      <Screen key={step} head={<Head lang={lang} back={step > 1 ? () => { setStep(step - 1); setError('') } : '/admin/login'} title={tr(lang, step === 1 ? 'reqOwner' : 'reqBusiness')} right={<T c="a-mu">{ltr(`${step} / 2`)}</T>} />}>
+        <View accessible aria-label={tr(lang, 'step').replace('{a}', String(step)).replace('{b}', '2')} style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 20, paddingBottom: 16 }}>{[1, 2].map((n) => <View key={n} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: n <= step ? C.accent : C.up }} />)}</View>
         <Body>
           {step === 1 && <>
             <Grid n={2} gap={10}>
-              <Field label={tr(lang, 'reqFirstName')} required ltr autoComplete="given-name" {...bind('first')} />
-              <Field label={tr(lang, 'reqFamilyName')} required ltr autoComplete="family-name" {...bind('family')} />
+              <Field label={tr(lang, 'reqFirstName')} required autoComplete="given-name" {...bind('first')} />
+              <Field label={tr(lang, 'reqFamilyName')} required autoComplete="family-name" {...bind('family')} />
             </Grid>
-            <T c="a-mu px-1">{tr(lang, 'reqEnglishNamesHint')}</T>
             <Field label={tr(lang, 'reqEmail')} kind="email" ltr required autoComplete="email" {...bind('email')} />
             <B c="a-btn soft" disabled={busy || !/^\S+@\S+\.\S+$/.test(email)} onPress={() => void sendCode()}>{tr(lang, waiting ? 'reqResend' : 'reqSendCode')}</B>
             {waiting && <><CodeField lang={lang} {...bind('code')} /><T c="a-mu px-1">{tr(lang, 'reqCheckSpam')}</T></>}
@@ -232,13 +232,10 @@ export function RequestAccount() {
             <Field label={tr(lang, 'reqBusinessName')} required {...bind('business')} />
             <Select label={tr(lang, 'category')} prompt={tr(lang, 'authBusinessType')} required options={(types ?? []).map((x) => ({ value: x.id, label: typeLabel(types, x.key, lang) ?? x.key }))} {...bind('typeId')} />
             <Area label={tr(lang, 'reqDescription')} {...bind('about')} />
-          </>}
-          {step === 3 && <>
-            <Area label={tr(lang, 'reqSystemNeeds')} {...bind('needs')} />
             <V c="a-card"><Tick label={tr(lang, 'consentRequired')} on={agreed} onChange={(on) => { setAgreed(on); setError('') }}><T c="text-[15px]"><Consent lang={lang} agree /></T></Tick></V>
           </>}
           <Err>{error}</Err>
-          <Submit disabled={busy}>{busy ? '…' : tr(lang, step < 3 ? 'cont' : 'reqSubmit')}</Submit>
+          <Submit disabled={busy}>{busy ? '…' : tr(lang, step < 2 ? 'cont' : 'reqSubmit')}</Submit>
         </Body>
       </Screen>
     </Form>

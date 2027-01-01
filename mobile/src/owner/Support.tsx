@@ -31,7 +31,7 @@ export default function Support() {
     } catch (err) { setError(apiError(err) ?? t(lang, 'supportSendFailed')) } finally { setBusy(false) }
   }
   return (
-    <Screen head={<Head lang={lang} back="/admin/business" title={t(lang, 'navSupport')} />}>
+    <Screen head={<Head lang={lang} back="/admin/settings" title={t(lang, 'navSupport')} />}>
       <Body>
         <T c="a-mu">{t(lang, 'supportIntro')}</T>
         <V c="a-card gap-3.5">

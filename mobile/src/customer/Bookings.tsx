@@ -9,6 +9,7 @@ import { itemName } from '../lib/i18n'
 import { Area, B, Body, Chips, Count, Head, Icon, LoadFailed, Loading, ltr, Menu, Nothing, Photo, Quiet, Row, Screen, Search, Sheet, T, toast, useColors, useGo, usePut, useQ, V, type At } from '../kit/ui'
 import { tr } from '../strings'
 import { dots } from '../util'
+import { AddToCalendar } from './AddToCalendar'
 import { isOpen, useBookings, useBusiness, useBusinesses, type Appointment } from './data'
 import { search } from './findBusiness'
 import { DayPick, Ticket, Times, when } from './parts'
@@ -152,6 +153,7 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
         {confirmed && appt.canBook !== false && <Row icon="cal" title={tr(lang, 'rescheduleAppointment')} onPress={() => setSheet('move')} />}
         {appt.takesMessages !== false && <Row icon="chat" title={tr(lang, 'message')} onPress={() => go(`/account/chats/${appt.businessSlug}`)} />}
         {b && hasPlace(b) && <Row icon="pin" title={tr(lang, 'directions')} onPress={setWays} />}
+        {confirmed && <AddToCalendar row date={appt.date} start={appt.startTime} end={appt.endTime} item={appt.item} business={appt.businessName} place={[b?.addressLine, b?.city].filter(Boolean).join(', ')} lang={lang} />}
       </V>
       {ways && b && <Menu at={ways} label={tr(lang, 'directions')} onClose={() => setWays(null)} items={waysTo(b)} />}
       {confirmed ? (

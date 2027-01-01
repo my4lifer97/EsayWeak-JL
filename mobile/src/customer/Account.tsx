@@ -4,7 +4,7 @@ import { apiError } from '../lib/apiError'
 import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { itemName } from '../lib/i18n'
-import { Avatar, B, BackBtn, Body, Count, Head, LangMenu, LangPill, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, Seg, Sheet, T, ThemeBtn, toast, useAppLang, useBack, useColors, useEnv, useGo, useQ, useStartOver, V, Menu, Pop, type At, Icon } from '../kit/ui'
+import { Avatar, B, BackBtn, Body, Count, Head, LangPill, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, Seg, Sheet, T, ThemeBtn, toast, useAppLang, useBack, useColors, useEnv, useGo, useQ, useStartOver, V, Menu, Pop, type At, Icon } from '../kit/ui'
 import Chat, { ChatList } from '../shared/Chat'
 import { useDraft } from '../lib/drafts'
 import { tr } from '../strings'
@@ -13,7 +13,7 @@ import { forgetPush } from '../lib/push'
 import { PushSwitch } from '../shared/Push'
 import { Hours, Place } from './Business'
 import { isOpen, useBookings, useBusiness, useChats, useFollowed } from './data'
-import { BusinessLines, when } from './parts'
+import { when } from './parts'
 import { meta } from './Storefront'
 
 export function Chats() {
@@ -47,7 +47,6 @@ export function Me() {
   const go = useGo(), over = useStartOver(), C = useColors(), { sat } = useEnv()
   const { data: followed } = useFollowed()
   const back = useBack('/account/home')
-  const [at, setAt] = useState<At | null>(null)
   const signOut = async () => { await forgetPush('customer'); rememberSide(null); over('/', logout) }
   return (
     <Screen>
@@ -57,35 +56,15 @@ export function Me() {
       </LinearGradient>
       <Body>
         <V c="a-rows">
-          <Row icon="cal" title={tr(lang, 'myBookingsTitle')} sub={tr(lang, 'subBook')} onPress={() => go('/account/bookings')} />
-          <Row icon="heart" tile={C.pink} title={tr(lang, 'followedBusinesses')} sub={tr(lang, 'subFollow')} end={followed?.length || ''} onPress={() => go('/account/following')} />
+          <Row icon="heart" tile={C.pink} title={tr(lang, 'myBiz')} sub={tr(lang, 'subFollow')} end={followed?.length || ''} onPress={() => go('/browse?tab=mine')} />
         </V>
         <PushSwitch side="customer" lang={lang} />
         <V c="a-rows">
-          <Row icon="globe" tile={C.green} title={tr(lang, 'language')} sub={tr(lang, 'subLang')} onPress={setAt} />
           <Row icon="shop" title={tr(lang, 'ownQ')} sub={tr(lang, 'ownSub')} onPress={() => go('/admin/dashboard')} />
-          <Row icon="doc" tile={C.blue} title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onPress={() => go(`/terms?lang=${lang}`)} />
-          <Row icon="lock" tile={C.pink} title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
-          <Row icon="help" tile={C.gold} title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
+          <Row icon="doc" tile={C.blue} title={tr(lang, 'legalT')} onPress={() => go('/account/legal')} />
           <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
           {/* The person asked for no "Delete my account" here (2026-12-30). /account/delete still works; Apple wants a way to it in the app before the App Store. */}
         </V>
-      </Body>
-      {at && <LangMenu at={at} value={lang} onChange={setLang} onClose={() => setAt(null)} />}
-    </Screen>
-  )
-}
-
-export function Following() {
-  const { language: lang } = useCustomerAuth()
-  const go = useGo()
-  const { data = [], isLoading, isLoadingError, refetch } = useFollowed()
-  return (
-    <Screen head={<Head lang={lang} back="/account/me" title={tr(lang, 'followedBusinesses')} />}>
-      <Body>
-        {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
-          : data.length === 0 ? <Nothing icon="heart" title={tr(lang, 'noFollowedYet')} action={<B c="a-btn" onPress={() => go('/browse?tab=other')}>{tr(lang, 'findPlace')}</B>} />
-          : <BusinessLines lang={lang} rows={data.map((b) => ({ b: { ...b, isFollowed: true } }))} />}
       </Body>
     </Screen>
   )

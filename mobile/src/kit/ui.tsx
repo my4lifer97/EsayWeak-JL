@@ -17,7 +17,7 @@ import Icon, { type IconName } from './icons'
 import { useBack } from './nav'
 import type { At, Scroller, Typing } from './refs'
 import { Lift } from './keyboard'
-import { Menu, toast, useConfirmDialog, useFieldInView } from './overlay'
+import { isStill, Menu, toast, useConfirmDialog, useFieldInView } from './overlay'
 import { fade, useColors, useTheme } from './theme'
 
 export { B, bdi, Grid, ltr, T, V } from './box'
@@ -320,6 +320,7 @@ export function Loading({ lang, pad }: { lang: string; pad?: boolean }) {
   const C = useColors()
   const [at] = useState(() => new Animated.Value(1))
   useEffect(() => {
+    if (isStill()) return
     const beat = Animated.loop(Animated.sequence([0.5, 1].map((toValue) => Animated.timing(at, { toValue, duration: 1200, useNativeDriver: true }))))
     beat.start()
     return () => beat.stop()

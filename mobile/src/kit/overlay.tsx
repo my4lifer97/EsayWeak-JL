@@ -57,6 +57,8 @@ export function OverlayHost() {
 }
 
 let still = false
+// The phone asks for less movement.
+export const isStill = () => still
 void AccessibilityInfo.isReduceMotionEnabled().then((v) => { still = v }).catch(() => {})
 function useRise() {
   const [at] = useState(() => new Animated.Value(still ? 1 : 0))

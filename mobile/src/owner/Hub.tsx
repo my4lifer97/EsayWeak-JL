@@ -1,6 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { addDays, format } from 'date-fns'
 import { useAuth } from '../lib/auth'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { itemName } from '../lib/i18n'
@@ -13,7 +12,7 @@ import { Reach, ServiceRow, Stat } from '../customer/Storefront'
 import { useFilePick } from '../shared/files'
 import { tr, type AnyKey } from '../strings'
 import { dots, rememberSide } from '../util'
-import { useCustomers, useRange, useSchedule, useServices, useSettings, type Settings } from './data'
+import { useCustomers, useSchedule, useServices, useSettings, type Settings } from './data'
 import { InstaField, WhatsField } from './PageLinks'
 import { websiteUrl } from './parts'
 import PlaceFields from './PlaceFields'
@@ -54,9 +53,7 @@ export default function Hub() {
     </View>
   )
   return (
-    <Screen tabbed scroll={box} sticky={[1]} head={<Head lang={lang} title={name} right={<>
-      <B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => { showIn(lang); go(`/${user?.slug ?? ''}`) }}><Icon n="eye" /></B>
-      <B c="a-ic round" label={tr(lang, 'settings')} onPress={() => go('/admin/settings')}><Icon n="gear" /></B></>} />}>
+    <Screen tabbed scroll={box} sticky={[1]} head={<Head lang={lang} title={name} right={<B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => { showIn(lang); go(`/${user?.slug ?? ''}`) }}><Icon n="eye" /></B>} />}>
       <V c="gap-4 px-5">
         {/* No button until the server knows cover photos. */}
         {s?.coverPhoto === undefined ? <Cover type={b?.businessTypeKey} /> : (
@@ -86,10 +83,7 @@ export default function Hub() {
         </View>
         <V c="gap-2.5">
           <B c="a-btn lg" onPress={post}><Icon n="plus" s={20} />{tr(lang, 'newPost')}</B>
-          <V c="flex gap-2.5">
-            <B c="a-btn soft flex-1" onPress={() => go('/admin/settings/info')}><Icon n="edit" s={18} />{tr(lang, 'editPage')}</B>
-            <B c="a-btn soft flex-1" onPress={() => shareLink(lang, websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>
-          </V>
+          <B c="a-btn soft" onPress={() => shareLink(lang, websiteUrl(user?.slug), name)}><Icon n="share" s={18} />{tr(lang, 'sharePage')}</B>
         </V>
         {s && <V c="flex justify-center gap-6">{reach('whats', 'WhatsApp', !!s.publicWhatsApp, 'whats')}{reach('insta', 'Instagram', !!s.instagram, 'insta')}{reach('pin', tr(lang, 'locationT'), placed, 'place')}</V>}
         {s && tab !== 'tools' && <Guide s={s} placed={placed} posted={posts && posts.length > 0} lang={lang} onEdit={setEdit} onPost={post} onLogo={pickLogo} />}
@@ -184,17 +178,13 @@ function ServicesTab({ lang, type }: { lang: string; type?: string | null }) {
 
 function Tools({ lang }: { lang: string }) {
   const go = useGo(), C = useColors()
-  const now = new Date(), start = addDays(now, -now.getDay())
   const { data: customers } = useCustomers()
-  const { data: week } = useRange(format(start, 'yyyy-MM-dd'), format(addDays(start, 6), 'yyyy-MM-dd'))
   const tools: { icon: IconName; tile?: string; title: AnyKey; sub: AnyKey; end?: ReactNode; to: string }[] = [
-    { icon: 'list', title: 'appointments', sub: 'subAppt', end: week && `${week.length} ${tr(lang, 'nWeek')}`, to: '/admin/appointments' },
     { icon: 'user', tile: C.green, title: 'custs', sub: 'subCust', end: customers?.length || undefined, to: '/admin/customers' },
     { icon: 'clock', tile: C.blue, title: 'hoursT', sub: 'subSched', to: '/admin/schedule' },
     { icon: 'repeat', tile: C.pink, title: 'calLegendRecurring', sub: 'subRec', to: '/admin/recurring' },
     { icon: 'star', tile: C.gold, title: 'reviews', sub: 'subRev', to: '/admin/reviews' },
     { icon: 'gear', title: 'settings', sub: 'subSet', to: '/admin/settings' },
-    { icon: 'help', tile: C.blue, title: 'navSupport', sub: 'subSup', to: '/admin/support' },
   ]
   return (
     <V c="a-rows">

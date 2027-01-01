@@ -6,7 +6,7 @@ import { apiError } from '../lib/apiError'
 import { useAuth } from '../lib/auth'
 import { dateLocale } from '../lib/dateLocale'
 import { isIPhoneApp, openExternal } from '../lib/native'
-import { Area, Avatar, B, Body, DarkRow, Err, Field, Form as Checked, H2, Head, Icon, LangSeg, LoadFailed, Loading, ltr, Row, Screen, Submit, T, toast, Toggle, useColors, useGo, useStartOver, useUnsaved, V } from '../kit/ui'
+import { Avatar, B, Body, DarkRow, Err, Field, Form as Checked, H2, Head, Icon, LangSeg, LoadFailed, Loading, ltr, Row, Screen, Submit, T, toast, Toggle, useColors, useGo, useStartOver, useUnsaved, V } from '../kit/ui'
 import { useFilePick } from '../shared/files'
 import { tr, type AnyKey } from '../strings'
 import { rememberSide } from '../util'
@@ -14,8 +14,6 @@ import { forgetPush } from '../lib/push'
 import { PushSwitch } from '../shared/Push'
 import ContactCode from './ContactCode'
 import { useSettings, type Settings } from './data'
-import { InstaField, WhatsField } from './PageLinks'
-import PlaceFields from './PlaceFields'
 import { useLogo, useOwnerLanguage, useSaveSettings } from './saving'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
@@ -53,9 +51,7 @@ export function SettingsMenu() {
         <V c="a-rows"><DarkRow lang={lang} /></V>
         <V c="a-rows">
           <Row icon="help" tile={C.blue} title={tr(lang, 'navSupport')} sub={tr(lang, 'subSup')} onPress={() => go('/admin/support')} />
-          <Row icon="doc" title={tr(lang, 'legalTerms')} sub={tr(lang, 'subTerms')} onPress={() => go(`/terms?lang=${lang}`)} />
-          <Row icon="lock" tile={C.pink} title={tr(lang, 'legalPrivacy')} sub={tr(lang, 'subPriv')} onPress={() => go(`/privacy?lang=${lang}`)} />
-          <Row icon="help" tile={C.gold} title={tr(lang, 'legalAccessibility')} sub={tr(lang, 'subAcc')} onPress={() => go(`/accessibility?lang=${lang}`)} />
+          <Row icon="doc" title={tr(lang, 'legalT')} onPress={() => go('/admin/settings/legal')} />
           <Row icon="out" tile={C.red} title={tr(lang, 'signOut')} sub={tr(lang, 'subOut')} onPress={() => void signOut()} />
         </V>
       </Body>
@@ -87,7 +83,7 @@ function Form({ title, children }: { title: AnyKey; children: (v: Settings, set:
 }
 
 export function InfoSettings() {
-  const { language } = useAuth()
+  const { language } = useAuth(), go = useGo()
   const { save: logo, busy } = useLogo(language)
   const [pick, picker] = useFilePick(language, (f) => void logo(f))
   return (
@@ -100,22 +96,10 @@ export function InfoSettings() {
         <V c="a-card gap-3.5">
           <Field label={tr(lang, 'businessName')} required value={v.name} onChange={(name) => set({ name })} />
           <Field label={tr(lang, 'phone')} kind="tel" ltr value={v.phone ?? ''} onChange={(phone) => set({ phone })} />
-          <Area label={tr(lang, 'description')} value={v.description ?? ''} placeholder={tr(lang, 'descriptionPlaceholder')} onChange={(description) => set({ description })} />
         </V>
-        <H2>{tr(lang, 'locationT')}</H2>
-        <V c="a-card gap-3.5">
-          <PlaceFields v={v} set={set} lang={lang} />
-        </V>
-        {v.instagram !== undefined && (
-          <>
-            <H2>{tr(lang, 'buttonsT')}</H2>
-            <V c="a-card gap-3.5">
-              <WhatsField lang={lang} value={v.publicWhatsApp} onChange={(publicWhatsApp) => set({ publicWhatsApp })} />
-              <InstaField lang={lang} value={v.instagram} onChange={(instagram) => set({ instagram })} />
-            </V>
-          </>
-        )}
         <Switch title={tr(lang, 'listInDirectory')} sub={tr(lang, 'listInDirectoryHint')} on={v.isListed} onChange={(isListed) => set({ isListed })} />
+        {/* Everything else of the page is changed in one place, by tapping it there. */}
+        <Row icon="shop" title={tr(lang, 'restT')} sub={tr(lang, 'restS')} onPress={() => go('/admin/business')} />
       </>
     )}</Form>
   )
@@ -163,29 +147,40 @@ export function BookingSettings() {
   )
 }
 
-// Where one kind of news reaches the owner besides the app: their WhatsApp, their email.
+// Where news reaches the owner outside the app: one WhatsApp number and one email for everything, and a switch for each kind of
+// news. The server keeps a number and an email for each kind, so both are written together.
 type Way = 'cancelApproval' | 'inquiry'
-function Ways({ way, v, set, lang, saved }: { way: Way; v: Settings; set: (c: Partial<Settings>) => void; lang: string; saved: Settings }) {
-  const other: Way = way === 'inquiry' ? 'cancelApproval' : 'inquiry'
-  const viaWa = `${way}NotifyViaWhatsApp` as const, wa = `${way}WhatsAppNumber` as const, viaMail = `${way}NotifyViaEmail` as const, mail = `${way}Email` as const
+type Part = { v: Settings; set: (c: Partial<Settings>) => void; lang: string }
+function Ways({ way, v, set, lang }: Part & { way: Way }) {
+  const viaWa = `${way}NotifyViaWhatsApp` as const, viaMail = `${way}NotifyViaEmail` as const
   return (
     <>
       <Switch title={tr(lang, 'inquiryNotifyViaWhatsApp')} on={v[viaWa]} onChange={(on) => set({ [viaWa]: on })} />
-      {v[viaWa] && (
-        <V c="a-card">
-          <Field label={tr(lang, 'myWa')} kind="tel" ltr placeholder={v.phone ?? ''} value={v[wa] ?? ''} onChange={(x) => set({ [wa]: x })} />
-          {v.contactCodes && <ContactCode lang={lang} kind="phone" value={v[wa] || v.phone} known={[saved[wa], saved[`${other}WhatsAppNumber`], saved[viaWa] && !saved[wa] ? saved.phone : null]} />}
-        </V>
-      )}
       <Switch title={tr(lang, 'inquiryNotifyViaEmail')} on={v[viaMail]} onChange={(on) => set({ [viaMail]: on })} />
-      {v[viaMail] && (
-        <V c="a-card">
-          <Field label={tr(lang, 'authEmail')} kind="email" ltr placeholder={v.ownerEmail} value={v[mail] ?? ''} onChange={(x) => set({ [mail]: x })} />
-          {v.contactCodes && <ContactCode lang={lang} kind="email" value={v[mail]} known={[saved[mail], saved[`${other}Email`], saved.ownerEmail]} />}
-        </V>
-      )}
+    </>
+  )
+}
+function Contacts({ v, set, lang, saved }: Part & { saved: Settings }) {
+  const wa = v.cancelApprovalWhatsAppNumber || v.inquiryWhatsAppNumber || '', mail = v.cancelApprovalEmail || v.inquiryEmail || ''
+  const onWa = (s: Settings) => s.cancelApprovalNotifyViaWhatsApp || s.inquiryNotifyViaWhatsApp
+  // Two different ones from before there was one place for both: the second one is told until a new one is typed.
+  const second = (a: string | null, b: string | null, usual: string | null) => (a || '') !== (b || '') && <T c="a-mu mt-2">{tr(lang, 'alsoTo')} {ltr((a && b) || usual || '')}</T>
+  return (
+    <>
+      <V c="a-card gap-3.5">
+        <View>
+          <Field label={tr(lang, 'myWa')} kind="tel" ltr placeholder={v.phone ?? ''} value={wa} onChange={(x) => set({ cancelApprovalWhatsAppNumber: x, inquiryWhatsAppNumber: x })} />
+          {second(v.cancelApprovalWhatsAppNumber, v.inquiryWhatsAppNumber, v.phone)}
+          {v.contactCodes && <ContactCode lang={lang} kind="phone" value={wa || (onWa(v) ? v.phone : '')} known={[saved.cancelApprovalWhatsAppNumber, saved.inquiryWhatsAppNumber, onWa(saved) ? saved.phone : null]} />}
+        </View>
+        <View>
+          <Field label={tr(lang, 'authEmail')} kind="email" ltr placeholder={v.ownerEmail} value={mail} onChange={(x) => set({ cancelApprovalEmail: x, inquiryEmail: x })} />
+          {second(v.cancelApprovalEmail, v.inquiryEmail, v.ownerEmail)}
+          {v.contactCodes && <ContactCode lang={lang} kind="email" value={mail} known={[saved.cancelApprovalEmail, saved.inquiryEmail, saved.ownerEmail]} />}
+        </View>
+      </V>
       <T c="a-mu">{tr(lang, 'fallbackN')}</T>
-      {v.contactCodes && (v[viaWa] || v[viaMail]) && <V c="flex items-start gap-3"><Icon n="lock" s={20} c="a-ac" /><T c="a-mu flex-1">{tr(lang, 'codeFirst')}</T></V>}
+      {v.contactCodes && <V c="flex items-start gap-3"><Icon n="lock" s={20} c="a-ac" /><T c="a-mu flex-1">{tr(lang, 'codeFirst')}</T></V>}
     </>
   )
 }
@@ -195,23 +190,28 @@ export function AlertSettings() {
     <Form title="setAl">{(v, set, lang, saved) => (
       <>
         <PushSwitch side="owner" lang={lang} />
-        <T c="a-mu">{tr(lang, 'cancelAsk')}</T>
-        <Ways way="cancelApproval" v={v} set={set} lang={lang} saved={saved} />
-        {v.whatsAppNumber && <V c="a-card"><T>{tr(lang, 'whatsappSetup')}</T><T c="a-mu mt-0.5">{ltr(v.whatsAppNumber)}</T></V>}
+        <T c="a-mu">{tr(lang, 'alsoOut')}</T>
+        <H2>{tr(lang, 'whenCancel')}</H2>
+        <Ways way="cancelApproval" v={v} set={set} lang={lang} />
         {!v.requireApprovalOnCustomerCancel && <T c="a-mu">{tr(lang, 'onlyAsk')}</T>}
         {v.requireApprovalOnCustomerCancel && !v.cancelApprovalNotifyViaWhatsApp && !v.cancelApprovalNotifyViaEmail && <Err>{tr(lang, 'cancelApprovalNoChannel')}</Err>}
+        {v.chatbotInquiryEnabled && <><H2>{tr(lang, 'chatTell')}</H2><Ways way="inquiry" v={v} set={set} lang={lang} /></>}
+        <H2>{tr(lang, 'whereTo')}</H2>
+        <Contacts v={v} set={set} lang={lang} saved={saved} />
+        {v.whatsAppNumber && <V c="a-card"><T>{tr(lang, 'whatsappSetup')}</T><T c="a-mu mt-0.5">{ltr(v.whatsAppNumber)}</T></V>}
       </>
     )}</Form>
   )
 }
 
-// May customers write, and where the owner hears of it: the website's Chats settings.
+// May customers write. Where the owner hears of it is with all the other alerts.
 export function ChatSettings() {
+  const go = useGo()
   return (
-    <Form title="chatSet">{(v, set, lang, saved) => (
+    <Form title="chatSet">{(v, set, lang) => (
       <>
         <Switch title={tr(lang, 'chatOn')} sub={tr(lang, v.chatbotInquiryEnabled ? 'chatOnS' : 'chatOffS')} on={v.chatbotInquiryEnabled} onChange={(on) => set({ chatbotInquiryEnabled: on })} />
-        {v.chatbotInquiryEnabled && <><H2>{tr(lang, 'chatTell')}</H2><Ways way="inquiry" v={v} set={set} lang={lang} saved={saved} /></>}
+        {v.chatbotInquiryEnabled && <Row icon="bell" title={tr(lang, 'setAl')} sub={tr(lang, 'cancelsBy')} onPress={() => go('/admin/settings/alerts')} />}
       </>
     )}</Form>
   )
@@ -219,7 +219,6 @@ export function ChatSettings() {
 
 export function PlanSettings() {
   const { language: lang } = useAuth()
-  const go = useGo()
   const { data: s, isLoading, refetch } = useSettings()
   const [busy, setBusy] = useState(false)
   async function pay() {
@@ -237,7 +236,6 @@ export function PlanSettings() {
           <V c="a-card"><T c="text-lg font-semibold">{planLabel(s, lang)}</T></V>
           {/* Apple allows no other way to pay, nor a hint of one, inside an iPhone app. */}
           {s.subscriptionStatus !== 'ACTIVE' && !isIPhoneApp() && <><B c="a-btn lg" disabled={busy} onPress={() => void pay()}>{busy ? '…' : tr(lang, 'billingSubscribeNow')}</B><T c="a-mu text-center">{tr(lang, 'subNote')}</T></>}
-          <V c="a-rows"><Row icon="help" title={tr(lang, 'navSupport')} sub={tr(lang, 'subHelp')} onPress={() => go('/admin/support')} /></V>
         </Body>
       )}
     </Screen>
