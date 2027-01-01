@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { itemName } from '../lib/i18n'
 import { call } from '../lib/native'
-import { Avatar, B, Badge, Body, Grid, H2, Head, Icon, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, StatusBadge, T, useGo, useQ, V } from '../kit/ui'
+import { Avatar, B, Badge, Body, Grid, H2, Head, Icon, LoadFailed, Loading, ltr, Nothing, Row, Screen, Search, Seg, StatusBadge, T, useGo, useQ, V } from '../kit/ui'
 import { tr } from '../strings'
 import { dayName, dots } from '../util'
 import { NewAppointment } from './BookingSheets'
@@ -52,8 +52,9 @@ export function Followers() {
   const go = useGo()
   const { data = [], isLoading, isLoadingError, refetch } = useFollowers()
   const [text, setText] = useState(''), [shown, setShown] = useState(60)
+  const [only, setOnly] = useState('all')
   const q = text.trim().toLowerCase()
-  const found = data.filter((f) => f.name.toLowerCase().includes(q))
+  const found = data.filter((f) => f.name.toLowerCase().includes(q) && (only === 'all' || f.blocked === (only === 'blocked')))
   return (
     <Screen head={<Head lang={lang} back="/admin/business" title={tr(lang, 'followersT')} />}>
       <Body>
@@ -62,7 +63,8 @@ export function Followers() {
           : (
             <>
               <Search value={text} onChange={setText} label={tr(lang, 'follFind')} lang={lang} />
-              {found.length === 0 ? <Nothing icon="search" title={tr(lang, 'noneThere')} /> : (
+              <Seg value={only} onChange={(k) => { setOnly(k); setShown(60) }} items={[['all', tr(lang, 'all')], ['open', tr(lang, 'openF')], ['blocked', tr(lang, 'blockedF')]]} />
+              {found.length === 0 ? <Nothing icon={q ? 'search' : 'user'} title={tr(lang, q ? 'custNoMatch' : only === 'blocked' ? 'noneBlocked' : 'noneThere')} /> : (
                 <V c="a-rows">
                   {found.slice(0, shown).map((f) => {
                     const who = <><Avatar name={f.name} s={46} /><V c="flex-1"><T c="font-semibold">{f.name}</T>{(f.blocked || !!f.customerId) && <T c="a-mu">{tr(lang, f.blocked ? 'blockedW' : 'customer')}</T>}</V></>
