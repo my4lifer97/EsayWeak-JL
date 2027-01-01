@@ -4,7 +4,7 @@ export type Appointment = {
   notes: string | null; status: string; cancelToken: string; takesMessages?: boolean; canBook?: boolean
   item: {
     id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null
-    photoMode?: 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'; galleryPhotos?: { id: string; url: string }[] | null
+    photoMode?: 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'; galleryPhotos?: { id: string; url: string }[] | null; photo?: string | null
   }
   photoUrl: string | null
   createdAt?: string // when it was booked; missing from an older server

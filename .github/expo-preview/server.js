@@ -13,6 +13,8 @@ D['/api/admin/schedule/preset-schedule']={schedule:{id:'ps1',presetId:'eid1',pre
 Object.assign(D['/api/admin/settings'],{contactCodes:true,publicWhatsApp:null,instagram:null,city:'חיפה',latitude:32.8,longitude:35})}
 D['/api/admin/appointments'].push({...appts[1],id:'t1',date:day(0),startTime:'16:00',endTime:'16:30',status:'CONFIRMED',pendingCancellationApproval:false,item:items[2],price:80,notes:'קצר בצדדים בבקשה'},{...appts[1],id:'t2',date:day(0),startTime:'17:30',endTime:'18:15',status:'CONFIRMED',pendingCancellationApproval:false,item:items[3],price:110,customer:{id:'c9',name:'דנה',familyName:'לוי',phone:'+972500000009'}})
 mine.push({...mine[0],id:'m1',cancelToken:'m1',date:day(2),startTime:'11:30',endTime:'12:00',status:'CONFIRMED',item:{...items[2]},takesMessages:true})
+// Pictures of services: none, drawn ones, a photo.
+;[items,info.items].forEach((l)=>l.forEach((x,i)=>x.photo=[null,'art:beard','art:scissors','/api/uploads/services/1.jpg'][i%4]))
 const posts=[0,1,2,3].map((i)=>({id:'p'+i,isVideo:false,url:'/api/uploads/posts/x/'+i+'.jpg',coverUrl:null,caption:['תספורת חדשה לחג','לפני ואחרי','המספרה בבוקר',''][i],createdAt:iso(200+i*3000),pinned:i===0,likeCount:[12,3,0,7][i],liked:i===1,commentCount:[2,0,0,1][i],commentsOpen:i!==2}))
 const feed=posts.map((p,i)=>({...p,businessSlug:i%2?'cedar':'happypaws',businessName:i%2?'Cedar Barbers':'Happy Paws',logo:null}))
 const biz=[...D['/api/businesses/followed']]
@@ -53,6 +55,7 @@ const R=[
  [/admin\/recurring$/,()=>[{id:'s1',customer:cust[1],item:items[2],dayOfWeek:2,startTime:'10:00',notes:null,isActive:true,startDate:day(-30),endDate:null,createdAt:iso(9e4),nextOccurrenceDate:day(6),recentSkips:[{date:day(-1),reason:'Blocked'}]}]],
  [/support\/tickets$/,()=>[{id:'k1',reference:'T-1042',category:'Question',subject:'איך משנים שעות?',status:'Open',createdAt:iso(3000),updatedAt:iso(200),messages:[{id:'1',fromAdmin:false,text:'איך משנים שעות?',createdAt:iso(3000)},{id:'2',fromAdmin:true,text:'בעסק שלי, שעות עבודה.',createdAt:iso(200)}]}]],
  [/quick-replies$/,()=>[{id:'q1',title:'חניה',text:'יש חניה חינם מאחורי הבניין'}]],[/system-message$/,()=>({text:'התפריט שלנו: ...'})],
+ [/admin\/ready-pictures$/,()=>[1,2,3].map((i)=>({id:'rp'+i,url:'/api/uploads/ready/'+i+'.jpg'}))],
  [/upcoming-appointments$/,()=>({count:2})],[/otp$/,()=>({devCode:'123456',sent:true})],
 ]
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.wasm':'application/wasm','.woff2':'font/woff2'}
@@ -71,6 +74,7 @@ http.createServer((req,res)=>{
   const hit=(req.method==='GET'||/near|map|otp$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:{}
   if(v===undefined){log.write('MISSING '+req.method+' '+p+'\n');res.statusCode=404;v={error:'missing'}}
   if(p==='/api/admin/settings/cover')info.coverPhoto=D['/api/admin/settings'].coverPhoto=req.method==='POST'?'/api/uploads/covers/2.jpg':null
+  const it=p.match(/^\/api\/admin\/items\/?([^/]*)(\/photo)?$/);if(it&&req.method!=='GET')v=items.find(x=>x.id===it[1])||{...items[0],id:'new'}
   let b='';req.on('data',c=>b+=c).on('end',()=>{if(req.method==='PATCH'&&p==='/api/admin/settings')Object.assign(D[p],JSON.parse(b));log.write(req.method+' '+req.url+' '+b.slice(0,400)+'\n');res.setHeader('Content-Type','application/json');res.setHeader('x-total-count',Array.isArray(v)?v.length:0);res.end(JSON.stringify(v))});return}
  let f=path.join(dir,p);if(!f.startsWith(path.resolve(dir))||!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html')
  res.setHeader('Content-Type',T[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res)
