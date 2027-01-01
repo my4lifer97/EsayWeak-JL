@@ -11,9 +11,9 @@ export type Picked = { uri: string; name: string; type: string; size?: number; v
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024 // PostMedia.MaxVideoBytes on the server
 
 // A file as a form sends it: a phone reads it from its address, a browser needs its content.
-export async function toForm(files: Record<string, Picked>, texts: Record<string, string> = {}) {
+export async function toForm(files: Record<string, Picked | Picked[]>, texts: Record<string, string> = {}) {
   const form = new FormData()
-  for (const [key, f] of Object.entries(files)) {
+  for (const [key, f] of Object.entries(files).flatMap(([k, v]) => [v].flat().map((x) => [k, x] as const))) {
     if (Platform.OS === 'web') form.append(key, await (await fetch(f.uri)).blob(), f.name)
     else form.append(key, { uri: f.uri, name: f.name, type: f.type } as unknown as Blob)
   }
@@ -35,8 +35,9 @@ export const coverOf = async (still: VideoThumbnail) => ({ ...(await jpeg(still,
 const DOCS = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'text/plain', 'text/csv', 'text/comma-separated-values', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'video/quicktime', 'image/*']
 export const MAX_AT_ONCE = 10
+export const MAX_PHOTOS = 1 // in one post; 20 (PostMedia.MaxPhotos on the server) once choosing several is seen working on an iPhone
 
-export async function choose(from: 'camera' | 'photos' | 'files', lang: string, { videos, chat }: { videos?: boolean; chat?: boolean } = {}): Promise<Picked[]> {
+export async function choose(from: 'camera' | 'photos' | 'files', lang: string, { videos, chat, many, onWork }: { videos?: boolean; chat?: boolean; many?: number; onWork?: () => void } = {}): Promise<Picked[]> {
   if (from === 'files') {
     const got = await DocumentPicker.getDocumentAsync({ type: DOCS, multiple: true })
     return Promise.all((got.assets ?? []).slice(0, MAX_AT_ONCE).map(async (f) => {
@@ -52,7 +53,7 @@ export async function choose(from: 'camera' | 'photos' | 'files', lang: string, 
   if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) { toast(tr(lang, 'noCam')); return [] }
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: videos ? ['images', 'videos'] : ['images'], quality: 1, exif: false,
-    ...(chat && from === 'photos' ? { allowsMultipleSelection: true, selectionLimit: MAX_AT_ONCE, orderedSelection: true } : {}),
+    ...((chat || (many ?? 1) > 1) && from === 'photos' ? { allowsMultipleSelection: true, selectionLimit: many ?? MAX_AT_ONCE, orderedSelection: true } : {}),
     ...(chat ? { videoMaxDuration: 60 } : {}),
     // In the form every phone can play, and small enough to send.
     videoExportPreset: chat ? ImagePicker.VideoExportPreset.H264_960x540 : ImagePicker.VideoExportPreset.H264_1280x720,
@@ -61,6 +62,7 @@ export async function choose(from: 'camera' | 'photos' | 'files', lang: string, 
   }
   const got = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options))
   const all: Picked[] = []
+  if ((got.assets?.length ?? 0) > 1) onWork?.()
   // One after another: many full-size photos at once are too much for a phone's memory.
   for (const f of got.assets ?? []) {
     if (f.type === 'video') all.push({ uri: f.uri, name: f.fileName ?? 'video.mp4', type: f.mimeType ?? (/\.mov$/i.test(f.uri) ? 'video/quicktime' : 'video/mp4'), size: f.fileSize, video: true })
@@ -71,12 +73,12 @@ export async function choose(from: 'camera' | 'photos' | 'files', lang: string, 
   return all
 }
 
-// The button that asked opens a small menu: the camera or the photos.
-export function useFilePick(lang: string, onPick: (f: Picked) => void, { videos, label, more = [] }: { videos?: boolean; label?: string; more?: MenuItem[] } = {}): [(at: At) => void, ReactNode] {
+// The button that asked opens a small menu: the camera or the photos. `many`: how many photos may be chosen at once.
+export function useFilePick(lang: string, onPick: (f: Picked, all: Picked[]) => void, { videos, many, label, more = [] }: { videos?: boolean; many?: number; label?: string; more?: MenuItem[] } = {}): [(at: At) => void, ReactNode] {
   const [at, setAt] = useState<At | null>(null)
   const run = (from: 'camera' | 'photos') => () => {
     // After the menu is gone: the phone won't open its window over one that is closing.
-    setTimeout(() => { choose(from, lang, { videos }).then(([f]) => { if (f) onPick(f) }).catch(() => toast(tr(lang, 'photoUploadError'))) }, 60)
+    setTimeout(() => { choose(from, lang, { videos, many, onWork: () => toast(tr(lang, 'photosWork')) }).then((all) => { if (all[0]) onPick(all[0], all) }).catch(() => toast(tr(lang, 'photoUploadError'))) }, 60)
   }
   return [setAt, at && (
     <Menu at={at} label={label ?? tr(lang, videos ? 'addPost' : 'uploadYourPhoto')} onClose={() => setAt(null)} items={[

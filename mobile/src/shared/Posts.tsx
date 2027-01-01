@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useEvent } from 'expo'
 import { useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
@@ -9,7 +9,7 @@ import { customerApi } from '../lib/customerApi'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { formatDay } from '../lib/dateLocale'
 import { mediaUrl } from '../lib/media'
-import { Avatar, B, BackBtn, Icon, T, toast, useColors, useEnv, useGo, V, type IconName } from '../kit/ui'
+import { Avatar, B, BackBtn, bdi, Icon, T, toast, useColors, useEnv, useGo, V, type IconName } from '../kit/ui'
 import { dirOf } from '../kit/env'
 import { shareLink } from '../kit/pickers'
 import { Portal } from '../kit/overlay'
@@ -31,7 +31,7 @@ function FirstPicture({ url }: { url: string }) {
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} pointerEvents="none" />
 }
 export function Sign({ n, start }: { n: IconName; start?: boolean }) {
-  return <V c="a-shade" s={{ position: 'absolute', top: 8, width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill /></V>
+  return <V c="a-shade" s={{ position: 'absolute', top: 8, width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill={n !== 'photos'} /></V>
 }
 
 export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: string; onOpen: (id: string) => void; first?: ReactNode }) {
@@ -43,7 +43,7 @@ export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: 
       {first && <View style={cell}>{first}</View>}
       {posts.map((p) => (
         <B key={p.id} s={cell} label={[tr(lang, p.isVideo ? 'postV' : 'postP'), p.caption].filter(Boolean).join(': ') + (p.pinned ? `, ${tr(lang, 'pinned')}` : '')} onPress={() => onOpen(p.id)}>
-          <Still post={p} />{p.pinned && <Sign n="tack" start />}{p.isVideo && <Sign n="play" />}
+          <Still post={p} />{p.pinned && <Sign n="tack" start />}{p.isVideo ? <Sign n="play" /> : !!p.moreUrls?.length && <Sign n="photos" />}
         </B>
       ))}
     </View>
@@ -105,7 +105,7 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
   return (
     <View style={{ marginBottom: 14 }}>
       <V c="flex items-center gap-3 px-4 py-3">{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
-      {p.isVideo ? <Video post={p} lang={lang} muted={muted} onMute={onMute} on={on} max={max} /> : <Media post={p} max={max} label={p.caption ?? tr(lang, 'postP')} onTwice={own || p.likeCount === undefined ? undefined : () => void like(true)} />}
+      {p.isVideo ? <Video post={p} lang={lang} muted={muted} onMute={onMute} on={on} max={max} /> : <Photos post={p} max={max} lang={lang} onTwice={own || p.likeCount === undefined ? undefined : () => void like(true)} />}
       {p.likeCount !== undefined && (
         <V c="flex items-center gap-5 px-4 pt-1">
           {own ? <V c="flex items-center gap-1.5 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[15px]">{likes}</T></V>
@@ -113,19 +113,42 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
           {(own || p.commentsOpen) && <B c="flex items-center gap-1.5 min-h-[44px] min-w-[44px]" label={`${tr(lang, 'cmT')}, ${comments}`} onPress={() => setTalk(true)}><Icon n="chat" s={24} />{own ? <T c="font-semibold text-[15px]">{comments}</T> : count(comments)}</B>}
           {own && p.commentsOpen === false && <T c="a-mu flex-1">{tr(lang, 'cmShut')}</T>}
           {/* The website's address: it opens this post in the app, or on the website without it. */}
-          <B c="items-center justify-center min-h-[44px] min-w-[44px] ms-auto" label={tr(lang, 'sharePost')} onPress={() => shareLink(lang, `${SITE_URL}/${slug}?post=${p.id}`, name)}><Icon n="share" s={24} /></B>
+          <B c="items-center justify-center min-h-[44px] min-w-[44px]" s={{ marginStart: 'auto' }} label={tr(lang, 'sharePost')} onPress={() => shareLink(lang, `${SITE_URL}/${slug}?post=${p.id}`, name)}><Icon n="share" s={24} /></B>
         </V>
       )}
-      {p.caption && <T auto c="px-4 pt-1.5 pb-2">{p.caption}</T>}
+      {p.caption && <T auto c="px-4 pt-1.5 pb-2"><T c="font-semibold" onPress={onName}>{bdi(name)}</T>{' '}{p.caption}</T>}
       {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} onClose={() => setTalk(false)} />}
     </View>
   )
 }
 
-// As wide as the screen and as tall as the photo is, up to `max`.
-function Media({ post, max, label, onTwice }: { post: Post; max: number; label: string; onTwice?: () => void }) {
-  const [ratio, setRatio] = useState(0.8), { width } = useWindowDimensions(), last = useRef(0)
-  const picture = <Image source={mediaUrl(post.url)} accessibilityLabel={label} contentFit="contain" transition={150} onLoad={(e) => setRatio(e.source.width / e.source.height)} style={{ width: '100%', height: Math.min(max, Math.min(width, 620) / ratio), backgroundColor: '#000' }} />
+// The photos of a post, one beside the other, moved with a finger in the direction the screen is read. As wide as the
+// screen and as tall as the first one is, up to `max`. A right-to-left one is turned over, like the lines in kit/ui.
+const TURN = [{ scaleX: -1 }]
+function Photos({ post, max, lang, onTwice }: { post: Post; max: number; lang: string; onTwice?: () => void }) {
+  const C = useColors(), { rtl } = useEnv(), w = Math.min(useWindowDimensions().width, 620)
+  const [ratio, setRatio] = useState(0.8), [at, setAt] = useState(0)
+  const urls = [post.url, ...(post.moreUrls ?? [])], n = urls.length, h = Math.min(max, w / ratio)
+  const one = (url: string, i: number) => (
+    <Photo url={url} h={h} w={w} label={[n > 1 && tr(lang, 'photoNo').replace('{n}', String(i + 1)).replace('{all}', String(n)), post.caption ?? (n > 1 ? '' : tr(lang, 'postP'))].filter(Boolean).join(': ')} onRatio={i ? undefined : setRatio} onTwice={onTwice} />
+  )
+  if (n === 1) return one(urls[0], 0)
+  return (
+    <View>
+      <ScrollView {...dirOf(false)} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => setAt(Math.max(0, Math.min(n - 1, Math.round(e.nativeEvent.contentOffset.x / w))))}
+        style={[{ width: w, height: h, direction: 'ltr', backgroundColor: '#000' }, rtl && { transform: TURN }]}>
+        {/* One that is two away loads when it gets nearer. */}
+        {urls.map((url, i) => <View key={url} style={[{ width: w, height: h }, rtl && { transform: TURN }]}>{Math.abs(i - at) < 2 && one(url, i)}</View>)}
+      </ScrollView>
+      <V c="a-shade" s={{ position: 'absolute', top: 12, end: 12, paddingHorizontal: 10, height: 28 }} pointerEvents="none" accessible={false}><T ltr c="text-[13px] font-semibold">{`${at + 1}/${n}`}</T></V>
+      <V c="flex justify-center gap-1.5 pt-2.5" accessible={false}>{urls.map((url, i) => <View key={url} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: i === at ? C.accent : C.off, opacity: i === at ? 1 : 0.5 }} />)}</V>
+    </View>
+  )
+}
+// Fills its place when only a little of it is cut off, else it is shown whole.
+function Photo({ url, w, h, label, onRatio, onTwice }: { url: string; w: number; h: number; label: string; onRatio?: (r: number) => void; onTwice?: () => void }) {
+  const [own, setOwn] = useState(0), last = useRef(0), fit = own / (w / h)
+  const picture = <Image source={mediaUrl(url)} accessibilityLabel={label} contentFit={fit > 0.8 && fit < 1.25 ? 'cover' : 'contain'} transition={150} onLoad={(e) => { const r = e.source.width / e.source.height; setOwn(r); onRatio?.(r) }} style={{ width: '100%', height: h, backgroundColor: '#000' }} />
   // Two quick taps like it.
   return onTwice ? <Pressable accessible={false} onPress={(e) => { const at = e.nativeEvent.timestamp; if (at - last.current < 350) onTwice(); last.current = at }}>{picture}</Pressable> : picture
 }

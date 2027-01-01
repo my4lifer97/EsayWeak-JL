@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { useWindowDimensions } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { api } from '../lib/api'
 import { apiError } from '../lib/apiError'
-import { Area, B, Icon, LoadFailed, Loading, Menu, Quiet, Sheet, SwitchLine, T, toast, Toggle, V, type At } from '../kit/ui'
+import { Area, B, Icon, LoadFailed, Loading, Menu, Quiet, Sheet, Slider, SwitchLine, T, toast, Toggle, V, type At } from '../kit/ui'
 import type { Post } from '../customer/data'
-import { coverOf, FORM, MAX_VIDEO_BYTES, toForm, useFilePick, type Picked } from '../shared/files'
+import { coverOf, FORM, MAX_PHOTOS, MAX_VIDEO_BYTES, toForm, useFilePick, type Picked } from '../shared/files'
 import { PostGrid, PostView } from '../shared/Posts'
 import { tr } from '../strings'
 import { useSettings } from './data'
@@ -23,11 +23,14 @@ export function Posts({ slug, name, logo, lang, adding }: { slug: string; name: 
   const comments = useSettings().data?.postComments, save = useSaveSettings()
   const [saving, setSaving] = useState(false)
   async function allow(postComments: boolean) { setSaving(true); await save({ postComments }); setSaving(false) }
-  const [file, setFile] = useState<Picked | null>(null), [open, setOpen] = useState<string | null>(null)
+  const [files, setFiles] = useState<Picked[] | null>(null), [open, setOpen] = useState<string | null>(null)
   const [more, setMore] = useState<{ at: At; post: Post } | null>(null)
   const [editing, setEditing] = useState<{ post: Post; step: 'text' | 'delete' } | null>(null)
   const [text, setText] = useState(''), [busy, setBusy] = useState(false)
-  const [pick, picker] = useFilePick(lang, (f) => { if (f.video && (f.size ?? 0) > MAX_VIDEO_BYTES) toast(tr(lang, 'bigVideo')); else setFile(f) }, { videos: true })
+  const [pick, picker] = useFilePick(lang, (f, all) => {
+    const photos = all.filter((x) => !x.video)
+    if (photos.length) { setFiles(photos); if (photos.length < all.length) toast(tr(lang, 'photosOnly')) } else if ((f.size ?? 0) > MAX_VIDEO_BYTES) toast(tr(lang, 'bigVideo')); else setFiles([f])
+  }, { videos: true, many: MAX_PHOTOS })
   const seen = useRef<At | null>(null)
   useEffect(() => { if (adding && adding !== seen.current) { seen.current = adding; pick(adding) } }, [adding, pick])
 
@@ -59,7 +62,7 @@ export function Posts({ slug, name, logo, lang, adding }: { slug: string; name: 
         </>
       )}
       {picker}
-      {file && <NewPost file={file} lang={lang} comments={!!comments} onClose={() => setFile(null)} onDone={() => { setFile(null); toast(tr(lang, 'postDone')); void refresh() }} />}
+      {files && <NewPost first={files} lang={lang} comments={!!comments} onClose={() => setFiles(null)} onDone={() => { setFiles(null); toast(tr(lang, 'postDone')); void refresh() }} />}
       {open && <PostView own posts={comments === false ? posts.map((p) => ({ ...p, commentsOpen: false })) : posts} at={open} slug={slug} name={name} logo={logo} lang={lang} onClose={() => setOpen(null)}
         tools={(p) => <B c="a-ic" label={tr(lang, 'postMore')} onPress={(at) => setMore({ at, post: p })}><Icon n="more" /></B>} />}
       {more && <Menu at={more.at} label={tr(lang, 'postMore')} onClose={() => setMore(null)} items={[
@@ -87,28 +90,42 @@ export function Posts({ slug, name, logo, lang, adding }: { slug: string; name: 
   )
 }
 
-function NewPost({ file, lang, comments, onClose, onDone }: { file: Picked; lang: string; comments: boolean; onClose: () => void; onDone: () => void }) {
+function NewPost({ first, lang, comments, onClose, onDone }: { first: Picked[]; lang: string; comments: boolean; onClose: () => void; onDone: () => void }) {
   const { height } = useWindowDimensions()
+  const [files, setFiles] = useState(first), file = files[0], left = MAX_PHOTOS - files.length
+  const [pick, picker] = useFilePick(lang, (_, all) => setFiles((was) => [...was, ...all].slice(0, MAX_PHOTOS)), { many: left })
   const [caption, setCaption] = useState(''), [open, setOpen] = useState(true), [sent, setSent] = useState<number | null>(null)
   const player = useVideoPlayer(file.video ? file.uri : null, (p) => { p.loop = true; p.muted = true; p.play() })
   async function share() {
     setSent(0)
     try {
-      const files: Record<string, Picked> = { file }
+      const form: Record<string, Picked | Picked[]> = { file, more: files.slice(1) }
       if (file.video) {
         const [still] = await player.generateThumbnailsAsync([Math.min(0.5, (player.duration || 1) / 2)], { maxWidth: 900 }).catch(() => [])
         // What this phone can't open, the customers' phones can't either.
         if (!still) { toast(tr(lang, 'badVideo')); setSent(null); return }
-        files.cover = await coverOf(still)
+        form.cover = await coverOf(still)
       }
-      await api.post('/admin/posts', await toForm(files, { caption, commentsOpen: String(open) }), { ...FORM, onUploadProgress: (e) => setSent(Math.min(100, Math.round((e.loaded / (e.total || file.size || e.loaded || 1)) * 100))) })
+      await api.post('/admin/posts', await toForm(form, { caption, commentsOpen: String(open) }), { ...FORM, onUploadProgress: (e) => setSent(Math.min(100, Math.round((e.loaded / (e.total || file.size || e.loaded || 1)) * 100))) })
       onDone()
     } catch (err) { toast(apiError(err) ?? tr(lang, 'photoUploadError')); setSent(null) }
   }
   const busy = sent !== null, look = { width: '100%', height: height * 0.38, borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' } as const
   return (
     <Sheet title={tr(lang, 'newPost')} onClose={() => { if (!busy) onClose() }}>
-      {file.video ? <VideoView player={player} style={look} contentFit="contain" nativeControls={false} /> : <Image source={file.uri} style={look} contentFit="contain" accessible={false} />}
+      {file.video ? <VideoView player={player} style={look} contentFit="contain" nativeControls={false} /> : files.length === 1 ? <Image source={file.uri} style={look} contentFit="contain" accessible={false} /> : (
+        <Slider gap={10}>
+          {files.map((f, i) => (
+            <View key={f.uri} style={{ width: height * 0.2, height: height * 0.26, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' }}>
+              <Image source={f.uri} accessibilityLabel={tr(lang, 'photoNo').replace('{n}', String(i + 1)).replace('{all}', String(files.length))} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+              <V c="a-shade" s={{ position: 'absolute', top: 6, start: 6, width: 28, height: 28 }} pointerEvents="none"><T ltr c="text-sm font-semibold">{i + 1}</T></V>
+              {!busy && <B c="a-shade" label={tr(lang, 'removeW')} onPress={() => setFiles(files.filter((x) => x !== f))} s={{ position: 'absolute', top: 6, end: 6, width: 32, height: 32 }}><Icon n="x" s={16} /></B>}
+            </View>
+          ))}
+        </Slider>
+      )}
+      {!file.video && left > 0 && <B c="a-btn soft" disabled={busy} onPress={pick}><Icon n="plus" s={20} />{tr(lang, 'photosAdd')}</B>}
+      {picker}
       <Area label={tr(lang, 'captionL')} value={caption} maxLength={1000} editable={!busy} onChange={setCaption} />
       {comments && <SwitchLine label={tr(lang, 'cmAllow')} on={open} onChange={(v) => { if (!busy) setOpen(v) }} />}
       <B c="a-btn lg" disabled={busy} onPress={() => void share()}>{busy ? `${tr(lang, 'uploading')} ${sent}%` : tr(lang, 'sharePost')}</B>
