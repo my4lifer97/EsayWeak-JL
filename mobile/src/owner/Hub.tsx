@@ -97,7 +97,7 @@ export default function Hub() {
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
       <View style={low} onLayout={(e) => { body.current = e.nativeEvent.layout.y }}><Body pt={16}>
-        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} onAsked={asked} />}
+        {tab === 'posts' && <Posts slug={user?.slug ?? ''} name={name} logo={s?.logo} lang={lang} adding={adding} onAsked={asked} onShared={down} />}
         {tab === 'services' && <ServicesTab lang={lang} type={b?.businessTypeKey} />}
         {tab === 'tools' && <Tools lang={lang} />}
       </Body></View>
