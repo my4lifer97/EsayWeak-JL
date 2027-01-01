@@ -81,7 +81,11 @@ builder.Services.AddSingleton<AppChatFileLinks>();
 builder.Services.AddScoped<PushService>();
 builder.Services.AddScoped<PushDelivery>();
 if (!string.IsNullOrEmpty(builder.Configuration["Firebase:ServiceAccount"]))
-    builder.Services.AddSingleton<IPushSender, FcmPushSender>();
+{
+    builder.Services.AddSingleton<FcmPushSender>();
+    builder.Services.AddSingleton<ExpoPushSender>();
+    builder.Services.AddSingleton<IPushSender, PushRouter>();
+}
 else
     builder.Services.AddSingleton<IPushSender, DevPushSender>();
 builder.Services.AddScoped<SchedulePresetService>();

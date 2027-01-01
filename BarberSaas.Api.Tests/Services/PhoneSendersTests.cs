@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using BarberSaas.Api.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace BarberSaas.Api.Tests.Services;
@@ -58,6 +59,43 @@ public class PhoneSendersTests
         using var sender = new FcmPushSender(http, Firebase());
         if (gone) Assert.False(await sender.SendAsync("phone", "T", "B", "/"));
         else await Assert.ThrowsAsync<HttpRequestException>(() => sender.SendAsync("phone", "T", "B", "/"));
+    }
+
+    private static ExpoPushSender Expo(Stub http) => new(http, NullLogger<ExpoPushSender>.Instance);
+
+    [Fact]
+    public async Task AnExpoPhone_GoesThroughExpo_AndOthersThroughFirebase()
+    {
+        var http = new Stub(r => r.RequestUri!.Host switch
+        {
+            "exp.host" => Answer(HttpStatusCode.OK, """{"data":{"status":"ok","id":"t1"}}"""),
+            "oauth2.googleapis.com" => Answer(HttpStatusCode.OK, """{"access_token":"abc","expires_in":3600}"""),
+            _ => Answer(HttpStatusCode.OK, "{}"),
+        });
+        using var firebase = new FcmPushSender(http, Firebase());
+        var sender = new PushRouter(Expo(http), firebase);
+        Assert.True(await sender.SendAsync("ExponentPushToken[x]", "Title", "Text", "/admin/appointments/1"));
+        var (request, body) = Assert.Single(http.Calls);
+        Assert.Equal("https://exp.host/--/api/v2/push/send", request.RequestUri!.ToString());
+        var sent = JsonDocument.Parse(body).RootElement;
+        Assert.Equal(("ExponentPushToken[x]", "Title", "Text", "default", "/admin/appointments/1"),
+            (sent.GetProperty("to").GetString(), sent.GetProperty("title").GetString(), sent.GetProperty("body").GetString(),
+             sent.GetProperty("sound").GetString(), sent.GetProperty("data").GetProperty("url").GetString()));
+
+        Assert.True(await sender.SendAsync("phone", "Title", "Text", "/"));
+        Assert.Equal("fcm.googleapis.com", http.Calls[^1].Request.RequestUri!.Host);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"data":{"status":"error","details":{"error":"DeviceNotRegistered"}}}""", true)]
+    [InlineData(HttpStatusCode.OK, """{"data":{"status":"error","details":{"error":"InvalidCredentials"}}}""", false)]
+    [InlineData(HttpStatusCode.OK, """{"data":{"status":"error"}}""", false)]
+    [InlineData(HttpStatusCode.BadGateway, "no", false)]
+    public async Task Expo_ForgetsOnlyPhonesThatAreGone(HttpStatusCode status, string body, bool gone)
+    {
+        var sender = Expo(new Stub(_ => Answer(status, body)));
+        if (gone) Assert.False(await sender.SendAsync("ExponentPushToken[x]", "T", "B", "/"));
+        else await Assert.ThrowsAsync<HttpRequestException>(() => sender.SendAsync("ExponentPushToken[x]", "T", "B", "/"));
     }
 
     [Fact]

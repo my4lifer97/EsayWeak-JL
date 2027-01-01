@@ -310,6 +310,9 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   `Firebase:ServiceAccount` (the service account's whole JSON key, a secret) and, when the app is built,
   `frontend/android/app/google-services.json` (gitignored). Without that file the app shows nothing about
   notifications, because the plugin crashes Android on register.
+  The Expo app (`mobile/` on `expo-app`) registers an Expo address (`ExponentPushToken[...]`, `mobile/src/lib/push.ts`) in
+  the same table; `PushRouter` sends those through Expo's push service (`ExpoPushSender`, no key) and the rest through Firebase.
+  While it is open that app also looks every 15 s and shows what is new itself, in case the service doesn't reach Expo Go.
 - **Sign-in codes by SMS**: `SendySmsSender` (`Sendy:ApiKey`, `Sendy:From`) or `TwilioOtpSender`; used when no
   WhatsApp number could send. Without either, codes can't be delivered.
 - **Alert contacts are confirmed with a code** (`OwnerContactService`, `POST /api/admin/contact-codes` and `/verify`,
