@@ -50,6 +50,7 @@ const PlatformAdminBusinessDetailPage = lazyPage(() => import('./pages/platform-
 const PlatformAdminCustomerDetailPage = lazyPage(() => import('./pages/platform-admin/CustomerDetailPage'))
 const PlatformAdminRequestsPage = lazyPage(() => import('./pages/platform-admin/RequestsPage'))
 const PlatformAdminSupportPage = lazyPage(() => import('./pages/platform-admin/SupportPage'))
+const PlatformAdminPicturesPage = lazyPage(() => import('./pages/platform-admin/PicturesPage'))
 
 // A 4xx (unknown slug, deleted record, no access) won't change on a retry -- the default 3 retries
 // with backoff kept "Loading..." on screen ~8s before a not-found message (QA run 2).
@@ -128,6 +129,7 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="/platform-admin/customers/:id" element={<PlatformAdminCustomerDetailPage />} />
       <Route path="/platform-admin/requests" element={<PlatformAdminRequestsPage />} />
       <Route path="/platform-admin/support" element={<PlatformAdminSupportPage />} />
+      <Route path="/platform-admin/pictures" element={<PlatformAdminPicturesPage />} />
     </Route>
     <Route path="*" element={<NotFoundPage />} />
   </Route>

@@ -663,6 +663,51 @@ public class PlatformAdminController(
 
     // status: "Pending" | "Approved" | "Rejected" | "All" (or omitted) -- omitted or All lists
     // everything, so the dashboard can show the full history; anything else is a 400.
+    // ─── Ready pictures ─────────────────────────────────────────────────────
+    // Offered to every business for its services, beside the ones drawn in the app.
+
+    [HttpGet("ready-pictures")]
+    [Authorize(Policy = "PlatformAdminOnly")]
+    public async Task<IActionResult> GetReadyPictures() =>
+        Ok(await db.ReadyPictures.OrderByDescending(p => p.CreatedAt).Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToListAsync());
+
+    private const int MaxReadyPictures = 300;
+
+    [HttpPost("ready-pictures")]
+    [Authorize(Policy = "PlatformAdminOnly")]
+    [RequestSizeLimit(ImageUpload.MaxRequestBytes)]
+    public async Task<IActionResult> AddReadyPicture(IFormFile? file, [FromServices] IWebHostEnvironment env)
+    {
+        if (await db.ReadyPictures.CountAsync() >= MaxReadyPictures)
+            return BadRequest(new { error = $"The gallery can have up to {MaxReadyPictures} pictures" });
+        if (await ImageUpload.ValidateAsync(file) is not { } ext)
+            return BadRequest(new { error = ImageUpload.Error });
+
+        var dir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "ready");
+        Directory.CreateDirectory(dir);
+        var picture = new ReadyPicture();
+        picture.Url = $"/api/uploads/ready/{picture.Id}{ext}";
+        await using (var stream = new FileStream(Path.Combine(dir, picture.Id + ext), FileMode.Create))
+            await file!.CopyToAsync(stream);
+        db.ReadyPictures.Add(picture);
+        await db.SaveChangesAsync();
+        return StatusCode(201, new ItemGalleryPhotoDto(picture.Id, picture.Url));
+    }
+
+    // No longer offered. Services that already use it keep it, so then the file stays.
+    [HttpDelete("ready-pictures/{id}")]
+    [Authorize(Policy = "PlatformAdminOnly")]
+    public async Task<IActionResult> DeleteReadyPicture(string id, [FromServices] IWebHostEnvironment env)
+    {
+        var picture = await db.ReadyPictures.FindAsync(id);
+        if (picture is null) return NotFound(new { error = "Picture not found" });
+        db.ReadyPictures.Remove(picture);
+        await db.SaveChangesAsync();
+        if (!await db.Items.AnyAsync(i => i.Photo == picture.Url))
+            System.IO.File.Delete(Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "ready", Path.GetFileName(picture.Url)));
+        return NoContent();
+    }
+
     [HttpGet("business-owner-requests")]
     [Authorize(Policy = "PlatformAdminOnly")]
     public async Task<IActionResult> ListBusinessOwnerRequests([FromQuery] string? status)

@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BusinessTypeDefinition> BusinessTypeDefinitions => Set<BusinessTypeDefinition>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<ItemGalleryPhoto> ItemGalleryPhotos => Set<ItemGalleryPhoto>();
+    public DbSet<ReadyPicture> ReadyPictures => Set<ReadyPicture>();
     public DbSet<WorkingHours> WorkingHours => Set<WorkingHours>();
     public DbSet<Break> Breaks => Set<Break>();
     public DbSet<BlockedSlot> BlockedSlots => Set<BlockedSlot>();

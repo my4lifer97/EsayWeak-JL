@@ -24,7 +24,7 @@ public class AdminController(
 
     private static ItemDto ToItemDto(Item s) => new(
         s.Id, s.BusinessId, s.NameEn, s.NameAr, s.NameHe, s.DurationMinutes, s.Price, s.IsActive,
-        s.PhotoMode.ToString(), s.IsBookable, s.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList());
+        s.PhotoMode.ToString(), s.IsBookable, s.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList(), s.Photo);
 
     // ─── Settings ───────────────────────────────────────────────────────────
 
@@ -591,6 +591,56 @@ public class AdminController(
         ItemPhotoMode.Both => "owner gallery or customer-uploaded photo",
         _ => "no reference photo",
     };
+
+    // ─── Item picture ───────────────────────────────────────────────────────
+
+    [HttpGet("ready-pictures")]
+    public async Task<IActionResult> GetReadyPictures() =>
+        Ok(await db.ReadyPictures.OrderByDescending(p => p.CreatedAt).Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToListAsync());
+
+    [HttpPost("items/{id}/photo")]
+    [RequestSizeLimit(ImageUpload.MaxRequestBytes)]
+    public async Task<IActionResult> UploadItemPhoto(string id, IFormFile? file)
+    {
+        if (await MyItem(id) is not { } item) return NotFound(new { error = "Item not found" });
+        if (await ImageUpload.ValidateAsync(file) is not { } ext)
+            return BadRequest(new { error = ImageUpload.Error });
+
+        var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "services");
+        Directory.CreateDirectory(uploadsDir);
+        var fileName = $"{item.Id}-{Guid.NewGuid():N}{ext}";
+        await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
+            await file!.CopyToAsync(stream);
+        return await SaveItemPhoto(item, $"{OwnItemPhotos}{fileName}");
+    }
+
+    // One of the ready pictures, or null for none.
+    [HttpPut("items/{id}/photo")]
+    public async Task<IActionResult> SetItemPhoto(string id, [FromBody] SetItemPhotoRequest req)
+    {
+        if (await MyItem(id) is not { } item) return NotFound(new { error = "Item not found" });
+        var picture = string.IsNullOrEmpty(req.Picture) ? null : req.Picture;
+        if (picture is not null && !System.Text.RegularExpressions.Regex.IsMatch(picture, @"\Aart:[a-z0-9-]{1,40}\z")
+            && !await db.ReadyPictures.AnyAsync(p => p.Url == picture))
+            return BadRequest(new { error = "This picture is no longer in the gallery" });
+        return await SaveItemPhoto(item, picture);
+    }
+
+    private const string OwnItemPhotos = "/api/uploads/services/";
+
+    private Task<Item?> MyItem(string id) => db.Items.Include(s => s.GalleryPhotos)
+        .FirstOrDefaultAsync(s => s.Id == id && s.BusinessId == BusinessId && s.IsActive);
+
+    private async Task<IActionResult> SaveItemPhoto(Item item, string? photo)
+    {
+        var old = item.Photo;
+        item.Photo = photo;
+        await db.SaveChangesAsync();
+        // Ready pictures are shared with other businesses; only the item's own file goes.
+        if (old != photo && old?.StartsWith(OwnItemPhotos) == true) DeleteUpload(old);
+        this.SetActivityDetail($"{(photo is null ? "Removed" : "Changed")} picture of item: {item.NameEn}");
+        return Ok(ToItemDto(item));
+    }
 
     // ─── Item gallery photos ────────────────────────────────────────────────
 

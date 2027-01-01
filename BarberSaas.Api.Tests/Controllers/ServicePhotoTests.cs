@@ -189,6 +189,79 @@ public class ServicePhotoTests : IntegrationTestBase
         Assert.Null(await OnPage());
     }
 
+    private record ItemsResponse(List<ItemDto> Items);
+
+    [Fact]
+    public async Task ItemPhoto_OwnReadyAndDrawn_ShowsToCustomers()
+    {
+        const string slug = "item-photo-shop";
+        var (token, _) = await RegisterAndLoginBusiness("item-photo@example.com", slug);
+        var (otherToken, _) = await RegisterAndLoginBusiness("item-photo-other@example.com", "item-photo-other");
+        var item = await CreateService(token, "None");
+        var url = $"/api/admin/items/{item.Id}/photo";
+        async Task<string?> OnPage() => (await Client.GetFromJsonAsync<ItemsResponse>($"/api/{slug}/info"))!.Items[0].Photo;
+        async Task<HttpStatusCode> Choose(string? picture) => (await Client.PutAsJsonAsync(url, new SetItemPhotoRequest(picture))).StatusCode;
+        Assert.Null(await OnPage());
+
+        Authorize(Client, otherToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.PostAsync(url, FakeImage())).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await Choose("art:cut"));
+
+        Authorize(Client, token);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.PostAsync(url, FakeImage("c.png", "image/png", "<html>"u8.ToArray()))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsync(url, FakeImage())).StatusCode);
+        var own = await OnPage();
+        Assert.StartsWith("/api/uploads/services/", own);
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync(own)).StatusCode);
+
+        // Anything that isn't in the gallery is refused, another business's file too.
+        Assert.Equal(HttpStatusCode.BadRequest, await Choose(own + "x"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Choose("https://example.com/a.jpg"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Choose("art:../x"));
+        Assert.Equal(own, await OnPage());
+
+        Assert.Equal(HttpStatusCode.OK, await Choose("art:cut"));
+        Assert.Equal("art:cut", await OnPage());
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(own)).StatusCode);
+        // Saving the service's other details leaves the picture.
+        await Client.PatchAsJsonAsync($"/api/admin/items/{item.Id}", new CreateItemRequest("Cut", "Cut", "Cut", 30, 60m, "None"));
+        Assert.Equal("art:cut", await OnPage());
+        Assert.Equal(HttpStatusCode.OK, await Choose(null));
+        Assert.Null(await OnPage());
+    }
+
+    [Fact]
+    public async Task ReadyPictures_AddedByTheAdmin_ChosenByAnOwner()
+    {
+        const string slug = "ready-picture-shop";
+        var (token, _) = await RegisterAndLoginBusiness("ready-picture@example.com", slug);
+        var item = await CreateService(token, "None");
+        const string pictures = "/api/platform-admin/ready-pictures";
+        Authorize(Client, token);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client.PostAsync(pictures, FakeImage())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client.DeleteAsync(pictures + "/x")).StatusCode);
+
+        var admin = await (await Client.PostAsJsonAsync("/api/platform-admin/bootstrap", new PlatformAdminBootstrapRequest("ready-admin@example.com", "password123", "Admin"))).Content.ReadFromJsonAsync<PlatformAdminLoginResponse>();
+        Authorize(Client, admin!.Token);
+        async Task<ItemGalleryPhotoDto> Add() => (await (await Client.PostAsync(pictures, FakeImage())).Content.ReadFromJsonAsync<ItemGalleryPhotoDto>())!;
+        ItemGalleryPhotoDto used = await Add(), unused = await Add();
+
+        Authorize(Client, token);
+        Assert.Equal(2, (await Client.GetFromJsonAsync<List<ItemGalleryPhotoDto>>("/api/admin/ready-pictures"))!.Count);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PutAsJsonAsync($"/api/admin/items/{item.Id}/photo", new SetItemPhotoRequest(used.Url))).StatusCode);
+
+        Authorize(Client, admin.Token);
+        foreach (var p in new[] { used, unused })
+            Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"{pictures}/{p.Id}")).StatusCode);
+        // The service that uses it keeps it.
+        Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync(used.Url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(unused.Url)).StatusCode);
+        Authorize(Client, token);
+        Assert.Empty((await Client.GetFromJsonAsync<List<ItemGalleryPhotoDto>>("/api/admin/ready-pictures"))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.PutAsJsonAsync($"/api/admin/items/{item.Id}/photo", new SetItemPhotoRequest(unused.Url))).StatusCode);
+        Assert.Equal(used.Url, (await Client.GetFromJsonAsync<ItemsResponse>($"/api/{slug}/info"))!.Items[0].Photo);
+    }
+
     [Fact]
     public async Task UploadGalleryPhoto_ForAnotherBusinessesService_ReturnsNotFound()
     {

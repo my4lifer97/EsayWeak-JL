@@ -237,6 +237,10 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   page with everything changed by a tap: logo, text, WhatsApp, Instagram, place, posts (`owner/Posts.tsx`: add, edit text, pin up
   to 3, delete), a guide to the next missing step, and the daily tools on its third tab. Migration `AddPostPins`,
   `docs/add-post-pins.sql`.
+  A service has its own picture (owner, 2027-01-01, Expo app only): `Item.Photo` holds an uploaded photo, a picture from the
+  platform admin's gallery (`ReadyPictures`, website page `/platform-admin/pictures`) or `art:<name>`, one of the drawings in
+  `mobile/src/customer/pictures.ts` (on `expo-app`; never rename one). `POST`/`PUT /api/admin/items/{id}/photo`. It is apart from `PhotoMode` and
+  the service's gallery photos, which customers pick from when booking. Migration `AddServicePictures`, `docs/add-service-pictures.sql`.
   The strip at the top takes the owner's own photo (`Business.CoverPhoto`, `POST`/`DELETE /api/admin/settings/cover`; owner,
   2027-01-01, Expo app only); without one it shows the trade's sign. Migration `AddCoverPhoto`, `docs/add-cover-photo.sql`.
 - **Near you**: `POST /api/businesses/near` (body, so the position is not in logged addresses; never stored). A business

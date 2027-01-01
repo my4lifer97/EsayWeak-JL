@@ -1058,6 +1058,9 @@ namespace BarberSaas.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Photo")
+                        .HasColumnType("text");
+
                     b.Property<string>("PhotoMode")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1270,6 +1273,23 @@ namespace BarberSaas.Api.Migrations
                     b.HasIndex("BusinessId");
 
                     b.ToTable("QuickReplies");
+                });
+
+            modelBuilder.Entity("BarberSaas.Api.Models.ReadyPicture", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ReadyPictures");
                 });
 
             modelBuilder.Entity("BarberSaas.Api.Models.RecurringSeries", b =>

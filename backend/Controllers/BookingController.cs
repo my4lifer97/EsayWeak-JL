@@ -39,7 +39,7 @@ public class BookingController(
                 _ => s.NameEn,
             }, StringComparer.CurrentCultureIgnoreCase).Select(s => new ItemDto(
             s.Id, s.BusinessId, s.NameEn, s.NameAr, s.NameHe, s.DurationMinutes, s.Price, s.IsActive,
-            s.PhotoMode.ToString(), s.IsBookable, s.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList())).ToList();
+            s.PhotoMode.ToString(), s.IsBookable, s.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList(), s.Photo)).ToList();
 
         bool isFollowed = false, blocked = false;
         if (User.FindFirst("type")?.Value == "customer")
