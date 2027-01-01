@@ -6,6 +6,7 @@ const log=process.stdout
 const now=new Date(),iso=(m)=>new Date(now-m*6e4).toISOString(),day=(n)=>new Date(+now+n*864e5).toISOString().slice(0,10)
 const info=D['/api/cedar/info'],items=D['/api/admin/items'],appts=D['/api/admin/appointments'],mine=D['/api/customer/appointments']
 Object.assign(info,{followerCount:128,ratingCount:12,ratingAverage:4.7,acceptsBookings:true,takesMessages:true,instagram:'cedar.barbers',publicWhatsApp:'+972500000000',businessTypeKey:'barber',postCount:4,latitude:32.8,longitude:35})
+D['/api/admin/settings'].coverPhoto=null
 Object.assign(D['/api/admin/settings'],{instagram:'cedar.barbers',publicWhatsApp:'+972500000000',chatbotInquiryEnabled:true})
 {const P=D['/api/admin/schedule/presets'],u=P[0];P.push({...u,id:'eid1',name:'eid',isDefault:false,days:u.days.map(d=>({...d,isActive:true,startTime:'10:00',endTime:'16:00'}))})
 D['/api/admin/schedule/preset-schedule']={schedule:{id:'ps1',presetId:'eid1',presetName:'eid',startDate:day(+(process.env.EID||1)),endDate:day(9),applied:false}}
@@ -66,6 +67,7 @@ http.createServer((req,res)=>{
   if(/\/api\/uploads|\/attachment|\/files?\//.test(p)){res.setHeader('Content-Type','image/jpeg');return fs.createReadStream(__dirname+'/'+(parseInt(p.match(/(\d+)\D*$/)?.[1]||'1')%4)+'.jpg').pipe(res)}
   const hit=(req.method==='GET'||/near|map|otp$/.test(p))&&R.find(([r,f])=>f&&r.test(p));let v=hit?hit[1](u.searchParams,p):req.method==='GET'?D[p]:{}
   if(v===undefined){log.write('MISSING '+req.method+' '+p+'\n');res.statusCode=404;v={error:'missing'}}
+  if(p==='/api/admin/settings/cover')info.coverPhoto=D['/api/admin/settings'].coverPhoto=req.method==='POST'?'/api/uploads/covers/2.jpg':null
   let b='';req.on('data',c=>b+=c).on('end',()=>{if(req.method==='PATCH'&&p==='/api/admin/settings')Object.assign(D[p],JSON.parse(b));log.write(req.method+' '+req.url+' '+b.slice(0,400)+'\n');res.setHeader('Content-Type','application/json');res.setHeader('x-total-count',Array.isArray(v)?v.length:0);res.end(JSON.stringify(v))});return}
  let f=path.join(dir,p);if(!f.startsWith(path.resolve(dir))||!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(dir,'index.html')
  res.setHeader('Content-Type',T[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res)

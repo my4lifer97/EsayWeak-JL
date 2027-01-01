@@ -39,9 +39,15 @@ export function ItemArt({ item, type, n = 0, mark = 92, aside, ink }: { item?: P
 }
 export const Thumb = (p: Parameters<typeof ItemArt>[0] & { s?: number }) => <View style={{ width: p.s ?? 54, height: p.s ?? 54, borderRadius: 16, overflow: 'hidden', flexShrink: 0 }}><ItemArt ink={0.8} {...p} /></View>
 
-// The strip behind the logo: the trade's own sign, so a page looks finished before any photo is added.
-export function Cover({ type }: { type?: string | null }) {
+// The strip behind the logo: the owner's photo, or the trade's own sign, so a page looks finished before any photo is added.
+export function Cover({ type, url }: { type?: string | null; url?: string | null }) {
   const C = useColors()
+  const [broken, setBroken] = useState<string | null>(null)
+  if (url && broken !== url) return (
+    <View aria-hidden style={{ height: 150, borderRadius: 22, boxShadow: C.lift, backgroundColor: C.up }}>
+      <Image source={mediaUrl(url)} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} contentFit="cover" transition={150} onError={() => setBroken(url)} accessible={false} />
+    </View>
+  )
   const n = [...(type ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4
   return (
     <View aria-hidden style={{ height: 112, borderRadius: 22, boxShadow: C.lift }}>

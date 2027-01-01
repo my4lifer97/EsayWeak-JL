@@ -4,7 +4,7 @@ import * as DocumentPicker from 'expo-document-picker'
 import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator'
 import * as ImagePicker from 'expo-image-picker'
 import type { VideoThumbnail } from 'expo-video'
-import { Menu, toast, type At } from '../kit/ui'
+import { Menu, toast, type At, type MenuItem } from '../kit/ui'
 import { tr } from '../strings'
 
 export type Picked = { uri: string; name: string; type: string; size?: number; video?: boolean }
@@ -72,16 +72,17 @@ export async function choose(from: 'camera' | 'photos' | 'files', lang: string, 
 }
 
 // The button that asked opens a small menu: the camera or the photos.
-export function useFilePick(lang: string, onPick: (f: Picked) => void, { videos }: { videos?: boolean } = {}): [(at: At) => void, ReactNode] {
+export function useFilePick(lang: string, onPick: (f: Picked) => void, { videos, label, more = [] }: { videos?: boolean; label?: string; more?: MenuItem[] } = {}): [(at: At) => void, ReactNode] {
   const [at, setAt] = useState<At | null>(null)
   const run = (from: 'camera' | 'photos') => () => {
     // After the menu is gone: the phone won't open its window over one that is closing.
     setTimeout(() => { choose(from, lang, { videos }).then(([f]) => { if (f) onPick(f) }).catch(() => toast(tr(lang, 'photoUploadError'))) }, 60)
   }
   return [setAt, at && (
-    <Menu at={at} label={tr(lang, videos ? 'addPost' : 'uploadYourPhoto')} onClose={() => setAt(null)} items={[
+    <Menu at={at} label={label ?? tr(lang, videos ? 'addPost' : 'uploadYourPhoto')} onClose={() => setAt(null)} items={[
       { icon: 'cam', title: tr(lang, 'takePhoto'), onClick: run('camera') },
       { icon: 'grid', title: tr(lang, 'fromPhotos'), onClick: run('photos') },
+      ...more,
     ]} />
   )]
 }

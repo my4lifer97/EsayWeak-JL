@@ -63,7 +63,7 @@ export function Front({ b, sub, lang, books, busy, onFollow, onPosts, onReviews,
   const insta = b.instagram, whats = b.publicWhatsApp?.replace(/\D/g, '')
   return (
     <V c="gap-4 px-5">
-      <Cover type={b.businessTypeKey} />
+      <Cover type={b.businessTypeKey} url={b.coverPhoto} />
       <V c="flex items-end gap-4" s={{ marginTop: -58 }}>
         <V c="a-ring" s={{ alignSelf: 'flex-end' }}><Avatar name={b.name} url={b.logo} s={84} /></V>
         <V c="flex-1 flex justify-around" s={{ paddingTop: 54, gap: 2 }}>

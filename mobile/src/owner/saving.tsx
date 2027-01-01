@@ -66,18 +66,28 @@ export function useOwnerLanguage() {
   }
 }
 
-// A new logo is saved at once, not with the rest of the form.
-export function useLogo(lang: string) {
+// A new logo or cover photo is saved at once, not with the rest of the form.
+export function useLogo(lang: string, what: 'logo' | 'cover' = 'logo') {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   async function save(file: Picked) {
     setBusy(true)
     try {
-      await api.post('/admin/settings/logo', await toForm({ file: { ...file, name: 'logo.jpg' } }), FORM)
+      await api.post(`/admin/settings/${what}`, await toForm({ file: { ...file, name: `${what}.jpg` } }), FORM)
       void queryClient.invalidateQueries({ queryKey: ['business'] })
       await queryClient.invalidateQueries({ queryKey: ['settings'] })
       toast(tr(lang, 'photoAdded'))
     } catch (err) { toast(apiError(err) ?? tr(lang, 'photoUploadError')) } finally { setBusy(false) }
   }
-  return { save, busy }
+  // Only the cover can be taken off: the page then shows the trade's sign again.
+  async function remove() {
+    setBusy(true)
+    try {
+      await api.delete('/admin/settings/cover')
+      void queryClient.invalidateQueries({ queryKey: ['business'] })
+      await queryClient.invalidateQueries({ queryKey: ['settings'] })
+      toast(tr(lang, 'coverRemoved'))
+    } catch (err) { toast(apiError(err) ?? tr(lang, 'failedToSave')) } finally { setBusy(false) }
+  }
+  return { save, remove, busy }
 }

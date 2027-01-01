@@ -24,7 +24,7 @@ export type Settings = {
   inquiryNotifyViaEmail: boolean; inquiryEmail: string | null
   city: string | null; addressLine: string | null; mapUrl: string | null; isListed: boolean
   // Missing until the server has them.
-  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null; postComments?: boolean
+  instagram?: string | null; publicWhatsApp?: string | null; latitude?: number | null; longitude?: number | null; postComments?: boolean; coverPhoto?: string | null
   // The server confirms a new alert phone or email with a code.
   contactCodes?: boolean
   // The person, not the business. Missing for an account opened without a name.

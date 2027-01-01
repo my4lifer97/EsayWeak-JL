@@ -35,6 +35,10 @@ export default function Hub() {
   const { data: posts } = useOwnPosts()
   const { save: saveLogo, busy: logoBusy } = useLogo(lang)
   const [pickLogo, logoMenu] = useFilePick(lang, (f) => void saveLogo(f))
+  const cover = useLogo(lang, 'cover'), coverLabel = tr(lang, s?.coverPhoto ? 'changeCover' : 'addCover')
+  const [pickCover, coverMenu] = useFilePick(lang, (f) => void cover.save(f), {
+    label: coverLabel, more: s?.coverPhoto ? [{ icon: 'trash', danger: true, title: tr(lang, 'removeCover'), onClick: () => void cover.remove() }] : [],
+  })
   const [edit, setEdit] = useState<Edit | null>(null), [adding, setAdding] = useState<At | null>(null)
   const name = s?.name ?? user?.name ?? ''
   const wanted = q.tab ?? localStorage.getItem(TAB)
@@ -53,7 +57,13 @@ export default function Hub() {
       <B c="a-ic round" label={tr(lang, 'seePage')} onPress={() => { showIn(lang); go(`/${user?.slug ?? ''}`) }}><Icon n="eye" /></B>
       <B c="a-ic round" label={tr(lang, 'settings')} onPress={() => go('/admin/settings')}><Icon n="gear" /></B></>} />}>
       <V c="gap-4 px-5">
-        <Cover type={b?.businessTypeKey} />
+        {/* No button until the server knows cover photos. */}
+        {s?.coverPhoto === undefined ? <Cover type={b?.businessTypeKey} /> : (
+          <B label={coverLabel} disabled={cover.busy} s={{ opacity: cover.busy ? 0.5 : 1 }} onPress={pickCover}>
+            <Cover type={b?.businessTypeKey} url={s.coverPhoto} />
+            <V c="items-center justify-center" ink={C.onAccent} s={{ position: 'absolute', top: 10, end: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: C.accent, borderWidth: 2, borderColor: C.surface }}><Icon n="cam" s={18} /></V>
+          </B>
+        )}
         <V c="flex items-end gap-4" s={{ marginTop: -58 }}>
           <B label={tr(lang, 'changeLogo')} disabled={logoBusy} s={{ opacity: logoBusy ? 0.5 : 1 }} onPress={pickLogo}>
             <V c="a-ring" s={{ alignSelf: 'flex-end' }}><Avatar name={name} url={s?.logo} s={84} /></V>
@@ -82,7 +92,7 @@ export default function Hub() {
         </V>
         {s && <V c="flex justify-center gap-6">{reach('whats', 'WhatsApp', !!s.publicWhatsApp, 'whats')}{reach('insta', 'Instagram', !!s.instagram, 'insta')}{reach('pin', tr(lang, 'locationT'), placed, 'place')}</V>}
         {s && tab !== 'tools' && <Guide s={s} placed={placed} posted={posts && posts.length > 0} lang={lang} onEdit={setEdit} onPost={post} onLogo={pickLogo} />}
-        {logoMenu}
+        {logoMenu}{coverMenu}
       </V>
       <View style={{ paddingTop: 12 }}><Tabs items={TABS} now={tab} lang={lang} onPick={show} /></View>
       <Body pt={16}>
