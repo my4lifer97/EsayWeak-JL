@@ -370,7 +370,7 @@ function Conversation({ lang, phone, linked, unread, onBack, onChanged }: {
             <p className="text-muted text-sm mb-5">{t(lang, 'chatsCustomerActions')}</p>
             <div className="space-y-2">
               <button onClick={() => { setCustomerMenu(false); setBooking(true) }}
-                className="w-full bg-coral hover:bg-coral-dark text-white font-semibold py-2.5 rounded-lg">
+                className="w-full bg-coral hover:bg-coral-dark text-on-coral font-semibold py-2.5 rounded-lg">
                 📅 {t(lang, 'chatsBookAppointment')}
               </button>
               <button onClick={() => navigate('/admin/recurring', { state: { customer: selection } })}
@@ -405,7 +405,7 @@ function Conversation({ lang, phone, linked, unread, onBack, onChanged }: {
             <option value="">{t(lang, 'chatsPickService')}</option>
             {services.map((s) => <option key={s.id} value={s.id}>{itemName(s, lang)}</option>)}
           </select>
-          <button onClick={sendLink} disabled={busy || !serviceId} className={`${button} bg-coral hover:bg-coral-dark text-white`}>
+          <button onClick={sendLink} disabled={busy || !serviceId} className={`${button} bg-coral hover:bg-coral-dark text-on-coral`}>
             {t(lang, 'chatsSend')}
           </button>
           <button onClick={() => setPanel('none')} className={`${button} text-muted hover:text-ink`}>{t(lang, 'chatsCancel')}</button>
@@ -415,7 +415,7 @@ function Conversation({ lang, phone, linked, unread, onBack, onChanged }: {
         <div className="px-4 py-3 border-b border-line bg-surface space-y-2">
           <div className="text-sm text-ink">{t(lang, 'chatsFinishQuestion')}</div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => finish(false)} disabled={busy} className={`${button} bg-coral hover:bg-coral-dark text-white`}>
+            <button onClick={() => finish(false)} disabled={busy} className={`${button} bg-coral hover:bg-coral-dark text-on-coral`}>
               {t(lang, 'chatsFinishOnly')}
             </button>
             <button onClick={() => finish(true)} disabled={busy} className={`${button} border border-coral text-coral-dark hover:bg-coral-tint`}>
@@ -485,7 +485,7 @@ function Conversation({ lang, phone, linked, unread, onBack, onChanged }: {
             <button
               onClick={send}
               disabled={busy || (!draft.trim() && !file)}
-              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-medium rounded-xl px-4 py-2.5"
+              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-medium rounded-xl px-4 py-2.5"
             >
               {t(lang, 'chatsSend')}
             </button>
@@ -503,14 +503,14 @@ function Bubble({ m, lang }: { m: ChatMessage; lang: string }) {
     ? 'bg-surface text-ink border border-line'
     : m.sender === 'Bot'
       ? 'bg-surface text-ink border border-dashed border-line'
-      : 'bg-coral text-white'
+      : 'bg-coral text-on-coral'
   return (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${style}`}>
-        {mine && <div className={`text-[11px] mb-0.5 ${m.sender === 'Bot' ? 'text-muted' : 'text-white/80'}`}>{senderLabel(m.sender, lang)}</div>}
+        {mine && <div className={`text-[11px] mb-0.5 ${m.sender === 'Bot' ? 'text-muted' : 'text-on-coral/80'}`}>{senderLabel(m.sender, lang)}</div>}
         {m.attachment && <AttachmentView attachment={m.attachment} light={m.sender !== 'Owner' && m.sender !== 'OwnerPhone'} lang={lang} />}
         {m.text && <div className="text-sm whitespace-pre-wrap break-words" dir="auto">{m.text}</div>}
-        <div className={`text-[11px] mt-1 ${m.sender === 'Bot' || m.sender === 'Customer' ? 'text-muted' : 'text-white/80'}`}>
+        <div className={`text-[11px] mt-1 ${m.sender === 'Bot' || m.sender === 'Customer' ? 'text-muted' : 'text-on-coral/80'}`}>
           {when(m.createdAt, lang)}
         </div>
       </div>
@@ -580,7 +580,7 @@ function AttachmentView({ attachment, light, lang }: { attachment: ChatAttachmen
   if (kind === 'video') return <video controls src={url} className="rounded-lg max-h-64 max-w-full mb-1" />
   return (
     <button onClick={download}
-      className={`flex items-center gap-2 mb-1 rounded-lg px-2 py-1.5 text-sm text-start ${light ? 'bg-cream text-ink' : 'bg-white/20 text-white'}`}>
+      className={`flex items-center gap-2 mb-1 rounded-lg px-2 py-1.5 text-sm text-start ${light ? 'bg-cream text-ink' : 'bg-on-coral/20 text-on-coral'}`}>
       <span>📄</span><span className="underline break-all" dir="auto">{attachment.fileName}</span>
       {downloadFailed && <span className="text-xs">⚠️</span>}
     </button>

@@ -19,7 +19,7 @@ export default function CustomerProtectedRoute() {
           <p className="text-muted">{t(lang, 'signInToContinue')}</p>
           <Link
             to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
-            className="inline-block bg-coral hover:bg-coral-dark text-white font-semibold px-5 py-2.5 rounded-xl transition-colors"
+            className="inline-block bg-coral hover:bg-coral-dark text-on-coral font-semibold px-5 py-2.5 rounded-xl transition-colors"
           >
             {t(lang, 'navLogin')}
           </Link>

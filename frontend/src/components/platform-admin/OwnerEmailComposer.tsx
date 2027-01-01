@@ -339,7 +339,7 @@ export default function OwnerEmailComposer({ businessId, businessName, businessE
               className="w-full bg-surface border border-line rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-coral resize-y" />
             <div className="flex gap-2">
               <button type="button" onClick={saveTemplate}
-                className="bg-coral hover:bg-coral-dark text-white font-semibold text-xs px-3 py-1.5 rounded-lg transition-colors">
+                className="bg-coral hover:bg-coral-dark text-on-coral font-semibold text-xs px-3 py-1.5 rounded-lg transition-colors">
                 Save as default
               </button>
               <button type="button" onClick={() => setEditingTemplate(false)}
@@ -386,7 +386,7 @@ export default function OwnerEmailComposer({ businessId, businessName, businessE
 
         <div className="flex gap-2">
           <button onClick={send} disabled={sending || editingTemplate}
-            className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm py-2.5 rounded-lg transition-colors">
+            className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm py-2.5 rounded-lg transition-colors">
             {sending ? 'Sending…' : 'Send Email'}
           </button>
           <button onClick={copyToClipboard} disabled={editingTemplate}

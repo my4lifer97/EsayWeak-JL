@@ -316,7 +316,7 @@ export default function BookingWizard({ business }: { business: BusinessInfo }) 
                 const str = format(d, 'yyyy-MM-dd')
                 return (
                   <button key={str} onClick={() => pickDate(str)}
-                    className={`bg-surface hover:bg-coral hover:text-white border border-line hover:border-coral-dark rounded-xl p-3 text-center transition-colors ${date === str ? 'bg-coral text-white border-coral-dark' : ''}`}>
+                    className={`bg-surface hover:bg-coral hover:text-on-coral border border-line hover:border-coral-dark rounded-xl p-3 text-center transition-colors ${date === str ? 'bg-coral text-on-coral border-coral-dark' : ''}`}>
                     <div className="text-xs text-muted">{format(d, 'EEE', { locale: dateLocale })}</div>
                     <div className="text-ink font-medium mt-0.5">{format(d, 'd')}</div>
                     <div className="text-xs text-muted">{format(d, 'MMM', { locale: dateLocale })}</div>
@@ -346,7 +346,7 @@ export default function BookingWizard({ business }: { business: BusinessInfo }) 
               <div className="text-muted text-center py-8">
                 <p className="mb-3">{t(lang, 'timesLoadFailed')}</p>
                 <button type="button" onClick={() => date && item && fetchSlots(date, item)}
-                  className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+                  className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2 rounded-lg transition-colors">
                   {t(lang, 'retry')}
                 </button>
               </div>
@@ -363,7 +363,7 @@ export default function BookingWizard({ business }: { business: BusinessInfo }) 
                     <button key={s.start} onClick={() => pickSlot(s)}
                       className={`rounded-xl py-3 text-center text-sm font-medium transition-colors border ${
                         s.available
-                          ? `bg-surface hover:bg-coral hover:text-white border-line hover:border-coral-dark ${slot?.start === s.start ? 'bg-coral text-white border-coral-dark' : ''}`
+                          ? `bg-surface hover:bg-coral hover:text-on-coral border-line hover:border-coral-dark ${slot?.start === s.start ? 'bg-coral text-on-coral border-coral-dark' : ''}`
                           : mine
                             ? 'bg-teal-tint border-teal text-ink'
                             : 'bg-cream border-line text-muted'
@@ -457,7 +457,7 @@ export default function BookingWizard({ business }: { business: BusinessInfo }) 
                 </div>
               )}
               <button onClick={confirm} disabled={!name || !familyName || !phone || !photoSatisfied || confirmLoading}
-                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-4 rounded-2xl transition-colors">
+                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-4 rounded-2xl transition-colors">
                 {confirmLoading ? '...' : t(lang, 'confirm')}
               </button>
               <ConsentNotice lang={lang} />

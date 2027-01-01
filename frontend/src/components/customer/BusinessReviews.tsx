@@ -123,7 +123,7 @@ export default function BusinessReviews({
 
       {isAuthenticated && !own && eligibility?.canReview && !formOpen && (
         <button onClick={startCreate}
-          className="w-full bg-coral hover:bg-coral-dark text-white font-semibold py-3 rounded-2xl transition-colors mb-4">
+          className="w-full bg-coral hover:bg-coral-dark text-on-coral font-semibold py-3 rounded-2xl transition-colors mb-4">
           {t(lang, 'leaveReview')}
         </button>
       )}
@@ -178,7 +178,7 @@ export default function BusinessReviews({
           {error && <p className="text-red-600 dark:text-red-400 text-xs">{error}</p>}
           <div className="flex gap-2">
             <button onClick={submit} disabled={busy}
-              className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-semibold py-2 rounded-xl transition-colors">
+              className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold py-2 rounded-xl transition-colors">
               {own ? t(lang, 'saveReview') : t(lang, 'submitReview')}
             </button>
             <button onClick={() => { setEditing(false); setDismissed(true) }} disabled={busy}

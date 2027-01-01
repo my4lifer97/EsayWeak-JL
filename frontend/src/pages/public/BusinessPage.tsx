@@ -112,7 +112,7 @@ export default function BusinessPage() {
     <div className="sticky bottom-0 bg-cream border-t border-line p-3">
       <div className="max-w-lg mx-auto space-y-2">
         {post && books && (
-          <Link to={`/${slug}/book`} className="block w-full text-center bg-coral hover:bg-coral-dark text-white font-bold py-3.5 rounded-2xl transition-colors">
+          <Link to={`/${slug}/book`} className="block w-full text-center bg-coral hover:bg-coral-dark text-on-coral font-bold py-3.5 rounded-2xl transition-colors">
             {t(lang, 'bookAppointment')}
           </Link>
         )}
@@ -203,7 +203,7 @@ export default function BusinessPage() {
           )}
           {books && (
             <button onClick={() => navigate(`/${slug}/book`)}
-              className="flex items-center justify-center gap-2 w-full bg-coral hover:bg-coral-dark text-white font-bold py-4 rounded-2xl transition-colors">
+              className="flex items-center justify-center gap-2 w-full bg-coral hover:bg-coral-dark text-on-coral font-bold py-4 rounded-2xl transition-colors">
               ✂️ {t(lang, 'bookAppointment')}
             </button>
           )}

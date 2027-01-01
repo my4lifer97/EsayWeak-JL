@@ -226,7 +226,7 @@ export default function RequestBusinessAccountPage() {
 
           <button
             type="submit" disabled={loading || !!nameError}
-            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-colors"
+            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-3 rounded-xl transition-colors"
           >
             {loading ? '…' : t(lang, 'reqSubmit')}
           </button>

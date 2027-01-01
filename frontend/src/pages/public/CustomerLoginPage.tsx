@@ -89,7 +89,7 @@ export default function CustomerLoginPage() {
               />
               {error && <p className="text-red-600 text-sm text-center">{error}</p>}
               <button type="submit" disabled={loading || !phone}
-                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors">
+                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-3 rounded-xl transition-colors">
                 {loading ? '...' : t(lang, 'sendCode')}
               </button>
               <ConsentNotice lang={lang} />
@@ -133,7 +133,7 @@ export default function CustomerLoginPage() {
 
                 <button type="submit"
                   disabled={loading || otp.length < 6 || (isNewCustomer && (!name.trim() || !familyName.trim()))}
-                  className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors">
+                  className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-3 rounded-xl transition-colors">
                   {loading ? '...' : t(lang, 'verifyCode')}
                 </button>
 

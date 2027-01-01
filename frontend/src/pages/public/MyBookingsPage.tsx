@@ -43,7 +43,7 @@ export default function MyBookingsPage() {
           {FILTERS.map((f) => (
             <button key={f.value} onClick={() => setFilter(f.value)}
               className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                filter === f.value ? 'bg-coral text-white' : 'text-muted hover:text-ink'
+                filter === f.value ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'
               }`}>{t(lang, f.key)}
             </button>
           ))}

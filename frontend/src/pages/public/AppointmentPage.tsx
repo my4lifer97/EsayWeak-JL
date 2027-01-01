@@ -59,7 +59,7 @@ export default function AppointmentPage() {
       <div className="text-center space-y-4">
         <p className="text-muted">{t(customerLang, 'appointmentNotFound')}</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Link to={`/${slug}`} className="bg-coral hover:bg-coral-dark text-white font-semibold px-5 py-2.5 rounded-xl transition-colors">{t(customerLang, 'viewBusinessPage')}</Link>
+          <Link to={`/${slug}`} className="bg-coral hover:bg-coral-dark text-on-coral font-semibold px-5 py-2.5 rounded-xl transition-colors">{t(customerLang, 'viewBusinessPage')}</Link>
           <Link to="/" className="border border-line px-5 py-2.5 rounded-xl text-ink">{t(customerLang, 'goHome')}</Link>
         </div>
       </div>
@@ -148,7 +148,7 @@ export default function AppointmentPage() {
           )}
           <div className="flex justify-between text-sm pt-2 border-t border-line">
             <span className="text-muted">{t(lang, 'status')}</span>
-            <span className={isCancelled ? 'text-red-600 dark:text-red-400' : isPending ? 'text-amber-600 dark:text-amber-400' : appt.status === 'COMPLETED' ? 'text-green-600 dark:text-green-400' : 'text-blue-600 dark:text-blue-400'}>
+            <span className={isCancelled ? 'text-red-600 dark:text-red-400' : isPending ? 'text-amber-600 dark:text-amber-400' : appt.status === 'COMPLETED' ? 'text-green-600 dark:text-green-400' : 'text-coral-dark'}>
               {statusLabel}
             </span>
           </div>
@@ -207,7 +207,7 @@ export default function AppointmentPage() {
                       key={s.start}
                       disabled={rescheduling}
                       onClick={() => confirmReschedule(s.start)}
-                      className="bg-cream hover:bg-coral hover:text-white border border-line text-ink text-sm py-2 rounded-lg transition-colors disabled:opacity-50">
+                      className="bg-cream hover:bg-coral hover:text-on-coral border border-line text-ink text-sm py-2 rounded-lg transition-colors disabled:opacity-50">
                       {s.start}
                     </button>
                   ))}

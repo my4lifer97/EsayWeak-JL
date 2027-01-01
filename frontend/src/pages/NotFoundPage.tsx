@@ -12,7 +12,7 @@ export default function NotFoundPage() {
         <p className="text-5xl font-bold text-coral mb-3">404</p>
         <h1 className="text-xl font-semibold text-ink mb-2">{t(lang, 'pageNotFound')}</h1>
         <p className="text-muted mb-6">{t(lang, 'pageNotFoundBody')}</p>
-        <Link to="/" className="inline-block bg-coral hover:bg-coral-dark text-white font-medium px-5 py-2.5 rounded-xl transition-colors">
+        <Link to="/" className="inline-block bg-coral hover:bg-coral-dark text-on-coral font-medium px-5 py-2.5 rounded-xl transition-colors">
           {t(lang, 'goHome')}
         </Link>
       </div>

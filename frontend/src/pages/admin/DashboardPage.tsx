@@ -25,7 +25,7 @@ export default function DashboardPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-ink">{t(lang, 'dashboard')}</h1>
         <button onClick={() => setNewAppointment({ date: format(new Date(), 'yyyy-MM-dd') })}
-          className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+          className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2 rounded-lg transition-colors">
           {t(lang, 'newAppointment')}
         </button>
       </div>

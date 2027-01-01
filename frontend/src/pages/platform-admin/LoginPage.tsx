@@ -76,7 +76,7 @@ export default function PlatformAdminLoginPage() {
           />
           <button
             type="submit" disabled={loading}
-            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-colors"
+            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-3 rounded-xl transition-colors"
           >
             {loading ? '...' : bootstrapAvailable ? 'Create Admin Account' : 'Sign In'}
           </button>

@@ -78,8 +78,8 @@ export default function RescheduleModal({
                     <button key={s.start} type="button" onClick={() => setSlot(s)}
                       className={`rounded-lg py-2 text-center text-sm font-medium border transition-colors ${
                         slot?.start === s.start
-                          ? 'bg-coral border-coral-dark text-white'
-                          : 'bg-cream border-line hover:bg-coral hover:border-coral-dark hover:text-white'
+                          ? 'bg-coral border-coral-dark text-on-coral'
+                          : 'bg-cream border-line hover:bg-coral hover:border-coral-dark hover:text-on-coral'
                       }`}>
                       {s.start}
                     </button>
@@ -98,7 +98,7 @@ export default function RescheduleModal({
           )}
 
           <button type="button" onClick={submit} disabled={!slot || submitting}
-            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors mt-2">
+            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-2.5 rounded-lg transition-colors mt-2">
             {submitting ? t(lang, 'saving') : t(lang, 'rescheduleAppointment')}
           </button>
         </div>

@@ -41,7 +41,7 @@ export default function HomePage() {
           <Link to="/browse" className="text-muted hover:text-ink text-sm transition-colors">{t(lang, 'homeBrowse')}</Link>
           <Link to="/login?next=/account/bookings" className="text-muted hover:text-ink text-sm transition-colors">{t(lang, 'homeCustomerLogin')}</Link>
           <Link to="/admin/login" className="text-muted hover:text-ink text-sm transition-colors">{t(lang, 'homeSignIn')}</Link>
-          <Link to="/request-business-account" className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">{t(lang, 'homeGetStarted')}</Link>
+          <Link to="/request-business-account" className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2 rounded-lg transition-colors">{t(lang, 'homeGetStarted')}</Link>
         </div>
       </nav>
 
@@ -52,7 +52,7 @@ export default function HomePage() {
         <h1 className="text-5xl font-bold leading-tight mb-6">{t(lang, 'homeHeadline1')}<br /><span className="text-coral-dark">{t(lang, 'homeHeadline2')}</span></h1>
         <p className="text-muted text-xl mb-10 leading-relaxed">{t(lang, 'homeSubheadline')}</p>
         <div className="flex gap-4 justify-center flex-wrap">
-          <Link to="/request-business-account" className="bg-coral hover:bg-coral-dark text-white font-bold px-8 py-4 rounded-2xl text-lg transition-colors">{t(lang, 'homeStartTrial')}</Link>
+          <Link to="/request-business-account" className="bg-coral hover:bg-coral-dark text-on-coral font-bold px-8 py-4 rounded-2xl text-lg transition-colors">{t(lang, 'homeStartTrial')}</Link>
           <Link to="/admin/login" className="bg-teal-tint hover:bg-teal-tint/70 text-ink font-semibold px-8 py-4 rounded-2xl text-lg transition-colors">{t(lang, 'homeSignIn')}</Link>
         </div>
       </section>
@@ -84,7 +84,7 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
-          <Link to="/request-business-account" className="block w-full bg-coral hover:bg-coral-dark text-white font-bold py-3.5 rounded-xl transition-colors">
+          <Link to="/request-business-account" className="block w-full bg-coral hover:bg-coral-dark text-on-coral font-bold py-3.5 rounded-xl transition-colors">
             {t(lang, 'homePricingCta')}
           </Link>
         </div>

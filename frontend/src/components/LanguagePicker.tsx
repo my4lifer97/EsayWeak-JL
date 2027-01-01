@@ -14,7 +14,7 @@ export default function LanguagePicker({ value, onChange }: { value: string; onC
           type="button"
           onClick={() => onChange(o.value)}
           className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-            value === o.value ? 'bg-coral text-white' : 'text-muted hover:text-ink'
+            value === o.value ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'
           }`}
         >
           {o.label}

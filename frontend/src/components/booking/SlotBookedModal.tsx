@@ -29,7 +29,7 @@ export default function SlotBookedModal({
         <div className="space-y-2">
           {!joined && (
             <button type="button" onClick={onJoinWaitlist} disabled={!waitlistEnabled || joining}
-              className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl transition-colors">
+              className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-2.5 rounded-xl transition-colors">
               {joining ? '...' : t(lang, 'joinWaitlist')}
             </button>
           )}

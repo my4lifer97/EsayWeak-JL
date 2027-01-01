@@ -238,7 +238,7 @@ export default function SettingsPage() {
       <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
         {error && <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-400 text-sm rounded-lg px-4 py-3">{error}</div>}
         {showBillingSuccessBanner && (
-          <div className="bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-900/40 dark:border-blue-800/50 dark:text-blue-400 text-sm rounded-lg px-4 py-3">
+          <div className="bg-coral-tint border border-coral-soft text-coral-dark text-sm rounded-lg px-4 py-3">
             {t(lang, 'billingRedirecting')}
           </div>
         )}
@@ -259,7 +259,7 @@ export default function SettingsPage() {
           <div className={`text-sm px-4 py-2 rounded-lg inline-block ${
             paidPeriodEnded ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
               : business.subscriptionStatus === 'ACTIVE' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
-              : isTrialActive ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
+              : isTrialActive ? 'bg-coral-tint text-coral-dark' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
           }`}>
             {paidPeriodEnded ? t(lang, 'subscriptionPaidEnded').replace('{date}', paidUntilLabel)
               : business.paidUntil && business.subscriptionStatus === 'ACTIVE' ? t(lang, 'subscriptionPaidUntil').replace('{date}', paidUntilLabel)
@@ -272,7 +272,7 @@ export default function SettingsPage() {
           {business.subscriptionStatus !== 'ACTIVE' && (
             <div className="mt-4">
               <button type="button" onClick={handleSubscribe} disabled={billingLoading}
-                className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
+                className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
                 {billingLoading ? t(lang, 'billingRedirecting') : t(lang, 'billingSubscribeNow')}
               </button>
               {billingError && <p className="text-red-600 text-xs mt-2">{billingError}</p>}
@@ -300,7 +300,7 @@ export default function SettingsPage() {
                   className="block w-full text-sm text-muted file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-cream file:text-ink hover:file:bg-line file:cursor-pointer cursor-pointer" />
                 {logoFile && (
                   <button type="button" disabled={uploadingLogo} onClick={uploadLogo}
-                    className="mt-2 bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors">
+                    className="mt-2 bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors">
                     {uploadingLogo ? t(lang, 'saving') : t(lang, 'uploadPhoto')}
                   </button>
                 )}
@@ -473,7 +473,7 @@ export default function SettingsPage() {
         </div>
 
         <button type="submit" disabled={saving}
-          className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold px-8 py-2.5 rounded-lg transition-colors">
+          className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold px-8 py-2.5 rounded-lg transition-colors">
           {saved ? t(lang, 'saved') : saving ? t(lang, 'saving') : t(lang, 'saveChanges')}
         </button>
       </form>

@@ -28,7 +28,7 @@ type Slot = { start: string; end: string }
 type SlotsResponse = { slots: Slot[]; isBlocked?: boolean; blockedReason?: string | null }
 
 const STATUS_COLORS: Record<string, string> = {
-  CONFIRMED: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:border-blue-800/50',
+  CONFIRMED: 'bg-coral-tint text-coral-dark border-coral-soft',
   COMPLETED: 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/40 dark:text-green-400 dark:border-green-800/50',
   CANCELLED: 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-800/60 dark:text-gray-400 dark:border-gray-700/50',
   // Asked to cancel, waiting on the owner's decision.
@@ -236,7 +236,7 @@ export default function AppointmentCard({
           <button
             disabled={busy}
             onClick={saveNote}
-            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-semibold py-2 rounded-xl transition-colors">
+            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold py-2 rounded-xl transition-colors">
             {t(lang, 'saveNote')}
           </button>
         </div>
@@ -272,7 +272,7 @@ export default function AppointmentCard({
                     key={s.start}
                     disabled={busy}
                     onClick={() => confirmReschedule(s.start)}
-                    className="bg-cream hover:bg-coral hover:text-white border border-line text-ink text-sm py-2 rounded-lg transition-colors disabled:opacity-50">
+                    className="bg-cream hover:bg-coral hover:text-on-coral border border-line text-ink text-sm py-2 rounded-lg transition-colors disabled:opacity-50">
                     {s.start}
                   </button>
                 ))}

@@ -115,7 +115,7 @@ export default function LoginPage() {
           />
           <button
             type="submit" disabled={loading}
-            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-colors"
+            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-3 rounded-xl transition-colors"
           >
             {loading ? '...' : t(lang, 'authLogIn')}
           </button>
@@ -141,7 +141,7 @@ export default function LoginPage() {
             />
             {errorBox}
             <button type="submit" disabled={loading || code.length < 6}
-              className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-colors">
+              className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-3 rounded-xl transition-colors">
               {loading ? '...' : t(lang, 'authVerifyContinue')}
             </button>
             <button type="button" onClick={handleResend} disabled={loading}

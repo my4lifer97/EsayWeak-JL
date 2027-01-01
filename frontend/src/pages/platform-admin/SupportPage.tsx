@@ -67,7 +67,7 @@ export default function PlatformAdminSupportPage() {
         <div className="flex gap-1 mb-4">
           {TABS.map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${tab === t ? 'bg-coral text-white' : 'text-muted hover:text-ink hover:bg-surface'}`}>
+              className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${tab === t ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink hover:bg-surface'}`}>
               {t}
             </button>
           ))}
@@ -187,7 +187,7 @@ function TicketDetail({ id, onChanged, onClose }: { id: string; onChanged: () =>
         {error && <div className="text-red-500 text-sm">{error}</div>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={busy || !note.trim()}
-            className="bg-coral hover:bg-coral-dark text-white font-semibold rounded-lg px-4 py-1.5 text-sm disabled:opacity-50">
+            className="bg-coral hover:bg-coral-dark text-on-coral font-semibold rounded-lg px-4 py-1.5 text-sm disabled:opacity-50">
             Send note
           </button>
           {ticket.status === 'Open' ? (

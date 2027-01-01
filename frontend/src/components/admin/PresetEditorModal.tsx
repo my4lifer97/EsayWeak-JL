@@ -389,7 +389,7 @@ export default function PresetEditorModal({
               {t(lang, 'cancel')}
             </button>
             <button onClick={handleSubmit} disabled={busy}
-              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-5 py-2.5 rounded-lg transition-colors">
+              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-5 py-2.5 rounded-lg transition-colors">
               {submitLabel}
             </button>
           </div>

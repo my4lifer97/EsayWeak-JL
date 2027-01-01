@@ -40,7 +40,7 @@ export default function ReadyMessagesModal({ lang, phone, onPick, onClose }: {
         <div className="flex gap-1 bg-cream rounded-lg p-1 mb-3 w-fit">
           {(['system', 'mine'] as const).map((k) => (
             <button key={k} onClick={() => setTab(k)}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium ${tab === k ? 'bg-coral text-white' : 'text-muted hover:text-ink'}`}>
+              className={`px-3 py-1.5 rounded-md text-sm font-medium ${tab === k ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'}`}>
               {t(lang, k === 'system' ? 'readySystemTab' : 'readyMineTab')}
             </button>
           ))}
@@ -100,7 +100,7 @@ function SystemMessages({ lang, phone, onPick }: { lang: string; phone: string; 
                 <input type="date" value={date[s.kind] ?? ''} onChange={(e) => setDate((v) => ({ ...v, [s.kind]: e.target.value }))} className={input} />
               )}
               <button onClick={() => use(s.kind)} disabled={!ready || busy !== null}
-                className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-medium rounded-lg px-3 py-1.5">
+                className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-medium rounded-lg px-3 py-1.5">
                 {t(lang, 'readyUse')}
               </button>
             </div>
@@ -167,7 +167,7 @@ function MyMessages({ lang, onPick }: { lang: string; onPick: (text: string) => 
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex gap-2">
           <button onClick={save} disabled={saving || !title.trim() || !text.trim()}
-            className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-semibold rounded-lg px-4 py-2">
+            className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold rounded-lg px-4 py-2">
             {saving ? t(lang, 'saving') : t(lang, 'readySave')}
           </button>
           <button onClick={() => setEditing(null)} className="text-sm text-muted hover:text-ink px-3">{t(lang, 'chatsCancel')}</button>
@@ -190,7 +190,7 @@ function MyMessages({ lang, onPick }: { lang: string; onPick: (text: string) => 
               <span className="text-sm font-medium text-ink flex-1 truncate">{r.title}</span>
               <button onClick={() => edit(r)} className="text-xs text-muted hover:text-ink">{t(lang, 'readyEdit')}</button>
               <button onClick={() => remove(r)} className="text-xs text-red-600 hover:underline">{t(lang, 'readyDelete')}</button>
-              <button onClick={() => onPick(r.text)} className="bg-coral hover:bg-coral-dark text-white text-sm font-medium rounded-lg px-3 py-1.5">
+              <button onClick={() => onPick(r.text)} className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium rounded-lg px-3 py-1.5">
                 {t(lang, 'readyUse')}
               </button>
             </div>

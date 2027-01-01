@@ -32,7 +32,7 @@ const FILTERS: { value: string; key: TKey }[] = [
   { value: 'all', key: 'all' },
 ]
 const STATUS_BADGE: Record<string, string> = {
-  CONFIRMED: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
+  CONFIRMED: 'bg-coral-tint text-coral-dark',
   COMPLETED: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
   CANCELLED: 'bg-gray-100 text-gray-500 dark:bg-gray-800/60 dark:text-gray-400',
 }
@@ -132,7 +132,7 @@ export default function AppointmentsPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-ink">{t(lang, 'appointments')}</h1>
         <button onClick={() => setShowNewAppointment(true)}
-          className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+          className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2 rounded-lg transition-colors">
           {t(lang, 'newAppointment')}
         </button>
       </div>
@@ -142,7 +142,7 @@ export default function AppointmentsPage() {
           {FILTERS.map((f) => (
             <button key={f.value} onClick={() => setFilter(f.value)}
               className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                filter === f.value ? 'bg-coral text-white' : 'text-muted hover:text-ink'
+                filter === f.value ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'
               }`}>{t(lang, f.key)}
             </button>
           ))}

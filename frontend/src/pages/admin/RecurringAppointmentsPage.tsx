@@ -143,7 +143,7 @@ export default function RecurringAppointmentsPage({ empty }: { empty?: (add: () 
       <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 className="text-2xl font-bold text-ink">{t(lang, 'recurringAppointments')}</h1>
         {!(empty && series.length === 0) && <button onClick={() => setShowForm(true)}
-            className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+            className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2 rounded-lg transition-colors">
             {t(lang, 'newRecurringSeries')}
           </button>}
       </div>
@@ -168,7 +168,7 @@ export default function RecurringAppointmentsPage({ empty }: { empty?: (add: () 
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${s.isActive ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-800/60 dark:text-gray-400'}`}>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${s.isActive ? 'bg-coral-tint text-coral-dark' : 'bg-gray-100 text-gray-500 dark:bg-gray-800/60 dark:text-gray-400'}`}>
                     {t(lang, s.isActive ? 'activeSeries' : 'pausedSeries')}
                   </span>
                   <button onClick={() => handleDelete(s.id)} disabled={actionLoadingId === s.id}
@@ -216,8 +216,8 @@ export default function RecurringAppointmentsPage({ empty }: { empty?: (add: () 
                     <button key={key} type="button" onClick={() => { setDayOfWeek(i); setSlot(null) }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                         dayOfWeek === i
-                          ? 'bg-coral border-coral-dark text-white'
-                          : 'bg-cream border-line text-ink hover:bg-coral hover:border-coral-dark hover:text-white'
+                          ? 'bg-coral border-coral-dark text-on-coral'
+                          : 'bg-cream border-line text-ink hover:bg-coral hover:border-coral-dark hover:text-on-coral'
                       }`}>
                       {t(lang, key)}
                     </button>
@@ -238,8 +238,8 @@ export default function RecurringAppointmentsPage({ empty }: { empty?: (add: () 
                         <button key={s.start} type="button" onClick={() => setSlot(s)}
                           className={`rounded-lg py-2 text-center text-sm font-medium border transition-colors ${
                             slot?.start === s.start
-                              ? 'bg-coral border-coral-dark text-white'
-                              : 'bg-cream border-line hover:bg-coral hover:border-coral-dark hover:text-white'
+                              ? 'bg-coral border-coral-dark text-on-coral'
+                              : 'bg-cream border-line hover:bg-coral hover:border-coral-dark hover:text-on-coral'
                           }`}>
                           {s.start}
                         </button>
@@ -288,7 +288,7 @@ export default function RecurringAppointmentsPage({ empty }: { empty?: (add: () 
                 </label>
               )}
               <button type="button" onClick={submit} disabled={!canSubmit || submitting}
-                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors mt-2">
+                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-2.5 rounded-lg transition-colors mt-2">
                 {submitting ? t(lang, 'saving') : t(lang, 'createAppointment')}
               </button>
             </div>

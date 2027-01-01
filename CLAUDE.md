@@ -263,6 +263,8 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   hidden on a server without the endpoint. `ServicesPage app`: a tap opens a service, one name is enough. `Shared`
   takes a `title`, and Reviews / Recurring an `empty` view, from the app. A page without photos gets `Cover`.
 - An app `Sheet` is drawn at the end of `.a-app` (portal): inside a sticky bar it lies under the tabs.
+- The website has the app's sky blue too (owner, 2027-01-01): tokens in `src/index.css`, still named coral and teal. Text on
+  `bg-coral` is `text-on-coral`, never `text-white` (the dark theme's blue is light); calendar bookings use `bg-cal*`.
 - Look: `app.css` (`.a-*` classes, colour tokens for dark and light), imported before `index.css` so
   Tailwind utilities win. Services, recurring, reviews, support, legal and the platform-admin pages
   are the website's own components inside `.a-legacy`, which only restyles them. A change to them shows in both.

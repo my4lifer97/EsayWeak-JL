@@ -58,8 +58,8 @@ function blockedRange(slot: BlockedSlot, all: BlockedSlot[]) {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  CONFIRMED: 'bg-blue-600',
-  COMPLETED: 'bg-green-700',
+  CONFIRMED: 'bg-cal',
+  COMPLETED: 'bg-cal-done',
   CANCELLED: 'bg-gray-700',
 }
 
@@ -233,7 +233,7 @@ export default function WeeklyCalendar({
                     <div className="text-[10px] font-medium text-muted truncate">{t(lang, 'dayClosedLabel')}</div>
                   ) : null}
                   {presetName && (
-                    <div className="mt-1 inline-block max-w-full text-[10px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 px-1.5 py-0.5 rounded truncate" title={presetName}>
+                    <div className="mt-1 inline-block max-w-full text-[10px] font-medium bg-coral-tint text-coral-dark px-1.5 py-0.5 rounded truncate" title={presetName}>
                       {presetName}
                     </div>
                   )}
@@ -319,24 +319,24 @@ export default function WeeklyCalendar({
                     const top = (timeToMinutes(appt.startTime) - startMinute) * 1.2
                     const height = (timeToMinutes(appt.endTime) - timeToMinutes(appt.startTime)) * 1.2
                     // A pending cancellation-approval request takes priority over both the
-                    // recurring-purple and normal status colors -- it needs the owner's attention
+                    // recurring and normal status colors -- it needs the owner's attention
                     // above anything else on the board. Recurring appointments get their own color
-                    // (instead of the default confirmed-blue) so they stand out as "reserved every
+                    // (instead of the default confirmed blue) so they stand out as "reserved every
                     // week" at a glance -- completed/cancelled still show their own status color.
                     const color = appt.pendingCancellationApproval
-                      ? 'bg-amber-500'
+                      ? 'bg-cal-ask'
                       : appt.recurringSeriesId && appt.status === 'CONFIRMED'
-                      ? 'bg-purple-600'
-                      : STATUS_COLORS[appt.status] ?? 'bg-blue-600'
+                      ? 'bg-cal-rec'
+                      : STATUS_COLORS[appt.status] ?? 'bg-cal'
                     return (
                       <button key={appt.id} onClick={() => setSelected(appt)}
                         title={appt.pendingCancellationApproval ? t(lang, 'cancellationRequestedBadge') : appt.recurringSeriesId ? t(lang, 'partOfSeries') : undefined}
-                        className={`absolute inset-x-0.5 z-10 rounded-md px-1.5 py-1 text-left overflow-hidden ${color} hover:opacity-80 transition-opacity`}
+                        className={`absolute inset-x-0.5 z-10 rounded-md px-1.5 py-1 text-left overflow-hidden ${appt.pendingCancellationApproval ? 'text-[#172027]' : 'text-white'} ${color} hover:opacity-80 transition-opacity`}
                         style={{ top, height: Math.max(height, 24) }}>
                         {/* One line, not two — a short appointment's block (min 24px) only has
                             room for a single text-xs line; a second stacked line gets silently
                             clipped by overflow-hidden, hiding the service name entirely. */}
-                        <div className="text-white text-xs font-medium truncate">
+                        <div className="text-xs font-medium truncate">
                           {appt.pendingCancellationApproval ? '⚠️ ' : appt.recurringSeriesId && '🔁 '}{appt.customer.name} · {itemName(appt.item, lang)}
                         </div>
                       </button>
@@ -350,10 +350,10 @@ export default function WeeklyCalendar({
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-2 mt-3 text-xs text-muted">
-        <LegendSwatch className="bg-blue-600" label={t(lang, 'calLegendAppointment')} />
-        <LegendSwatch className="bg-purple-600" label={t(lang, 'calLegendRecurring')} />
-        <LegendSwatch className="bg-amber-500" label={t(lang, 'calLegendCancelRequest')} />
-        <LegendSwatch className="bg-green-700" label={t(lang, 'calLegendCompleted')} />
+        <LegendSwatch className="bg-cal" label={t(lang, 'calLegendAppointment')} />
+        <LegendSwatch className="bg-cal-rec" label={t(lang, 'calLegendRecurring')} />
+        <LegendSwatch className="bg-cal-ask" label={t(lang, 'calLegendCancelRequest')} />
+        <LegendSwatch className="bg-cal-done" label={t(lang, 'calLegendCompleted')} />
         <LegendSwatch className={BREAK_CLASS} label={t(lang, 'calBreak')} />
         <LegendSwatch className={BLOCKED_STYLE.className} style={BLOCKED_STYLE.style} label={t(lang, 'calBlocked')} />
         <LegendSwatch className={CLOSED_STYLE.className} style={CLOSED_STYLE.style} label={t(lang, 'dayClosedLabel')} />
@@ -373,7 +373,7 @@ export default function WeeklyCalendar({
                   <div className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">⚠️ {t(lang, 'cancellationRequestedBadge')}</div>
                 )}
                 {selected.recurringSeriesId && (
-                  <div className="text-xs text-purple-700 dark:text-purple-400 mt-0.5">🔁 {t(lang, 'partOfSeries')}</div>
+                  <div className="text-xs text-cal-rec dark:text-[#f08bb9] mt-0.5">🔁 {t(lang, 'partOfSeries')}</div>
                 )}
               </div>
               <button onClick={() => setSelected(null)}
@@ -387,7 +387,7 @@ export default function WeeklyCalendar({
               <Row label={t(lang, 'phone')} value={selected.customer.phone} />
               {selected.notes && <Row label={t(lang, 'notesLabel')} value={selected.notes} />}
               <Row label={t(lang, 'status')} value={t(lang, STATUS_LABEL[selected.status] ?? 'statusConfirmed')}
-                valueClass={selected.status === 'CONFIRMED' ? 'text-blue-700 dark:text-blue-400' : selected.status === 'COMPLETED' ? 'text-green-700 dark:text-green-400' : 'text-muted'} />
+                valueClass={selected.status === 'CONFIRMED' ? 'text-coral-dark' : selected.status === 'COMPLETED' ? 'text-green-700 dark:text-green-400' : 'text-muted'} />
               {!selected.pendingCancellationApproval && selected.attendanceStatus && selected.status === 'CONFIRMED' && (
                 <div className="flex justify-end"><AttendanceBadge lang={lang} attendanceStatus={selected.attendanceStatus} status={selected.status} /></div>
               )}
@@ -410,8 +410,8 @@ export default function WeeklyCalendar({
                   </button>
                 )}
                 <button onClick={() => setShowCancelOptions(true)}
-                  className={`w-full text-white text-sm font-medium py-2 rounded-lg transition-colors ${
-                    selected.pendingCancellationApproval ? 'bg-amber-600 hover:bg-amber-500' : 'bg-teal hover:bg-teal/80'
+                  className={`w-full text-sm font-medium py-2 rounded-lg transition-colors ${
+                    selected.pendingCancellationApproval ? 'bg-cal-ask hover:bg-cal-ask/80 text-[#172027]' : 'bg-coral hover:bg-coral-dark text-on-coral'
                   }`}>
                   {selected.pendingCancellationApproval ? t(lang, 'resolveCancellationRequest') : t(lang, 'cancel')}
                 </button>

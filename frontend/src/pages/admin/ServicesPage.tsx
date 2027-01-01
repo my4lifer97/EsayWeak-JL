@@ -175,7 +175,7 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
       {unsavedDialog}
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-ink">{t(lang, 'services')}</h1>
-        <button onClick={openCreate} className="bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+        <button onClick={openCreate} className="bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2 rounded-lg transition-colors">
           {t(lang, 'addService')}
         </button>
       </div>
@@ -302,7 +302,7 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
               )}
 
               <button type="submit" disabled={loading}
-                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors mt-2">
+                className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-2.5 rounded-lg transition-colors mt-2">
                 {loading ? t(lang, 'saving') : t(lang, 'saveService')}
               </button>
               {app && editing && <button type="button" onClick={() => handleDelete(editing.id)} disabled={loading} className="w-full text-red-600 text-sm font-medium py-2.5">{t(lang, 'delete')}</button>}

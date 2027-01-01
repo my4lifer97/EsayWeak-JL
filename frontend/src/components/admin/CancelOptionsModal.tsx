@@ -94,7 +94,7 @@ export default function CancelOptionsModal({
               )}
               {waitlistEnabled && (
                 <button type="button" disabled={loading} onClick={() => cancel(true)}
-                  className="w-full text-start bg-coral hover:bg-coral-dark disabled:opacity-50 text-white rounded-xl px-4 py-3 transition-colors">
+                  className="w-full text-start bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral rounded-xl px-4 py-3 transition-colors">
                   <div className="text-sm font-semibold">{t(lang, 'offerToWaitlist')}</div>
                   <div className="text-xs text-coral-tint mt-0.5">{t(lang, 'offerToWaitlistHint')}</div>
                 </button>
@@ -137,7 +137,7 @@ export default function CancelOptionsModal({
                 {t(lang, 'back')}
               </button>
               <button type="button" disabled={!replaceSelection || loading} onClick={replaceCustomer}
-                className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-medium py-2.5 rounded-lg transition-colors">
+                className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-medium py-2.5 rounded-lg transition-colors">
                 {t(lang, 'confirmReplaceCustomer')}
               </button>
             </div>

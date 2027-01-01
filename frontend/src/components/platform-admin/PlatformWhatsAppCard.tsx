@@ -88,7 +88,7 @@ export default function PlatformWhatsAppCard() {
         <div className="flex items-center justify-between gap-3">
           <span className="text-muted text-sm">Not linked: website logins can't get a code.</span>
           <button onClick={startLink} disabled={busy}
-            className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
+            className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
             {busy ? 'Starting...' : 'Link'}
           </button>
         </div>

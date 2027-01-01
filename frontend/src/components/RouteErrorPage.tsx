@@ -14,7 +14,7 @@ export default function RouteErrorPage() {
       <div className="text-center space-y-4 max-w-sm">
         <p className="text-muted">{t(lang, 'pageLoadFailed')}</p>
         <button type="button" onClick={() => window.location.reload()}
-          className="bg-coral hover:bg-coral-dark text-white font-semibold px-5 py-2.5 rounded-xl transition-colors">
+          className="bg-coral hover:bg-coral-dark text-on-coral font-semibold px-5 py-2.5 rounded-xl transition-colors">
           {t(lang, 'reloadPage')}
         </button>
       </div>

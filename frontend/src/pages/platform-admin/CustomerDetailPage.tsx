@@ -60,7 +60,7 @@ export default function PlatformAdminCustomerDetailPage() {
           {error && <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-400 text-sm rounded-lg px-4 py-3 mb-4">{error}</div>}
 
           <button onClick={handleImpersonate} disabled={impersonating}
-            className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
+            className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
             {impersonating ? 'Logging in...' : 'Log in as this account'}
           </button>
         </div>

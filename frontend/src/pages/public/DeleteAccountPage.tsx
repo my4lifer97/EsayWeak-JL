@@ -49,7 +49,7 @@ export default function DeleteAccountPage() {
             </div>
 
             {!isAuthenticated ? (
-              <Link to="/login?next=/account/delete" className="inline-block bg-coral hover:bg-coral-dark text-white font-semibold px-4 py-2 rounded-lg transition-colors">
+              <Link to="/login?next=/account/delete" className="inline-block bg-coral hover:bg-coral-dark text-on-coral font-semibold px-4 py-2 rounded-lg transition-colors">
                 {t(lang, 'deleteAccountSignIn')}
               </Link>
             ) : confirming ? (

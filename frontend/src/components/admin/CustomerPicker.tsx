@@ -52,16 +52,16 @@ export default function CustomerPicker({
     <div>
       <div className="flex gap-1 bg-cream rounded-lg p-1 mb-2 w-fit">
         <button type="button" onClick={() => switchMode('existing')}
-          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mode === 'existing' ? 'bg-coral text-white' : 'text-muted hover:text-ink'}`}>
+          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mode === 'existing' ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'}`}>
           {t(lang, 'existingCustomer')}
         </button>
         <button type="button" onClick={() => switchMode('new')}
-          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mode === 'new' ? 'bg-coral text-white' : 'text-muted hover:text-ink'}`}>
+          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mode === 'new' ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'}`}>
           {t(lang, 'newCustomerOption')}
         </button>
         {waitlistEntries && waitlistEntries.length > 0 && (
           <button type="button" onClick={() => switchMode('waitlist')}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mode === 'waitlist' ? 'bg-coral text-white' : 'text-muted hover:text-ink'}`}>
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${mode === 'waitlist' ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink'}`}>
             {t(lang, 'fromWaitlistOption')}
           </button>
         )}

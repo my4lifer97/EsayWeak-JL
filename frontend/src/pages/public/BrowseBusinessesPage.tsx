@@ -123,7 +123,7 @@ export default function BrowseBusinessesPage() {
           <button
             onClick={() => setCategoryKey('')}
             className={`shrink-0 text-sm font-medium px-3 py-1.5 rounded-full border transition-colors ${
-              categoryKey === '' ? 'bg-coral border-coral text-white' : 'bg-surface border-line text-ink hover:bg-cream'
+              categoryKey === '' ? 'bg-coral border-coral text-on-coral' : 'bg-surface border-line text-ink hover:bg-cream'
             }`}>
             {t(lang, 'allCategories')}
           </button>
@@ -132,7 +132,7 @@ export default function BrowseBusinessesPage() {
               key={bt.key}
               onClick={() => setCategoryKey(bt.key)}
               className={`shrink-0 text-sm font-medium px-3 py-1.5 rounded-full border transition-colors ${
-                categoryKey === bt.key ? 'bg-coral border-coral text-white' : 'bg-surface border-line text-ink hover:bg-cream'
+                categoryKey === bt.key ? 'bg-coral border-coral text-on-coral' : 'bg-surface border-line text-ink hover:bg-cream'
               }`}>
               {lang === 'AR' ? bt.displayNameAr : lang === 'HE' ? bt.displayNameHe : bt.displayNameEn}
             </button>
@@ -197,7 +197,7 @@ export default function BrowseBusinessesPage() {
                       className={`shrink-0 text-sm font-medium px-4 py-2 rounded-xl transition-colors disabled:opacity-50 ${
                         b.isFollowed
                           ? 'bg-teal-tint text-ink border border-line hover:bg-teal-tint/70'
-                          : 'bg-coral hover:bg-coral-dark text-white'
+                          : 'bg-coral hover:bg-coral-dark text-on-coral'
                       }`}>
                       {b.isFollowed ? t(lang, 'following') : t(lang, 'followBusiness')}
                     </button>

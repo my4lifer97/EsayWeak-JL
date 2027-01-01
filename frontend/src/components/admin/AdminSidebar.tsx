@@ -38,7 +38,7 @@ function NavContent({ lang, onNavigate }: { lang: string; onNavigate?: () => voi
           onClick={onNavigate}
           className={({ isActive }) =>
             `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-              isActive ? 'bg-coral text-white' : 'text-muted hover:text-ink hover:bg-cream'
+              isActive ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink hover:bg-cream'
             }`
           }
         >

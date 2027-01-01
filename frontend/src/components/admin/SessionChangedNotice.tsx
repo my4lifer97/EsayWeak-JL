@@ -11,7 +11,7 @@ export default function SessionChangedNotice({ lang }: { lang: string }) {
         className="bg-surface rounded-2xl p-6 max-w-sm w-full border border-line">
         <p className="text-ink mb-5">{t(lang, 'sessionChangedElsewhere')}</p>
         <button type="button" onClick={() => window.location.reload()}
-          className="w-full bg-coral hover:bg-coral-dark text-white font-semibold text-sm py-2.5 rounded-lg transition-colors">
+          className="w-full bg-coral hover:bg-coral-dark text-on-coral font-semibold text-sm py-2.5 rounded-lg transition-colors">
           {t(lang, 'reloadPage')}
         </button>
       </div>

@@ -69,8 +69,8 @@ function ConfirmDialog({
         )}
         <div className="flex gap-2">
           <button type="button" autoFocus onClick={onYes}
-            className={`flex-1 text-white font-semibold py-2.5 rounded-xl transition-colors ${
-              danger ? 'bg-red-600 hover:bg-red-700' : 'bg-coral hover:bg-coral-dark'}`}>
+            className={`flex-1 font-semibold py-2.5 rounded-xl transition-colors ${
+              danger ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-coral hover:bg-coral-dark text-on-coral'}`}>
             {yesLabel ?? t(lang, 'confirmYes')}
           </button>
           <button type="button" onClick={onNo}

@@ -77,7 +77,7 @@ export default function SupportPage() {
         {error && <div className="text-red-500 text-sm">{error}</div>}
         {sent && <div className="text-green-600 dark:text-green-400 text-sm">{t(lang, 'supportSent')}</div>}
         <button type="submit" disabled={busy}
-          className="bg-coral hover:bg-coral-dark text-white font-semibold rounded-lg px-5 py-2 text-sm disabled:opacity-50">
+          className="bg-coral hover:bg-coral-dark text-on-coral font-semibold rounded-lg px-5 py-2 text-sm disabled:opacity-50">
           {t(lang, 'supportSend')}
         </button>
       </form>
@@ -129,7 +129,7 @@ function TicketCard({ ticket, lang }: { ticket: Ticket; lang: string }) {
           </div>
         </div>
         <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${ticket.status === 'Open'
-          ? (lastFromAdmin ? 'bg-coral text-white' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300')
+          ? (lastFromAdmin ? 'bg-coral text-on-coral' : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300')
           : 'bg-cream text-muted border border-line'}`}>
           {lastFromAdmin && ticket.status === 'Open' ? t(lang, 'supportFromTeam') : t(lang, ticket.status === 'Open' ? 'supportStatusOpen' : 'supportStatusClosed')}
         </span>
@@ -152,7 +152,7 @@ function TicketCard({ ticket, lang }: { ticket: Ticket; lang: string }) {
                 placeholder={t(lang, 'supportReplyPlaceholder')} className={inputCls} />
               {error && <div className="text-red-500 text-sm">{error}</div>}
               <button type="submit" disabled={busy || !reply.trim()}
-                className="bg-coral hover:bg-coral-dark text-white font-semibold rounded-lg px-4 py-1.5 text-sm disabled:opacity-50">
+                className="bg-coral hover:bg-coral-dark text-on-coral font-semibold rounded-lg px-4 py-1.5 text-sm disabled:opacity-50">
                 {t(lang, 'supportReplySend')}
               </button>
             </form>

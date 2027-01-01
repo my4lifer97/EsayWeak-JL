@@ -11,6 +11,13 @@ export default {
         ink: 'rgb(var(--color-ink) / <alpha-value>)',
         muted: 'rgb(var(--color-muted) / <alpha-value>)',
         line: 'rgb(var(--color-line) / <alpha-value>)',
+        'on-coral': 'rgb(var(--color-on-coral) / <alpha-value>)',
+        cal: {
+          DEFAULT: 'rgb(var(--color-cal) / <alpha-value>)',
+          rec: 'rgb(var(--color-cal-rec) / <alpha-value>)',
+          ask: 'rgb(var(--color-cal-ask) / <alpha-value>)',
+          done: 'rgb(var(--color-cal-done) / <alpha-value>)',
+        },
         coral: {
           DEFAULT: 'rgb(var(--color-coral) / <alpha-value>)',
           dark: 'rgb(var(--color-coral-dark) / <alpha-value>)',

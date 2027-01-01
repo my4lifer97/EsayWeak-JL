@@ -100,7 +100,7 @@ export default function ReviewsPage({ empty }: { empty?: ReactNode }) {
                   />
                   <div className="flex gap-2">
                     <button onClick={() => saveReply(r.id)} disabled={busy}
-                      className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white text-sm font-semibold py-1.5 px-4 rounded-xl transition-colors">
+                      className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold py-1.5 px-4 rounded-xl transition-colors">
                       {t(lang, 'saveReply')}
                     </button>
                     {r.ownerReply && (

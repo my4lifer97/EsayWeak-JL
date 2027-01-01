@@ -70,7 +70,7 @@ export default function PlatformAdminDashboardPage() {
           <div className="flex items-center gap-4 text-sm text-muted">
             <Link to="/platform-admin/requests" className="hover:text-ink transition-colors">Business requests</Link>
             <Link to="/platform-admin/support" className="hover:text-ink transition-colors">
-              Support tickets{openTickets > 0 && <span className="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-coral text-white">{openTickets}</span>}
+              Support tickets{openTickets > 0 && <span className="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-coral text-on-coral">{openTickets}</span>}
             </Link>
             <span>{user?.name}</span>
             <button onClick={logout} className="hover:text-ink transition-colors">Sign out</button>
@@ -100,7 +100,7 @@ export default function PlatformAdminDashboardPage() {
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full ${
                     b.subscriptionStatus === 'ACTIVE' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
-                      : b.subscriptionStatus === 'TRIAL' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
+                      : b.subscriptionStatus === 'TRIAL' ? 'bg-coral-tint text-coral-dark' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
                   }`}>{b.subscriptionStatus}</span>
                 </Link>
               ))}

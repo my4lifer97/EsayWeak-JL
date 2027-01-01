@@ -89,7 +89,7 @@ export default function ForgotPasswordPage() {
             className="w-full bg-surface border border-line rounded-xl px-4 py-3 text-ink focus:outline-none focus:ring-2 focus:ring-coral"
           />
           <button type="submit" disabled={loading}
-            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-colors">
+            className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-3 rounded-xl transition-colors">
             {loading ? '...' : t(lang, 'authSendResetCode')}
           </button>
         </form>
@@ -124,7 +124,7 @@ export default function ForgotPasswordPage() {
             />
             {errorBox}
             <button type="submit" disabled={loading || code.length < 6}
-              className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-bold py-3 rounded-xl transition-colors">
+              className="w-full bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-bold py-3 rounded-xl transition-colors">
               {loading ? '...' : t(lang, 'authResetPassword')}
             </button>
             <button type="button" onClick={handleResend} disabled={loading}

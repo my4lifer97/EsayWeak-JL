@@ -43,7 +43,7 @@ export default function WhatsAppLandingPage() {
             <p className="text-muted mb-4">{t(lang, error)}</p>
             {/* Not a dead end (QA run 3): the business page, or sign in with the phone instead. */}
             <div className="flex flex-wrap justify-center gap-3">
-              {slug && <Link to={`/${slug}`} className="bg-coral hover:bg-coral-dark text-white font-semibold px-5 py-2.5 rounded-xl transition-colors">{t(lang, 'viewBusinessPage')}</Link>}
+              {slug && <Link to={`/${slug}`} className="bg-coral hover:bg-coral-dark text-on-coral font-semibold px-5 py-2.5 rounded-xl transition-colors">{t(lang, 'viewBusinessPage')}</Link>}
               <Link to={slug ? `/login?next=${encodeURIComponent(`/${slug}/book`)}` : '/login'} className="border border-line px-5 py-2.5 rounded-xl text-ink">{t(lang, 'navLogin')}</Link>
             </div>
           </>

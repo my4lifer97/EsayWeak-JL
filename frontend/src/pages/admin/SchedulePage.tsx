@@ -231,13 +231,13 @@ export default function SchedulePage() {
           <h2 className="text-ink font-semibold text-lg mb-1">{t(lang, 'workingHours')}</h2>
           <p className="text-muted text-sm mb-5">{t(lang, 'workingHoursReadOnlyHint')}</p>
           {scheduledChange && (
-            <div className="bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-900/40 dark:border-blue-800/50 dark:text-blue-400 text-sm rounded-lg px-4 py-3 mb-4 flex items-center justify-between gap-3">
+            <div className="bg-coral-tint border border-coral-soft text-coral-dark text-sm rounded-lg px-4 py-3 mb-4 flex items-center justify-between gap-3">
               <span>
                 {scheduledChange.applied
                   ? `${t(lang, 'yourScheduleIsCurrently')} "${scheduledChange.presetName}" ${t(lang, 'untilDate')} ${formatIsoDate(scheduledChange.endDate, lang)}`
                   : `${t(lang, 'scheduledFrom')} ${formatIsoDate(scheduledChange.startDate, lang)} ${t(lang, 'throughDate')} ${formatIsoDate(scheduledChange.endDate, lang)}, ${t(lang, 'yourScheduleWillBe')} "${scheduledChange.presetName}"`}
               </span>
-              <button onClick={() => cancelScheduledChange(scheduledChange.id)} className="shrink-0 text-blue-700 dark:text-blue-400 hover:underline text-xs font-medium">
+              <button onClick={() => cancelScheduledChange(scheduledChange.id)} className="shrink-0 text-coral-dark hover:underline text-xs font-medium">
                 {t(lang, 'cancelScheduledChange')}
               </button>
             </div>
@@ -255,7 +255,7 @@ export default function SchedulePage() {
                   <span className="text-ink text-sm font-medium flex items-center gap-2">
                     <span>{dayName(h.dayOfWeek)} <span className="text-muted font-normal">· {formatRowDate(nextDateForDay(h.dayOfWeek))}</span></span>
                     {presetName && (
-                      <span className="text-[10px] font-normal bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 px-1.5 py-0.5 rounded">
+                      <span className="text-[10px] font-normal bg-coral-tint text-coral-dark px-1.5 py-0.5 rounded">
                         {presetName}
                       </span>
                     )}
@@ -283,7 +283,7 @@ export default function SchedulePage() {
 
           {presets.some((p) => p.isDefault) && (
             <button onClick={() => setModalPreset(presets.find((p) => p.isDefault)!)}
-              className="mt-4 w-full bg-coral hover:bg-coral-dark text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
+              className="mt-4 w-full bg-coral hover:bg-coral-dark text-on-coral text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
               {t(lang, 'changeHours')}
             </button>
           )}
@@ -301,7 +301,7 @@ export default function SchedulePage() {
                     {/* The Default preset's stored name is always English "Default" (QA run 4). */}
                     {p.isDefault ? t(lang, 'defaultPresetBadge') : p.name}
                     {scheduledChange?.presetId === p.id && (
-                      <span className="text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 px-1.5 py-0.5 rounded">
+                      <span className="text-[10px] bg-coral-tint text-coral-dark px-1.5 py-0.5 rounded">
                         {formatIsoDate(scheduledChange.startDate, lang)} – {formatIsoDate(scheduledChange.endDate, lang)}
                       </span>
                     )}

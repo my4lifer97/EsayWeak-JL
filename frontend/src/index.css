@@ -2,33 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The app's sky blue (owner, 2027-01-01): same values as `mobile/src/kit/theme.tsx` on branch expo-app and
+   `app/app.css`. The names coral and teal are from the old look. `on-coral` is the text on a coral button: dark
+   in the dark theme, where the blue is light, so never `text-white` there. `cal*` are the calendar's bookings. */
 :root {
-  --color-cream: 255 249 242;
+  --color-cream: 245 248 250;
   --color-surface: 255 255 255;
-  --color-ink: 43 38 32;
-  --color-muted: 107 96 83;
-  --color-line: 240 225 208;
-  --color-coral: 232 98 63;
-  --color-coral-dark: 203 78 48;
-  --color-coral-soft: 255 220 201;
-  --color-coral-tint: 255 239 227;
-  --color-teal: 46 143 130;
-  --color-teal-tint: 226 244 241;
+  --color-ink: 23 32 39;
+  --color-muted: 82 99 112;
+  --color-line: 223 231 236;
+  --color-coral: 28 111 163;
+  --color-coral-dark: 25 98 143;
+  --color-coral-soft: 211 227 238;
+  --color-coral-tint: 229 238 245;
+  --color-on-coral: 255 255 255;
+  --color-teal: 27 94 65;
+  --color-teal-tint: 223 231 236;
+  --color-cal: 25 98 143;
+  --color-cal-rec: 138 75 107;
+  --color-cal-ask: 242 181 60;
+  --color-cal-done: 95 109 119;
   color-scheme: light;
 }
 
 :root.dark {
-  --color-cream: 26 22 18;
-  --color-surface: 43 37 31;
-  --color-ink: 244 236 226;
-  --color-muted: 168 155 140;
-  --color-line: 66 57 47;
-  --color-coral: 232 122 84;
-  --color-coral-dark: 210 92 58;
-  --color-coral-soft: 74 47 36;
-  --color-coral-tint: 58 36 28;
-  --color-teal: 79 176 163;
-  --color-teal-tint: 28 51 47;
+  --color-cream: 14 19 22;
+  --color-surface: 25 33 39;
+  --color-ink: 239 243 245;
+  --color-muted: 167 180 190;
+  --color-line: 36 48 56;
+  --color-coral: 124 196 238;
+  --color-coral-dark: 147 207 242;
+  --color-coral-soft: 41 59 71;
+  --color-coral-tint: 32 45 55;
+  --color-on-coral: 11 33 48;
+  --color-teal: 169 229 197;
+  --color-teal-tint: 36 48 56;
+  --color-cal: 41 100 142;
+  --color-cal-rec: 138 75 107;
+  --color-cal-ask: 242 181 60;
+  --color-cal-done: 61 70 76;
   color-scheme: dark;
 }
 

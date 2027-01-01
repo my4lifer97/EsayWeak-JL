@@ -270,7 +270,7 @@ export default function PlatformAdminBusinessDetailPage() {
             </div>
             <span className={`text-xs px-2 py-1 rounded-full ${
               business.subscriptionStatus === 'ACTIVE' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
-                : business.subscriptionStatus === 'TRIAL' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
+                : business.subscriptionStatus === 'TRIAL' ? 'bg-coral-tint text-coral-dark' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
             }`}>{business.subscriptionStatus}</span>
           </div>
 
@@ -278,7 +278,7 @@ export default function PlatformAdminBusinessDetailPage() {
 
           <div className="flex gap-2">
             <button onClick={handleImpersonate} disabled={impersonating}
-              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
+              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
               {impersonating ? 'Logging in...' : 'Log in as this account'}
             </button>
             <button onClick={() => setShowEmailComposer(true)}
@@ -303,7 +303,7 @@ export default function PlatformAdminBusinessDetailPage() {
             <input id="paid-until" type="date" min={today} value={paidUntilInput} onChange={(e) => setPaidUntilInput(e.target.value)}
               className="bg-cream border border-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral" />
             <button onClick={() => savePaidUntil(paidUntilInput)} disabled={savingPaidUntil || !paidUntilInput || (paidUntilInput === business.paidUntil && business.subscriptionStatus === 'ACTIVE')}
-              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
+              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
               {savingPaidUntil ? 'Saving...' : 'Save'}
             </button>
             {business.paidUntil && (
@@ -342,7 +342,7 @@ export default function PlatformAdminBusinessDetailPage() {
                 <div className="flex items-center gap-2">
                   <code className="flex-1 bg-cream border border-line rounded-lg px-3 py-2 font-mono text-lg tracking-wide">{tempPassword}</code>
                   <button onClick={copyTempPassword}
-                    className="bg-coral hover:bg-coral-dark text-white font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
+                    className="bg-coral hover:bg-coral-dark text-on-coral font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
                 </div>
@@ -362,7 +362,7 @@ export default function PlatformAdminBusinessDetailPage() {
                 <button type="button" onClick={() => setShowCustomPassword((v) => !v)}
                   className="text-muted hover:text-ink text-sm px-2">{showCustomPassword ? 'Hide' : 'Show'}</button>
                 <button type="submit" disabled={resettingPassword}
-                  className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
+                  className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
                   {resettingPassword ? 'Saving...' : 'Set password'}
                 </button>
                 <button type="button" onClick={() => { setShowCustomPasswordForm(false); setCustomPassword(''); setShowCustomPassword(false) }}
@@ -415,7 +415,7 @@ export default function PlatformAdminBusinessDetailPage() {
             <p className="text-muted text-sm">Connecting...</p>
           ) : (
             <button onClick={handleStartLink} disabled={starting}
-              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
+              className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2.5 rounded-lg transition-colors">
               {starting ? 'Starting...' : 'Link WhatsApp'}
             </button>
           )}

@@ -228,7 +228,7 @@ export default function ChatbotSettingsPage() {
         </div>
 
         <button type="submit" disabled={saving}
-          className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold px-8 py-2.5 rounded-lg transition-colors">
+          className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold px-8 py-2.5 rounded-lg transition-colors">
           {saved ? t(lang, 'saved') : saving ? t(lang, 'saving') : t(lang, 'saveChanges')}
         </button>
       </form>
@@ -281,7 +281,7 @@ function MessageEditorModal({
         </div>
 
         <button onClick={onClose}
-          className="w-full mt-6 bg-coral hover:bg-coral-dark text-white font-semibold py-2.5 rounded-lg transition-colors">
+          className="w-full mt-6 bg-coral hover:bg-coral-dark text-on-coral font-semibold py-2.5 rounded-lg transition-colors">
           {t(lang, 'close')}
         </button>
       </div>

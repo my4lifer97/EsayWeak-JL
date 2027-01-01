@@ -92,7 +92,7 @@ export default function ChatAlertsModal({ lang, settings, onClose }: {
 
         <div className="flex gap-2 mt-6">
           <button onClick={save} disabled={saving}
-            className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors">
+            className="flex-1 bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold py-2.5 rounded-lg transition-colors">
             {saving ? t(lang, 'saving') : t(lang, 'saveChanges')}
           </button>
           <button onClick={onClose} className="px-4 py-2.5 rounded-lg text-muted hover:text-ink hover:bg-cream">{t(lang, 'chatsCancel')}</button>
