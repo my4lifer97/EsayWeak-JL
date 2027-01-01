@@ -37,7 +37,9 @@ if (pushAvailable()) Notifications.setNotificationHandler({
 })
 
 async function register(side: Side, lang: string) {
-  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId: EXPO_PROJECT_ID })
+  // Apple may never answer: a simulator, or a phone without a connection.
+  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error('no answer in time')), 12_000))
+  const { data: token } = await Promise.race([Notifications.getExpoPushTokenAsync({ projectId: EXPO_PROJECT_ID }), late])
   await http(side).post(base(side), { token, language: lang })
   localStorage.setItem('pushToken', token)
 }
