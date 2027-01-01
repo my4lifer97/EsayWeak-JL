@@ -47,7 +47,7 @@ export async function enablePush(side: Side, lang: string): Promise<'on' | 'open
   try {
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('torlink', { name: tr(lang, 'setAl'), importance: Notifications.AndroidImportance.HIGH })
     if (!(await Notifications.requestPermissionsAsync()).granted) return 'denied'
-  } catch { return 'failed' }
+  } catch (err) { console.warn('Could not ask about notifications:', err); return 'failed' }
   store(side, 'on')
   try { await register(side, lang); return 'on' } catch (err) { console.warn('No address for notifications:', err); return 'open' }
 }

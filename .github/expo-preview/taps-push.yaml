@@ -4,6 +4,7 @@ appId: host.exp.Exponent
 - extendedWaitUntil: {visible: "הפעלה", timeout: 15000, optional: true}
 - takeScreenshot: t40-offer
 - tapOn: {text: "הפעלה", optional: true}
+- takeScreenshot: t40-tapped
 - extendedWaitUntil: {visible: "Allow", timeout: 15000, optional: true}
 - takeScreenshot: t41-question
 - tapOn: {text: "Allow", optional: true}
@@ -12,8 +13,8 @@ appId: host.exp.Exponent
 # One look before it, so that the numbers are known.
 - extendedWaitUntil: {visible: "never there", timeout: 17000, optional: true}
 - evalScript: ${http.get('http://localhost:4400/ring')}
-- extendedWaitUntil: {visible: ".*תור חדש.*", timeout: 25000, optional: true}
+- extendedWaitUntil: {visible: ".*קבעה תספורת.*", timeout: 25000, optional: true}
 - takeScreenshot: t43-banner
-- tapOn: {text: ".*תור חדש.*", optional: true}
+- tapOn: {text: ".*קבעה תספורת.*", optional: true}
 - waitForAnimationToEnd
 - takeScreenshot: t44-opened
