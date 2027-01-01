@@ -15,7 +15,7 @@ type GalleryPhoto = { id: string; url: string }
 export type Appointment = {
   id: string; businessSlug: string; businessName: string
   date: string; startTime: string; endTime: string
-  notes: string | null; status: string; cancelToken: string; takesMessages?: boolean
+  notes: string | null; status: string; cancelToken: string; takesMessages?: boolean; canBook?: boolean
   item: {
     id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null
     photoMode?: 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'; galleryPhotos?: GalleryPhoto[] | null
@@ -158,11 +158,11 @@ export default function AppointmentCard({
 
       {appt.status === 'CONFIRMED' && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            onClick={() => { setExpandedReschedule(!expandedReschedule); setRescheduleDate('') }}
-            className="flex-1 border border-line text-ink hover:bg-cream text-sm font-medium py-2 rounded-xl transition-colors">
-            {t(lang, 'rescheduleAppointment')}
-          </button>
+          {appt.canBook !== false && <button
+              onClick={() => { setExpandedReschedule(!expandedReschedule); setRescheduleDate('') }}
+              className="flex-1 border border-line text-ink hover:bg-cream text-sm font-medium py-2 rounded-xl transition-colors">
+              {t(lang, 'rescheduleAppointment')}
+            </button>}
           <button
             onClick={() => { setExpandedNotes(!expandedNotes); setNoteDraft(appt.notes ?? '') }}
             className="flex-1 border border-line text-ink hover:bg-cream text-sm font-medium py-2 rounded-xl transition-colors">

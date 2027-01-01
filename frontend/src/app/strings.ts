@@ -361,9 +361,9 @@ export const APP = {
   block: ["Block", "חסימה", "حظر"],
   unblock: ["Unblock", "ביטול החסימה", "إلغاء الحظر"],
   blockedW: ["Blocked", "חסום", "محظور"],
-  blockedO: ["Blocked. This customer can't write to you. Bookings work as usual.", "הלקוח חסום ולא יכול לכתוב לך. קביעת תורים ממשיכה כרגיל.", "محظور. لا يمكن لهذا الزبون الكتابة إليك. الحجز يعمل كالمعتاد."],
-  blockedNow: ["Blocked. No more messages from them.", "נחסם. לא יגיעו משם יותר הודעות.", "تم الحظر. لن تصلك رسائل منه."],
-  unblockedNow: ["Unblocked. They can write to you again.", "החסימה בוטלה. אפשר לכתוב לך שוב.", "أُلغي الحظر. يمكنه الكتابة إليك مجددًا."],
+  blockedO: ["Blocked. They can't book, write, comment or like. Bookings they already have stay.", "הלקוח חסום: אי אפשר לקבוע תור, לכתוב, להגיב או לסמן לייק. תורים שכבר נקבעו נשארים.", "محظور: لا يمكنه الحجز أو الكتابة أو التعليق أو الإعجاب. المواعيد المحجوزة سابقًا تبقى."],
+  blockedNow: ["Blocked. They can't book or write to you. Bookings they already have stay.", "נחסם. אי אפשר לקבוע תור או לכתוב לך. תורים שכבר נקבעו נשארים.", "تم الحظر. لا يمكنه الحجز أو الكتابة إليك. المواعيد المحجوزة سابقًا تبقى."],
+  unblockedNow: ["Unblocked. They can book and write to you again.", "החסימה בוטלה. אפשר שוב לקבוע תור ולכתוב לך.", "أُلغي الحظر. يمكنه الحجز والكتابة إليك مجددًا."],
 } satisfies Record<string, [string, string, string]>
 
 export type AppKey = keyof typeof APP

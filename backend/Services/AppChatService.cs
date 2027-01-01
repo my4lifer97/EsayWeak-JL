@@ -66,7 +66,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     public async Task<HashSet<string>> BlockedAccountsAsync(string businessId) =>
         (await db.AppChatBlocks.Where(b => b.BusinessId == businessId).Select(b => b.CustomerAccountId).ToListAsync()).ToHashSet();
 
-    // A blocked customer can't write to this business. Their bookings go on as before.
+    // What a block stops: Services/Blocks.
     public async Task SetBlockedAsync(string businessId, string customerAccountId, bool blocked)
     {
         if (!blocked)

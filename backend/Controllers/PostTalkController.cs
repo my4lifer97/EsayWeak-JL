@@ -33,7 +33,9 @@ public class PostTalkController(AppDbContext db) : ControllerBase
     [SkipActivityLog]
     public async Task<IActionResult> Like(string id, [FromBody] LikeRequest req)
     {
-        if (!await Shown(id).AnyAsync()) return NotFound(new { error = "Not found" });
+        var businessId = await Shown(id).Select(p => p.BusinessId).FirstOrDefaultAsync();
+        if (businessId is null) return NotFound(new { error = "Not found" });
+        if (req.Liked && await db.IsBlockedAsync(businessId, Me)) return Conflict(new { error = "You can't like this post" });
         var mine = db.PostLikes.Where(l => l.PostId == id && l.CustomerAccountId == Me);
         if (!req.Liked) await mine.ExecuteDeleteAsync();
         else if (!await mine.AnyAsync())
@@ -49,9 +51,9 @@ public class PostTalkController(AppDbContext db) : ControllerBase
     [HttpGet("api/posts/{id}/comments")]
     public async Task<IActionResult> Comments(string id, [FromQuery] DateTime? before = null)
     {
-        var post = await Shown(id).Select(p => new { Open = !p.CommentsOff && !p.Business.CommentsOff, p.Business.Name }).FirstOrDefaultAsync();
+        var post = await Shown(id).Select(p => new { Open = !p.CommentsOff && !p.Business.CommentsOff, p.Business.Name, p.BusinessId }).FirstOrDefaultAsync();
         if (post is null) return NotFound(new { error = "Not found" });
-        return Ok(post.Open ? await List(id, post.Name, true, before, CustomerId) : new CommentsDto(false, [], false));
+        return Ok(post.Open && !await db.IsBlockedAsync(post.BusinessId, CustomerId) ? await List(id, post.Name, true, before, CustomerId) : new CommentsDto(false, [], false));
     }
 
     [HttpPost("api/customer/posts/{id}/comments")]
@@ -61,7 +63,7 @@ public class PostTalkController(AppDbContext db) : ControllerBase
         var post = await Shown(id).Select(p => new { Open = !p.CommentsOff && !p.Business.CommentsOff, p.BusinessId }).FirstOrDefaultAsync();
         if (post is null) return NotFound(new { error = "Not found" });
         // Someone the owner blocked is told the same as when comments are closed.
-        if (!post.Open || await db.AppChatBlocks.AnyAsync(b => b.BusinessId == post.BusinessId && b.CustomerAccountId == Me))
+        if (!post.Open || await db.IsBlockedAsync(post.BusinessId, Me))
             return Conflict(new { error = "You can't comment on this post" });
         var hourAgo = DateTime.UtcNow.AddHours(-1);
         if (await db.PostComments.CountAsync(c => c.CustomerAccountId == Me && c.CreatedAt > hourAgo) >= PerHour)

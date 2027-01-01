@@ -283,8 +283,11 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   name and numbers, a voice message has its seconds in its name (`voice-12.m4a`).
 - **Open chat and blocking** (owner, 2026-12-31; replaces asking to talk of 2026-12-23): a customer writes whenever they like,
   no request and no approval. The owner blocks one person with a tap (`AppChatBlock`, `POST /api/admin/app-chats/{accountId}/block`
-  `{ blocked }`): from the chat, the customer's page, or the followers list (`GET /api/admin/followers`, Expo app only). A blocked customer
-  can't write to that business and is told only that it doesn't take messages; their bookings go on. The page carries `talk`
+  `{ blocked }`): from the chat, the customer's page, or the followers list (`GET /api/admin/followers`, Expo app only). Since
+  2027-01-01 (owner) a block closes the business to that customer everywhere, `Services/Blocks`: no booking, moving, waitlist, messages,
+  comments, likes, following or notes on a booking, and it is left out of their lists and feed. They read the same words as for a business that takes no
+  bookings, never that they are blocked. Earlier bookings stay and they can cancel them; reviews go on; unblocking brings all back.
+  A new way for a customer to reach a business must check it (`db.IsBlockedAsync`). The page carries `talk`
   (`open` / `none`) and, for the owner, `blocked`. The Inquiry email / WhatsApp goes out for the first message after a quiet day.
   Migration `AddChatBlocks`, `docs/add-chat-blocks.sql`. Table `AppChatTalks` and the old `talk*` messages stay in the database, unused.
 - **Talking on or off** (owner, 2026-12-26): `Business.ChatbotInquiryEnabled`, the same switch as WhatsApp questions, off until

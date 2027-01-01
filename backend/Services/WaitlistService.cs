@@ -49,6 +49,8 @@ public class WaitlistService(AppDbContext db, NotificationOutbox notifications, 
             .Where(w => w.AppointmentId == cancelledAppointment.Id && w.Status == WaitlistEntryStatus.WAITING)
             // Without a linked number only those who use the mobile app can be told.
             .Where(w => viaWhatsApp || w.CustomerAccount.AppSeenAt > AppChatNotices.AppUserSince || db.PushDevices.Any(d => d.CustomerAccountId == w.CustomerAccountId))
+            // Not to someone the owner blocked; their place in line is kept in case they are unblocked.
+            .Where(w => !db.AppChatBlocks.Any(b => b.BusinessId == w.BusinessId && b.CustomerAccountId == w.CustomerAccountId))
             .OrderBy(w => w.CreatedAt)
             .ToListAsync();
         if (entries.Count == 0) return (0, 0);

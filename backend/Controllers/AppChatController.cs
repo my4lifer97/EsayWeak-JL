@@ -34,7 +34,7 @@ public class CustomerAppChatController(AppDbContext db, AppChatService chat) : C
             .Select(b => new { b.Id, b.Slug, b.Name, b.Logo, b.ChatbotInquiryEnabled }).ToDictionaryAsync(b => b.Id);
         var lastBy = (await chat.LastAsync(AppChatService.InChat(db.AppChatMessages.Where(m => m.CustomerAccountId == AccountId))))
             .ToDictionary(m => m.BusinessId);
-        var blockedBy = (await db.AppChatBlocks.Where(b => b.CustomerAccountId == AccountId).Select(b => b.BusinessId).ToListAsync()).ToHashSet();
+        var blockedBy = await db.BlockedByAsync(AccountId);
         string Talk(string id) => AppChatService.TalkState(businesses[id].ChatbotInquiryEnabled && !blockedBy.Contains(id));
         return Ok(groups.OrderByDescending(g => g.LastAt).Select(g => new ConversationDto(
             businesses[g.BusinessId].Slug, businesses[g.BusinessId].Name, businesses[g.BusinessId].Logo,

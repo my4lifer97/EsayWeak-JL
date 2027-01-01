@@ -194,7 +194,9 @@ public record BusinessSearchResultDto(
 
 public record CustomerAppointmentDto(
     string Id, string BusinessSlug, string BusinessName, string Date, string StartTime, string EndTime,
-    string? Notes, string Status, string CancelToken, ItemSummary Item, string? PhotoUrl, DateTime CreatedAt, bool TakesMessages = true);
+    string? Notes, string Status, string CancelToken, ItemSummary Item, string? PhotoUrl, DateTime CreatedAt, bool TakesMessages = true,
+    // Can this customer move it or book there again.
+    bool CanBook = true);
 
 public record UpdateAppointmentPhotoRequest(string? GalleryPhotoId, string? CustomerPhotoUrl);
 

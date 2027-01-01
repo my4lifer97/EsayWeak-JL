@@ -22,7 +22,7 @@ public class WaitlistController(AppDbContext db, BookingRules bookingRules) : Co
         var business = await db.Businesses.FirstOrDefaultAsync(b => b.Slug == slug && b.EmailVerified);
         if (business is null) return NotFound(new { error = "Not found" });
         if (!business.WaitlistEnabled) return BadRequest(new { error = "Waitlist is not enabled for this business" });
-        if (!bookingRules.AcceptsBookings(business)) return StatusCode(403, new { error = "This business isn't taking online bookings right now" });
+        if (!bookingRules.AcceptsBookings(business) || await db.IsBlockedAsync(business.Id, CustomerAccountId)) return StatusCode(403, new { error = Blocks.NoBookings });
 
         var appointment = await db.Appointments.Include(a => a.Customer)
             .FirstOrDefaultAsync(a => a.Id == appointmentId && a.BusinessId == business.Id);

@@ -259,7 +259,8 @@ public class ChatsController(
         var business = (await db.Businesses.FindAsync(BusinessId))!;
         if (!bookingRules.AcceptsBookings(business))
             return BadRequest(new { error = "This business isn't taking online bookings right now" });
-        var service = (await serviceList.ActiveServicesAsync(BusinessId, chat!.Language)).FirstOrDefault(s => s.Id == req.ItemId);
+        if (await db.IsBlockedPhoneAsync(BusinessId, chat!.Phone)) return BadRequest(new { error = "You blocked this customer. Unblock them to write." });
+        var service = (await serviceList.ActiveServicesAsync(BusinessId, chat.Language)).FirstOrDefault(s => s.Id == req.ItemId);
         if (service.Id is null) return BadRequest(new { error = "This service can't be booked" });
 
         var customerName = await db.Customers.Where(c => c.BusinessId == BusinessId && c.Phone == chat.Phone)

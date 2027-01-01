@@ -21,7 +21,9 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
     public async Task<IActionResult> GetPublic(string slug)
     {
         var id = await db.Businesses.Where(b => b.Slug == slug && b.EmailVerified).Select(b => b.Id).FirstOrDefaultAsync();
-        return id is null ? NotFound(new { error = "Not found" }) : Ok(await List(id, User.FindFirst("type")?.Value == "customer" ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null));
+        if (id is null) return NotFound(new { error = "Not found" });
+        var me = User.FindFirst("type")?.Value == "customer" ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+        return Ok(await db.IsBlockedAsync(id, me) ? [] : await List(id, me));
     }
 
     private const int FeedPosts = 12;
@@ -39,7 +41,8 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         DateTime? since = take is null ? DateTime.UtcNow - FeedFor : null;
         var count = Math.Clamp(take ?? FeedPosts, 1, 30);
         return Ok(await db.BusinessPosts
-            .Where(p => (since == null || p.CreatedAt > since) && (before == null || p.CreatedAt < before) && p.Business.EmailVerified && !p.Business.IsDisabled && p.Business.Follows.Any(f => f.CustomerAccountId == accountId))
+            .Where(p => (since == null || p.CreatedAt > since) && (before == null || p.CreatedAt < before) && p.Business.EmailVerified && !p.Business.IsDisabled && p.Business.Follows.Any(f => f.CustomerAccountId == accountId)
+                && !db.AppChatBlocks.Any(b => b.BusinessId == p.BusinessId && b.CustomerAccountId == accountId))
             .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(count)
             .Select(p => new FeedPostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.Business.Slug, p.Business.Name, p.Business.Logo,
                 p.Likes.Count, p.Likes.Any(l => l.CustomerAccountId == accountId), p.CommentsOff || p.Business.CommentsOff ? 0 : p.Comments.Count, !p.CommentsOff && !p.Business.CommentsOff, p.MoreUrls))

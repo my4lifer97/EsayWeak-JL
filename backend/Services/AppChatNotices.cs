@@ -115,6 +115,8 @@ public class AppChatNotices(NotificationOutbox outbox)
         var offers = forOwner ? [] : (await db.WaitlistEntries
                 .Where(w => appointmentIds.Contains(w.AppointmentId) && accountIds.Contains(w.CustomerAccountId) && w.Status == WaitlistEntryStatus.NOTIFIED)
                 .Select(w => w.AppointmentId).ToListAsync()).ToHashSet();
+        var blocks = forOwner ? [] : (await db.AppChatBlocks.Where(b => businessIds.Contains(b.BusinessId) && accountIds.Contains(b.CustomerAccountId)).ToListAsync())
+            .Select(b => (b.BusinessId, b.CustomerAccountId)).ToHashSet();
 
         foreach (var m in notices)
         {
@@ -143,13 +145,15 @@ public class AppChatNotices(NotificationOutbox outbox)
                 text += "\n\n" + I18nService.Fill(own, new Dictionary<string, string>(args) { ["date"] = d.Date });
 
             var actions = new List<string>();
+            // Blocked by the owner: they can still come or cancel, not book or move.
+            var closed = !forOwner && blocks.Contains((m.BusinessId, m.AccountId));
             string? url = null;
             var over = false;
             var starts = DateTime.Parse(d.Date).Add(TimeSpan.Parse(d.Time));
             if (m.Kind == "slotOpen")
             {
                 if (forOwner) { }
-                else if (offers.Contains(m.AppointmentId!) && starts > AppClock.Now)
+                else if (!closed && offers.Contains(m.AppointmentId!) && starts > AppClock.Now)
                 {
                     actions.Add("take");
                     url = $"/{business.Slug}/book?itemId={d.ItemId}&date={d.Date}&time={d.Time}";
@@ -167,10 +171,10 @@ public class AppChatNotices(NotificationOutbox outbox)
                 else if (on && !appointment.PendingCancellationApproval && !Ended.Contains(m.Kind!) && m.Kind != "ownerBookedSeries")
                 {
                     if (m.Kind is "reminderTomorrow" or "reminderSoon" && appointment.AttendanceStatus != AttendanceQuestion.Confirmed) actions.Add("coming");
-                    if (item?.IsBookable == true) actions.Add("move");
+                    if (item?.IsBookable == true && !closed) actions.Add("move");
                     actions.Add("cancel");
                 }
-                else if (Ended.Contains(m.Kind!) && item is { IsBookable: true, IsActive: true })
+                else if (!closed && Ended.Contains(m.Kind!) && item is { IsBookable: true, IsActive: true })
                 {
                     actions.Add("again");
                     url = $"/{business.Slug}/book?itemId={d.ItemId}";

@@ -904,7 +904,7 @@ public class WhatsAppController(
         {
             await ClearConversationState(business.Id, fromPhone);
             // The page would refuse the move (403) while the business takes no bookings (QA run 11).
-            if (!bookingRules.AcceptsBookings(business))
+            if (!bookingRules.AcceptsBookings(business) || await db.IsBlockedPhoneAsync(business.Id, fromPhone))
                 return I18nService.T(lang, "whatsapp.bookingUnavailable", new() { ["businessName"] = business.Name });
             // An upcoming appointment is moved on its own page (the reminder link), not replaced by
             // a second booking: the customer used to end up holding both slots (QA run 3).
@@ -1209,7 +1209,7 @@ public class WhatsAppController(
                 : "";
         }
         catch (JsonException) { itemId = ""; }
-        if (!bookingRules.AcceptsBookings(business))
+        if (!bookingRules.AcceptsBookings(business) || await db.IsBlockedPhoneAsync(business.Id, fromPhone))
             return JsonSerializer.Serialize(new { error = "This business isn't taking online bookings right now. Tell the customer to contact the business directly." });
         var services = await ActiveServices(business.Id, lang);
         var chosen = services.FirstOrDefault(s => s.Id == itemId);
@@ -1949,7 +1949,7 @@ public class WhatsAppController(
     // and its service is still active and bookable.
     private async Task<bool> PendingLinkStillUsable(Business business, string phone)
     {
-        if (!bookingRules.AcceptsBookings(business)) return false;
+        if (!bookingRules.AcceptsBookings(business) || await db.IsBlockedPhoneAsync(business.Id, phone)) return false;
         var itemId = await db.WhatsAppBookingTokens
             .Where(t => t.BusinessId == business.Id && t.Phone == phone && t.ExpiresAt > DateTime.UtcNow)
             .OrderByDescending(t => t.CreatedAt).Select(t => t.ItemId).FirstOrDefaultAsync();
@@ -2016,7 +2016,7 @@ public class WhatsAppController(
         // ProcessMessageRuleBasedAsync for why: it's what stops the bot re-sending the opening
         // prompt while the customer finishes booking on the web page this link opens.
         var owner = (await db.Businesses.FindAsync(businessId))!;
-        if (!bookingRules.AcceptsBookings(owner))
+        if (!bookingRules.AcceptsBookings(owner) || await db.IsBlockedPhoneAsync(owner.Id, phone))
         {
             db.WhatsAppConversationStates.Remove(state);
             await db.SaveChangesAsync();

@@ -19,7 +19,7 @@ public class ServiceListPrompt(AppDbContext db, BookingRules bookingRules)
         // An expired subscription or ended trial: a link would only lead to "Booking unavailable"
         // and then 24 h of silence (QA run 4).
         var business = (await db.Businesses.FindAsync(businessId))!;
-        if (!bookingRules.AcceptsBookings(business))
+        if (!bookingRules.AcceptsBookings(business) || await db.IsBlockedPhoneAsync(businessId, phone))
         {
             var stale = await db.WhatsAppConversationStates.FirstOrDefaultAsync(s => s.BusinessId == businessId && s.Phone == phone);
             if (stale is not null)

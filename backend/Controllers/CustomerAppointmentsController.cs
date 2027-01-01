@@ -48,12 +48,14 @@ public class CustomerAppointmentsController(
             : query.OrderByDescending(a => a.Date).ThenBy(a => a.StartTime);
         var appointments = await ordered.ToListAsync();
 
+        var blockedBy = await db.BlockedByAsync(AccountId);
         var dtos = appointments.Select(a => new CustomerAppointmentDto(
             a.Id, a.Business.Slug, a.Business.Name, a.Date.ToString("yyyy-MM-dd"), a.StartTime, a.EndTime,
             a.Notes, AppointmentStatusHelper.CustomerFacingStatus(a.Status, a.PendingCancellationApproval, a.Date, a.EndTime), a.CancelToken,
             new ItemSummary(a.Item.Id, a.Item.NameEn, a.Item.NameAr, a.Item.NameHe, a.Item.DurationMinutes, a.Item.Price,
                 a.Item.PhotoMode.ToString(), a.Item.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList()),
-            a.PhotoUrl, a.CreatedAt, a.Business.ChatbotInquiryEnabled));
+            a.PhotoUrl, a.CreatedAt, a.Business.ChatbotInquiryEnabled && !blockedBy.Contains(a.BusinessId),
+            bookingRules.AcceptsBookings(a.Business) && !blockedBy.Contains(a.BusinessId)));
 
         return Ok(dtos.OrderBy(d => d.Status == "CONFIRMED" ? 0 : 1));
     }
@@ -98,8 +100,8 @@ public class CustomerAppointmentsController(
             .Include(a => a.Item).Include(a => a.Business).Include(a => a.Customer)
             .FirstOrDefaultAsync(a => a.Id == id && a.Customer.CustomerAccountId == AccountId);
         if (appt is null) return NotFound(new { error = "Not found" });
-        if (!bookingRules.AcceptsBookings(appt.Business))
-            return StatusCode(403, new { error = "This business isn't taking online bookings right now" });
+        if (!bookingRules.AcceptsBookings(appt.Business) || await db.IsBlockedAsync(appt.BusinessId, AccountId))
+            return StatusCode(403, new { error = Blocks.NoBookings });
         if (appt.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED")
             return Conflict(new { error = "This appointment can no longer be modified" });
         if (!appt.Item.IsBookable || appt.Item.DurationMinutes is null)
@@ -193,7 +195,8 @@ public class CustomerAppointmentsController(
             .Include(a => a.Item).Include(a => a.Business)
             .FirstOrDefaultAsync(a => a.Id == id && a.Customer.CustomerAccountId == AccountId);
         if (appt is null) return NotFound(new { error = "Not found" });
-        if (appt.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED")
+        if (appt.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED"
+            || await db.IsBlockedAsync(appt.BusinessId, AccountId)) // a note or a photo is a way to write
             return Conflict(new { error = "This appointment can no longer be modified" });
 
         if (appt.Item.PhotoMode == ItemPhotoMode.OwnerGallery)
@@ -250,7 +253,8 @@ public class CustomerAppointmentsController(
         if (appt is null) return NotFound(new { error = "Not found" });
         // Same rule as reschedule: the card only offers notes on a live booking (QA run 2: the API
         // still took them on a cancelled or finished one).
-        if (appt.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED")
+        if (appt.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appt.Status, appt.Date, appt.EndTime) != "CONFIRMED"
+            || await db.IsBlockedAsync(appt.BusinessId, AccountId)) // a note or a photo is a way to write
             return Conflict(new { error = "This appointment can no longer be modified" });
 
         // Whitespace-only notes clear them rather than showing a blank note (QA run 4).

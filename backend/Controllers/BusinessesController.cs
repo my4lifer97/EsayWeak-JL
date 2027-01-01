@@ -33,7 +33,8 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
 
         // Only businesses that take bookings: a disabled one or an ended trial used to stay listed.
         // And only verified sign-ups: one with an unconfirmed (or mistyped) email was listed (QA run 7).
-        var q = db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery());
+        // Nor one that blocked this customer.
+        var q = db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery()).NotBlocking(db, CustomerAccountId);
 
         // Case-insensitive substring / exact match via lower() rather than EF.Functions.ILike --
         // ILike is Npgsql-only and can't run under the SQLite provider the tests use. lower()
@@ -101,7 +102,7 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
     public async Task<IActionResult> Near([FromBody] NearRequest req)
     {
         if (!PlaceFinder.IsPoint(req.Lat, req.Lng)) return BadRequest(new { error = "Invalid request" });
-        var places = await db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery())
+        var places = await db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery()).NotBlocking(db, CustomerAccountId)
             .Where(b => b.Latitude != null || b.City != null)
             .Where(b => req.BusinessTypeKey == null || b.BusinessType!.Key == req.BusinessTypeKey)
             .Select(b => new { b.Id, b.City, b.Latitude, b.Longitude }).ToListAsync();
@@ -136,6 +137,7 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
         var q = req.Mine
             ? db.Businesses.Where(b => b.EmailVerified && accountId != null && b.Follows.Any(f => f.CustomerAccountId == accountId))
             : db.Businesses.Where(b => b.IsListed && b.EmailVerified).Where(bookingRules.AcceptsBookingsQuery());
+        q = q.NotBlocking(db, accountId);
         if (!string.IsNullOrWhiteSpace(req.BusinessTypeKey)) q = q.Where(b => b.BusinessType!.Key == req.BusinessTypeKey);
         if (!string.IsNullOrWhiteSpace(req.City))
         {
@@ -199,7 +201,8 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
     public async Task<IActionResult> GetFollowed()
     {
         var results = await db.Follows
-            .Where(f => f.CustomerAccountId == CustomerAccountId && f.Business.EmailVerified)
+            .Where(f => f.CustomerAccountId == CustomerAccountId && f.Business.EmailVerified
+                && !db.AppChatBlocks.Any(b => b.BusinessId == f.BusinessId && b.CustomerAccountId == f.CustomerAccountId))
             .OrderByDescending(f => f.CreatedAt)
             .Select(f => new BusinessSearchResultDto(
                 f.Business.Slug, f.Business.Name, f.Business.Description, f.Business.Logo,
@@ -259,6 +262,7 @@ public class BusinessesController(AppDbContext db, FollowService followService, 
         var business = await db.Businesses.FirstOrDefaultAsync(b => b.Slug == slug && b.EmailVerified);
         if (business is null) return NotFound(new { error = "Not found" });
 
+        if (await db.IsBlockedAsync(business.Id, CustomerAccountId)) return StatusCode(403, new { error = "You can't follow this business" });
         await followService.EnsureFollowed(CustomerAccountId!, business.Id);
         return Ok(new { ok = true });
     }

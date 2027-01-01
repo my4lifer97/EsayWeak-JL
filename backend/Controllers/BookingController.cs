@@ -41,10 +41,11 @@ public class BookingController(
             s.Id, s.BusinessId, s.NameEn, s.NameAr, s.NameHe, s.DurationMinutes, s.Price, s.IsActive,
             s.PhotoMode.ToString(), s.IsBookable, s.GalleryPhotos.Select(p => new ItemGalleryPhotoDto(p.Id, p.Url)).ToList())).ToList();
 
-        var isFollowed = false;
+        bool isFollowed = false, blocked = false;
         if (User.FindFirst("type")?.Value == "customer")
         {
             var accountId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            blocked = await db.IsBlockedAsync(business.Id, accountId);
             isFollowed = await db.Follows.AnyAsync(f => f.CustomerAccountId == accountId && f.BusinessId == business.Id);
         }
 
@@ -57,12 +58,12 @@ public class BookingController(
             business.RatingCount, business.RatingAverage,
             await availability.GetOpenDates(business.Id, 60),
             await availability.GetUpcomingHours(business.Id, 7),
-            bookingRules.AcceptsBookings(business),
+            bookingRules.AcceptsBookings(business) && !blocked,
             await db.BusinessTypeDefinitions.Where(t => t.Id == business.BusinessTypeId).Select(t => t.Key).FirstOrDefaultAsync(),
             await db.Follows.CountAsync(f => f.BusinessId == business.Id),
-            business.Instagram, business.PublicWhatsApp, business.Latitude, business.Longitude,
-            await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id),
-            business.ChatbotInquiryEnabled, business.CoverPhoto));
+            business.Instagram, blocked ? null : business.PublicWhatsApp, business.Latitude, business.Longitude,
+            blocked ? 0 : await db.BusinessPosts.CountAsync(p => p.BusinessId == business.Id),
+            business.ChatbotInquiryEnabled && !blocked, business.CoverPhoto));
     }
 
     [HttpGet("availability")]
@@ -122,8 +123,8 @@ public class BookingController(
         var business = await db.Businesses.FirstOrDefaultAsync(b => b.Slug == slug && b.EmailVerified);
         if (business is null) return NotFound(new { error = "Not found" });
 
-        if (!bookingRules.AcceptsBookings(business))
-            return StatusCode(403, new { error = "This business isn't taking online bookings right now" });
+        if (!bookingRules.AcceptsBookings(business) || User.FindFirst("type")?.Value == "customer" && await db.IsBlockedAsync(business.Id, User.FindFirstValue(ClaimTypes.NameIdentifier)))
+            return StatusCode(403, new { error = Blocks.NoBookings });
 
         var item = await db.Items.FirstOrDefaultAsync(s => s.Id == req.ItemId && s.BusinessId == business.Id && s.IsActive);
         if (item is null) return NotFound(new { error = "Item not found" });
@@ -396,8 +397,9 @@ public class BookingController(
 
         if (appointment is null) return NotFound(new { error = "Not found" });
         if (appointment.CancelToken != token) return StatusCode(403, new { error = "Invalid token" });
-        if (!bookingRules.AcceptsBookings(appointment.Business))
-            return StatusCode(403, new { error = "This business isn't taking online bookings right now" });
+        if (!bookingRules.AcceptsBookings(appointment.Business) || await db.IsBlockedAsync(appointment.BusinessId, appointment.Customer.CustomerAccountId)
+            || await db.IsBlockedPhoneAsync(appointment.BusinessId, appointment.Customer.Phone))
+            return StatusCode(403, new { error = Blocks.NoBookings });
         if (appointment.PendingCancellationApproval || AppointmentStatusHelper.EffectiveStatus(appointment.Status, appointment.Date, appointment.EndTime) != "CONFIRMED")
             return Conflict(new { error = "This appointment can no longer be modified" });
         if (!appointment.Item.IsBookable || appointment.Item.DurationMinutes is null)

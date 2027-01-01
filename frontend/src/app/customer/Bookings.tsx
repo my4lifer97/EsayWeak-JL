@@ -161,7 +161,7 @@ function Detail({ appt, lang }: { appt: Appointment; lang: string }) {
   const confirmed = appt.status === 'CONFIRMED'
 
   const actions = [
-    ...(confirmed ? [['cal', 'rescheduleAppointment', () => setSheet('move')] as const] : []),
+    ...(confirmed && appt.canBook !== false ? [['cal', 'rescheduleAppointment', () => setSheet('move')] as const] : []),
     ...(appt.takesMessages !== false ? [['chat', 'message', () => navigate(`/account/chats/${appt.businessSlug}`)] as const] : []),
     ...(b && hasPlace(b) ? [['pin', 'directions', (at: Element) => setWays(at)] as const] : []),
   ]
