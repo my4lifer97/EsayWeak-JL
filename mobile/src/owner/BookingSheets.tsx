@@ -109,9 +109,8 @@ export function Reschedule({ lang, appointmentId, itemId, onClose, onDone }: { l
   )
 }
 
-export function CancelOptions({ lang, appointmentId, waitlistEnabled, pending, onClose, onDone }: {
-  // pending: the customer asked to cancel and the owner is deciding, so "freeze the time" is offered too.
-  lang: string; appointmentId: string; waitlistEnabled: boolean; pending?: boolean; onClose: () => void; onDone: () => void
+export function CancelOptions({ lang, appointmentId, waitlistEnabled, onClose, onDone }: {
+  lang: string; appointmentId: string; waitlistEnabled: boolean; onClose: () => void; onDone: () => void
 }) {
   const [replacing, setReplacing] = useState(false), [who, setWho] = useState<CustomerSelection | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [tell, setTell] = useState(true)
@@ -157,7 +156,7 @@ export function CancelOptions({ lang, appointmentId, waitlistEnabled, pending, o
       {settings?.whatsAppNumber && <Tick label={t(lang, 'notifyCustomerWhatsApp')} on={tell} onChange={setTell} />}
       {!replacing ? (
         <>
-          {pending && choice(tr(lang, 'freezeB'), tr(lang, 'freezeH'), () => void run(freeze))}
+          {choice(tr(lang, 'freezeB'), tr(lang, 'freezeH'), () => void run(freeze))}
           {waitlistEnabled && choice(t(lang, 'offerToWaitlist'), t(lang, 'offerToWaitlistHint'), () => cancel(true), true)}
           {choice(t(lang, 'cancelSilently'), waitlistEnabled && t(lang, 'cancelSilentlyHint'), () => cancel(false))}
           {choice(t(lang, 'replaceCustomer'), t(lang, 'replaceCustomerHint'), () => setReplacing(true))}

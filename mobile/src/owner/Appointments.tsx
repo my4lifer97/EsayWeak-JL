@@ -119,7 +119,7 @@ function Detail({ a, lang }: { a: OwnerAppt; lang: string }) {
       {open && <B c={`a-btn lg ${asked ? '' : 'danger'}`} onPress={() => setSheet('cancel')}>{tr(lang, asked ? 'decide' : 'cancelAppointment')}</B>}
       {message.sheet}
       {sheet === 'move' && <Reschedule lang={lang} appointmentId={a.id} itemId={a.item.id} onClose={() => setSheet(null)} onDone={done} />}
-      {sheet === 'cancel' && <CancelOptions lang={lang} appointmentId={a.id} waitlistEnabled={settings?.waitlistEnabled ?? false} pending={asked} onClose={() => setSheet(null)} onDone={done} />}
+      {sheet === 'cancel' && <CancelOptions lang={lang} appointmentId={a.id} waitlistEnabled={settings?.waitlistEnabled ?? false} onClose={() => setSheet(null)} onDone={done} />}
     </Body>
   )
 }
