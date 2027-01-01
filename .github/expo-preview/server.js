@@ -58,10 +58,13 @@ const R=[
 ]
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.wasm':'application/wasm','.woff2':'font/woff2'}
 let next=null
+const held=[]
 http.createServer((req,res)=>{
  const u=new URL(req.url,'http://x'),p=decodeURIComponent(u.pathname)
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*, Authorization, Content-Type, X-Lang');res.setHeader('Access-Control-Allow-Methods','*, GET, POST, PATCH, PUT, DELETE');res.setHeader('Access-Control-Expose-Headers','*, x-total-count')
  if(req.method==='OPTIONS')return res.end()
+ if(p==='/release'){const ok=u.searchParams.get('ok')==='1',h=held.shift();if(ok)posts.unshift({...posts[0],id:'new1',url:'/api/uploads/posts/x/3.jpg',caption:'New one',pinned:false});if(h){h.statusCode=ok?200:500;h.setHeader('Content-Type','application/json');h.end(ok?'{"id":"new1"}':'{}')}log.write('RELEASE '+ok+' '+!!h+'\n');return res.end('{}')}
+ if(req.method==='POST'&&p==='/api/admin/posts'){let n=0;req.on('data',c=>n+=c.length).on('end',()=>{log.write('GOT POST '+n+'\n');held.push(res)});return}
  if(p==='/next'){const to=u.searchParams.get('to');const say=to?{}:{to:next};next=to||null;return res.end(JSON.stringify(say))}
  if(p==='/shot'){require('child_process').execFile('xcrun',['simctl','io','booted','screenshot','--type=jpeg','shots/'+u.searchParams.get('name').replace(/[^a-z0-9-]/g,'')+'.jpg'],()=>res.end('{}'));return}
  if(p.startsWith('/api')){

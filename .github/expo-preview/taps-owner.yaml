@@ -5,24 +5,23 @@ appId: host.exp.Exponent
 - swipe: {start: '50%,70%', end: '50%,55%'}
 - waitForAnimationToEnd:
     timeout: 4000
-- tapOn: {text: 'פוסט חדש', optional: true}
+- swipe: {start: '50%,75%', end: '50%,25%'}
 - waitForAnimationToEnd:
     timeout: 4000
-- takeScreenshot: t06-first
-- tapOn: {point: '50%,12%'}
+- takeScreenshot: t05-sending
+- evalScript: ${http.get('http://localhost:4400/release?ok=0')}
 - waitForAnimationToEnd:
     timeout: 4000
-- tapOn: {text: 'פוסט חדש', optional: true}
+- takeScreenshot: t06-failed
+- tapOn: {text: '.*wasn.t sent.*New one', optional: true}
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: t07-menu
-- tapOn: {text: 'בחירה מהתמונות|מהתמונות.*|.*גלריה.*', optional: true}
-- waitForAnimationToEnd:
-    timeout: 9000
-- takeScreenshot: t08-library
-- tapOn: {point: '83%,45%'}
-- tapOn: {point: '50%,45%'}
+- tapOn: {text: 'Try again', optional: true}
 - waitForAnimationToEnd:
     timeout: 4000
-- takeScreenshot: t09-chosen
-- tapOn: {text: 'Add|הוסף|הוספה|Done', optional: true}
+- takeScreenshot: t08-again
+- evalScript: ${http.get('http://localhost:4400/release?ok=1')}
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: t09-there

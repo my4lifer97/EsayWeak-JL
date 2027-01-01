@@ -80,6 +80,8 @@ jobs:
             export JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$JAVA_HOME_17_arm64}}
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
             (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 900; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
+            curl -s 'http://localhost:4400/next?to=/admin/business'; sleep 12
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 900; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-owner.yaml >> taps.txt 2>&1) || true
             pkill -f maestro || true; uptime >> shots/taps.txt
             ls /tmp/maestro >> shots/taps.txt 2>&1 || true
             find ~/.maestro shots -name 't[0-9]*.png' -exec cp {} shots/ \; 2>/dev/null || true

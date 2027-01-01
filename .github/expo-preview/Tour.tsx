@@ -4,6 +4,8 @@ import { router } from 'expo-router'
 import { API_URL } from './lib/config'
 import { goTo } from './kit/nav'
 import { setToken } from './lib/store'
+import { useQueryClient } from '@tanstack/react-query'
+import { sendPost } from './owner/sending'
 
 const LANG = process.env.EXPO_PUBLIC_TOUR_LANG ?? 'HE'
 localStorage.setItem('theme', process.env.EXPO_PUBLIC_TOUR_THEME ?? 'dark')
@@ -21,6 +23,7 @@ const ONLY = new RegExp(process.env.EXPO_PUBLIC_TOUR_ONLY ?? '')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 export default function Tour() {
+  const client = useQueryClient()
   useEffect(() => {
     void (async () => {
       await wait(4000)
@@ -35,6 +38,11 @@ export default function Tour() {
         await wait(2000)
         const { to } = await fetch(`${API_URL}/next`).then((r) => r.json()).catch(() => ({}))
         if (to) goTo(router as never, to, true)
+        if (to === '/admin/business') {
+          const file = (n: number) => ({ uri: `${API_URL}/uploads/posts/x/${n}.jpg`, name: 'photo.jpg', type: 'image/jpeg' })
+          await wait(3000)
+          sendPost({ slug: 'cedar', files: [file(3), file(1)], caption: 'New one', open: true }, client, LANG)
+        }
       }
     })()
   }, [])
