@@ -166,7 +166,7 @@ public record PublicBusinessDto(
 
 public record PostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, bool Pinned = false,
     // CommentsOpen: for a customer, may they be read and written; for the owner, this post's own switch.
-    int LikeCount = 0, bool Liked = false, int CommentCount = 0, bool CommentsOpen = true);
+    int LikeCount = 0, bool Liked = false, int CommentCount = 0, bool CommentsOpen = true, List<string>? MoreUrls = null);
 // Null leaves a value as it is; an empty caption removes it.
 public record UpdatePostRequest(string? Caption, bool? Pinned, bool? CommentsOpen = null);
 

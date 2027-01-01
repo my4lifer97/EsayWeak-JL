@@ -197,6 +197,7 @@ public static class ApiErrorTranslations
         ["The inquiry WhatsApp number isn't a valid phone number"] = ("رقم واتساب للاستفسارات غير صالح", "מספר הוואטסאפ לפניות לא תקין"),
         [PostMedia.Error] = ("اختر صورة حتى 5MB أو فيديو (MP4, MOV, WEBM) حتى 60MB.", "בחרו תמונה עד 5MB או סרטון (MP4, MOV, WEBM) עד 60MB."),
         [$"The text can be at most {PostMedia.MaxCaptionLength} characters"] = ($"يمكن أن يكون النص {PostMedia.MaxCaptionLength} حرف كحد أقصى", $"הטקסט יכול להכיל עד {PostMedia.MaxCaptionLength} תווים"),
+        [$"A post can have up to {PostMedia.MaxPhotos} photos"] = ($"يمكن أن يحتوي المنشور على {PostMedia.MaxPhotos} صور كحد أقصى", $"אפשר לשים בפוסט עד {PostMedia.MaxPhotos} תמונות"),
         [$"You can pin up to {PostMedia.MaxPinned} posts. Unpin one first."] = ($"يمكن تثبيت حتى {PostMedia.MaxPinned} منشورات. ألغِ تثبيت واحد أولًا.", $"אפשר להצמיד עד {PostMedia.MaxPinned} פוסטים. בטלו קודם הצמדה של אחד."),
         ["You can't comment on this post"] = ("لا يمكن التعليق على هذا المنشور", "אי אפשר להגיב על הפוסט הזה"),
         ["Too many comments. Please try again later."] = ("تعليقات كثيرة. حاول مرة أخرى لاحقًا.", "יותר מדי תגובות. נסו שוב מאוחר יותר."),

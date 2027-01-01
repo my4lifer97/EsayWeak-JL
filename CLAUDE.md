@@ -216,6 +216,8 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   `Instagram` for customers; never use their private phone or alert numbers there. Quick book: `customer/Quick.tsx`.
 - **Posts** (`BusinessPost`, `PostsController`, limits in `PostMedia`): files in `wwwroot/uploads/posts/{businessId}`.
   The app redraws photos before sending (size, and the photo's location is dropped) and makes the video's still.
+  A post has up to 20 photos, like Instagram (`MoreUrls`, the ones after `Url`; owner, 2027-01-01, Expo app only, the older app shows the first) or
+  one video. Migration `AddPostPhotos`, `docs/add-post-photos.sql`.
 - **Feed, likes and comments** (owner, 2026-12-31, "like Instagram"; Expo app only): the customer's Home ends in an endless feed of the
   followed businesses' posts (`GET /api/customer/feed?take=&before=`; without `take`, the older app's 12 new ones), in place of near you,
   which stays on Businesses. `PostTalkController`: anyone reads comments, customers write (first name + initial shown), the owner

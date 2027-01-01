@@ -10,10 +10,12 @@ public class BusinessPost
     public string BusinessId { get; set; } = "";
     public bool IsVideo { get; set; }
     public string Url { get; set; } = "";
+    // The other photos of a post with several, in their order; Url is the first. Null for one photo or a video.
+    public List<string>? MoreUrls { get; set; }
     // A still picture of a video, made on the phone before it is sent. Null when that failed.
     public string? CoverUrl { get; set; }
     public string? Caption { get; set; }
-    // File and cover together, for the business's total (PostMedia.MaxBytesPerBusiness).
+    // All its files together, for the business's total (PostMedia.MaxBytesPerBusiness).
     public long SizeBytes { get; set; }
     // Pinned posts stand first, the last one pinned on top.
     public DateTime? PinnedAt { get; set; }

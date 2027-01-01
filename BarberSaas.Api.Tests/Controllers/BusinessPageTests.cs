@@ -36,12 +36,13 @@ public class BusinessPageTests : IntegrationTestBase
     private static readonly byte[] Jpg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     private static readonly byte[] Mov = [0, 0, 0, 20, .. "ftypqt  "u8, 0, 0, 0, 0];
 
-    private static MultipartFormDataContent Form(byte[] data, string name, string type, byte[]? cover = null, string? caption = null)
+    private static MultipartFormDataContent Form(byte[] data, string name, string type, byte[]? cover = null, string? caption = null, byte[][]? more = null)
     {
         static ByteArrayContent Part(byte[] d, string t) => new(d) { Headers = { ContentType = new(t) } };
         var form = new MultipartFormDataContent { { Part(data, type), "file", name } };
         if (cover is not null) form.Add(Part(cover, "image/jpeg"), "cover", "cover.jpg");
         if (caption is not null) form.Add(new StringContent(caption), "caption");
+        foreach (var m in more ?? []) form.Add(Part(m, "image/jpeg"), "more", "m.jpg");
         return form;
     }
 
@@ -74,6 +75,36 @@ public class BusinessPageTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(video.Url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(video.CoverUrl)).StatusCode);
         await Send(HttpMethod.Delete, $"/api/admin/posts/{posts[1].Id}", token);
+    }
+
+    [Fact]
+    public async Task A_post_can_have_several_photos()
+    {
+        var token = await SeedShop("posts-many");
+        byte[] Photo(byte n) => [.. Jpg, n];
+        var made = await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Photo(1), "a.jpg", "image/jpeg", caption: "Two looks", more: [Photo(2), Photo(3)]));
+        Assert.Equal(HttpStatusCode.Created, made.StatusCode);
+
+        var customer = (await LoginCustomerViaWhatsAppAsync("+972501250091")).Token;
+        await Send(HttpMethod.Post, "/api/businesses/posts-many/follow", customer);
+        var post = Assert.Single(await Read<List<PostDto>>("/api/businesses/posts-many/posts", customer));
+        Assert.Equal(post.MoreUrls, Assert.Single(await Read<List<PostsController.FeedPostDto>>("/api/customer/feed?take=10", customer)).MoreUrls);
+        // In the order they were sent.
+        List<string> urls = [post.Url, .. post.MoreUrls!];
+        Assert.Equal(3, urls.Count);
+        for (var i = 0; i < 3; i++) Assert.Equal(i + 1, (await Client.GetByteArrayAsync(urls[i]))[^1]);
+
+        // Changing the text leaves the photos; deleting the post removes all their files.
+        Assert.Equal(post.MoreUrls, (await (await Send(HttpMethod.Patch, $"/api/admin/posts/{post.Id}", token, JsonContent.Create(new { caption = "Three" }))).Content.ReadFromJsonAsync<PostDto>())!.MoreUrls);
+        using (var db = Db()) Assert.Equal(3 * Photo(0).Length, (await db.BusinessPosts.FirstAsync(p => p.Id == post.Id)).SizeBytes);
+        await Send(HttpMethod.Delete, $"/api/admin/posts/{post.Id}", token);
+        foreach (var url in urls) Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync(url)).StatusCode);
+
+        // Up to MaxPhotos, photos only, and not beside a video.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", more: [.. Enumerable.Repeat(Jpg, PostMedia.MaxPhotos)]))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Jpg, "a.jpg", "image/jpeg", more: [Mov]))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/admin/posts", token, Form(Mov, "b.mov", "video/quicktime", more: [Jpg]))).StatusCode);
+        Assert.Empty(await Read<List<PostDto>>("/api/admin/posts", token));
     }
 
     [Fact]

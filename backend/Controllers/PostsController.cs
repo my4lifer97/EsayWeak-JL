@@ -27,7 +27,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
     private const int FeedPosts = 12;
     private static readonly TimeSpan FeedFor = TimeSpan.FromDays(60);
     public record FeedPostDto(string Id, bool IsVideo, string Url, string? CoverUrl, string? Caption, DateTime CreatedAt, string BusinessSlug, string BusinessName, string? Logo,
-        int LikeCount = 0, bool Liked = false, int CommentCount = 0, bool CommentsOpen = true);
+        int LikeCount = 0, bool Liked = false, int CommentCount = 0, bool CommentsOpen = true, List<string>? MoreUrls = null);
 
     // The posts of the businesses this customer follows, newest first. With `take` it goes on for as long as
     // there are posts: `before` is the time of the last one shown. Without it, only the few new ones (the older app).
@@ -42,7 +42,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
             .Where(p => (since == null || p.CreatedAt > since) && (before == null || p.CreatedAt < before) && p.Business.EmailVerified && !p.Business.IsDisabled && p.Business.Follows.Any(f => f.CustomerAccountId == accountId))
             .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id).Take(count)
             .Select(p => new FeedPostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.Business.Slug, p.Business.Name, p.Business.Logo,
-                p.Likes.Count, p.Likes.Any(l => l.CustomerAccountId == accountId), p.CommentsOff || p.Business.CommentsOff ? 0 : p.Comments.Count, !p.CommentsOff && !p.Business.CommentsOff))
+                p.Likes.Count, p.Likes.Any(l => l.CustomerAccountId == accountId), p.CommentsOff || p.Business.CommentsOff ? 0 : p.Comments.Count, !p.CommentsOff && !p.Business.CommentsOff, p.MoreUrls))
             .ToListAsync());
     }
 
@@ -56,14 +56,15 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         .OrderByDescending(p => p.PinnedAt != null).ThenByDescending(p => p.PinnedAt).ThenByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
         .Select(p => new PostDto(p.Id, p.IsVideo, p.Url, p.CoverUrl, p.Caption, p.CreatedAt, p.PinnedAt != null,
             p.Likes.Count, accountId != null && p.Likes.Any(l => l.CustomerAccountId == accountId),
-            !forOwner && (p.CommentsOff || p.Business.CommentsOff) ? 0 : p.Comments.Count, !p.CommentsOff && (forOwner || !p.Business.CommentsOff)))
+            !forOwner && (p.CommentsOff || p.Business.CommentsOff) ? 0 : p.Comments.Count, !p.CommentsOff && (forOwner || !p.Business.CommentsOff), p.MoreUrls))
         .ToListAsync();
 
+    // `file` is the video or the first photo, `more` the photos after it.
     [HttpPost("api/admin/posts")]
     [Authorize(Policy = "BusinessOnly")]
     [RequestSizeLimit(PostMedia.MaxRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = PostMedia.MaxRequestBytes)]
-    public async Task<IActionResult> Create(IFormFile? file, IFormFile? cover, [FromForm] string? caption, [FromForm] bool commentsOpen = true)
+    public async Task<IActionResult> Create(IFormFile? file, IFormFile? cover, [FromForm] List<IFormFile>? more, [FromForm] string? caption, [FromForm] bool commentsOpen = true)
     {
         if (caption is { Length: > PostMedia.MaxCaptionLength })
             return BadRequest(new { error = $"The text can be at most {PostMedia.MaxCaptionLength} characters" });
@@ -72,11 +73,19 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         var photo = await ImageUpload.ValidateAsync(file);
         var ext = photo ?? await PostMedia.VideoExtensionAsync(file);
         if (ext is null) return BadRequest(new { error = PostMedia.Error });
+        more ??= [];
+        if (more.Count >= PostMedia.MaxPhotos) return BadRequest(new { error = $"A post can have up to {PostMedia.MaxPhotos} photos" });
+        var moreExts = new List<string>();
+        foreach (var f in more)
+        {
+            if (photo is null || await ImageUpload.ValidateAsync(f) is not { } e) return BadRequest(new { error = PostMedia.Error });
+            moreExts.Add(e);
+        }
         var coverExt = photo is null ? await ImageUpload.ValidateAsync(cover) : null;
 
         var used = await db.BusinessPosts.Where(p => p.BusinessId == BusinessId)
             .GroupBy(p => 1).Select(g => new { Count = g.Count(), Bytes = g.Sum(p => p.SizeBytes) }).FirstOrDefaultAsync();
-        var size = file.Length + (coverExt is null ? 0 : cover!.Length);
+        var size = file.Length + (coverExt is null ? 0 : cover!.Length) + more.Sum(f => f.Length);
         if (used?.Count >= PostMedia.MaxPosts || (used?.Bytes ?? 0) + size > PostMedia.MaxBytesPerBusiness)
             return BadRequest(new { error = "Your page is full. Delete an old post first." });
 
@@ -87,10 +96,15 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
             Url = await Save(file, ext),
             CoverUrl = coverExt is null ? null : await Save(cover!, coverExt),
         };
+        if (more.Count > 0)
+        {
+            post.MoreUrls = [];
+            for (var i = 0; i < more.Count; i++) post.MoreUrls.Add(await Save(more[i], moreExts[i]));
+        }
         db.BusinessPosts.Add(post);
         await db.SaveChangesAsync();
         this.SetActivityDetail(post.IsVideo ? "Shared a video on the business page" : "Shared a photo on the business page");
-        return StatusCode(201, new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, CommentsOpen: commentsOpen));
+        return StatusCode(201, new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, CommentsOpen: commentsOpen, MoreUrls: post.MoreUrls));
     }
 
     [HttpPatch("api/admin/posts/{id}")]
@@ -111,7 +125,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         }
         await db.SaveChangesAsync();
         this.SetActivityDetail("Changed a post on the business page");
-        return Ok(new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, post.PinnedAt.HasValue, CommentsOpen: !post.CommentsOff));
+        return Ok(new PostDto(post.Id, post.IsVideo, post.Url, post.CoverUrl, post.Caption, post.CreatedAt, post.PinnedAt.HasValue, CommentsOpen: !post.CommentsOff, MoreUrls: post.MoreUrls));
     }
 
     [HttpDelete("api/admin/posts/{id}")]
@@ -122,7 +136,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         if (post is null) return NotFound(new { error = "Not found" });
         db.BusinessPosts.Remove(post);
         await db.SaveChangesAsync();
-        foreach (var url in new[] { post.Url, post.CoverUrl })
+        foreach (var url in new[] { post.Url, post.CoverUrl }.Concat(post.MoreUrls ?? []))
             if (url is not null) System.IO.File.Delete(Path.Combine(Folder, Path.GetFileName(url)));
         this.SetActivityDetail("Deleted a post from the business page");
         return Ok(new { ok = true });
