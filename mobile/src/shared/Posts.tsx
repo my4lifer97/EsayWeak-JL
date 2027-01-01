@@ -37,13 +37,13 @@ export function Sign({ n, start, low }: { n: IconName; start?: boolean; low?: bo
   return <V c="a-shade" s={{ position: 'absolute', ...(low ? { bottom: 8 } : { top: 8 }), width: 28, height: 28, ...(start ? { start: 8 } : { end: 8 }) }}><Icon n={n} s={16} fill={n !== 'photos'} /></V>
 }
 
-export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: string; onOpen: (id: string) => void; first?: ReactNode }) {
+export function PostGrid({ posts, lang, onOpen, first }: { posts: Post[]; lang: string; onOpen: (id: string) => void; first?: ReactNode[] }) {
   const C = useColors(), { width } = useWindowDimensions()
   const w = (Math.min(width, 620) - 6) / 3
   const cell = { width: w, height: w * 1.25, overflow: 'hidden', backgroundColor: C.up } as const
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2.99, marginHorizontal: -20 }}>
-      {first && <View style={cell}>{first}</View>}
+      {first?.map((x, i) => <View key={i} style={cell}>{x}</View>)}
       {posts.map((p) => (
         <B key={p.id} s={cell} label={[tr(lang, p.isVideo ? 'postV' : 'postP'), p.caption].filter(Boolean).join(': ') + (p.pinned ? `, ${tr(lang, 'pinned')}` : '')} onPress={() => onOpen(p.id)}>
           <Still post={p} />{p.pinned && <Sign n="tack" start />}{p.moreUrls?.length ? <Sign n="photos" /> : p.isVideo && <Sign n="play" />}
@@ -88,7 +88,7 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
 }) {
   const max = useWindowDimensions().height * 0.6, env = useEnv()
   const client = useQueryClient(), go = useGo(), { isAuthenticated } = useCustomerAuth()
-  const [talk, setTalk] = useState<'read' | 'write' | null>(null), [full, setFull] = useState(false), sending = useRef(false)
+  const [talk, setTalk] = useState<'read' | 'write' | null>(null), [full, setFull] = useState(false), [item, setItem] = useState(0), sending = useRef(false)
   const likes = p.likeCount ?? 0, comments = p.commentCount ?? 0
   async function like(liked: boolean) {
     if (!isAuthenticated) { go(`/login?next=${encodeURIComponent(`/${slug}`)}`); return }
@@ -114,7 +114,7 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
       <EnvCtx.Provider value={{ ...env, rtl: false }}>
         <V {...dirOf(false)} c="flex items-center gap-3 px-4 py-3" s={{ direction: 'ltr' }}>{onName ? <B c="flex-1 flex items-center gap-3" label={name} onPress={onName}>{who}</B> : who}{tools}</V>
       </EnvCtx.Provider>
-      <Media post={p} lang={lang} max={max} on={on && !full} muted={muted} onMute={onMute} onTap={() => setFull(true)} onTwice={twice} />
+      <Media post={p} lang={lang} max={max} on={on && !full} muted={muted} onMute={onMute} start={item} onAt={setItem} onTap={() => setFull(true)} onTwice={twice} />
       {p.likeCount !== undefined && (
         <V c="flex items-center gap-5 px-4 pt-1">
           {own ? <V c="flex items-center gap-1.5 min-h-[44px]" aria-label={`${tr(lang, 'likeIt')}: ${likes}`}><Icon n="heart" s={25} /><T c="font-semibold text-[15px]">{likes}</T></V>
@@ -126,7 +126,7 @@ export function PostCard({ post: p, slug, own, name, logo, lang, on, muted, onMu
         </V>
       )}
       {p.caption && <Caption name={name} text={p.caption} onName={onName} />}
-      {full && <Portal onClose={() => setFull(false)}><Full post={p} own={own} name={name} logo={logo} lang={lang} talk={!!talk} onTalk={setTalk} onLike={() => void like(!p.liked)} onTwice={twice} onShare={share} onName={onName} onClose={() => setFull(false)} /></Portal>}
+      {full && <Portal onClose={() => setFull(false)}><Full post={p} start={item} onAt={setItem} own={own} name={name} logo={logo} lang={lang} talk={!!talk} onTalk={setTalk} onLike={() => void like(!p.liked)} onTwice={twice} onShare={share} onName={onName} onClose={() => setFull(false)} /></Portal>}
       {talk && <Comments post={p} slug={slug} logo={logo} lang={lang} own={own} low={full} write={talk === 'write'} onClose={() => setTalk(null)} />}
     </View>
   )
@@ -147,8 +147,8 @@ function Caption({ name, text, onName }: { name: string; text: string; onName?: 
 // One post over the whole screen, as on Instagram (owner, 2027-01-01): always dark, its buttons in a column on the right, whose it
 // is and the words at the bottom. While the comments are open it gets small above them and its video goes on.
 const WHITE = '#fff', TOP = 56, WRITE = 66
-function Full({ post: p, own, name, logo, lang, talk, onTalk, onLike, onTwice, onShare, onName, onClose }: {
-  post: Post; own?: boolean; name: string; logo?: string | null; lang: string; talk: boolean; onTalk: (how: 'read' | 'write') => void
+function Full({ post: p, start, onAt, own, name, logo, lang, talk, onTalk, onLike, onTwice, onShare, onName, onClose }: {
+  post: Post; start: number; onAt: (i: number) => void; own?: boolean; name: string; logo?: string | null; lang: string; talk: boolean; onTalk: (how: 'read' | 'write') => void
   onLike: () => void; onTwice?: () => void; onShare: () => void; onName?: () => void; onClose: () => void
 }) {
   const env = useEnv(), { width, height } = useWindowDimensions(), { sat, sab } = env
@@ -171,7 +171,7 @@ function Full({ post: p, own, name, logo, lang, talk, onTalk, onLike, onTwice, o
     <Animated.View {...dirOf(false)} aria-modal role="dialog" aria-label={name} style={[StyleSheet.absoluteFill, { direction: 'ltr', backgroundColor: '#000', opacity: come }]}>
       <StatusBar style="light" />
       <Animated.View style={{ position: 'absolute', top, left: 0, width, height: h, transform: [{ translateY: between(0, sat + room / 2 - top - h / 2) }, { scale: between(1, Math.min(1, room / h)) }] }}>
-        <Media post={p} lang={lang} box={{ w: width, h }} on muted={muted} onTwice={onTwice} />
+        <Media post={p} lang={lang} box={{ w: width, h }} start={start} onAt={onAt} on muted={muted} onTwice={onTwice} />
       </Animated.View>
       <EnvCtx.Provider value={{ ...env, rtl: false }}>
         <Animated.View pointerEvents={touch} style={[{ position: 'absolute', top: sat, left: 12, right: 12, height: TOP, justifyContent: 'center' }, gone]}>

@@ -4,7 +4,7 @@ import { useEvent } from 'expo'
 import { Image } from 'expo-image'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { mediaUrl } from '../lib/media'
-import { B, Icon, T, useColors, useEnv, V } from '../kit/ui'
+import { B, Icon, T, useColors, useEnv, V, type Scroller } from '../kit/ui'
 import { dirOf } from '../kit/env'
 import { tr } from '../strings'
 import type { Post } from '../customer/data'
@@ -29,12 +29,14 @@ function useTaps(one?: () => void, two?: () => void, now?: boolean) {
 
 // The photos and videos of a post, one beside the other, moved with a finger in the direction the screen is read. As wide as
 // the screen and as tall as the first one is, up to `max`; or whole inside a `box`. Only the video in view plays.
+// `start`: which one is in view, `onAt`: another one is. A post and its full-screen view keep each other on the same one.
 // A right-to-left row is turned over, like the lines in kit/ui.
 const TURN = [{ scaleX: -1 }]
-type Props = { post: Post; lang: string; max?: number; box?: { w: number; h: number }; on: boolean; muted: boolean; onMute?: () => void; onTap?: () => void; onTwice?: () => void }
-export function Media({ post, lang, max = 0, box, on, muted, onMute, onTap, onTwice }: Props) {
+type Props = { post: Post; lang: string; max?: number; box?: { w: number; h: number }; on: boolean; muted: boolean; onMute?: () => void; onTap?: () => void; onTwice?: () => void; start?: number; onAt?: (i: number) => void }
+export function Media({ post, lang, max = 0, box, on, muted, onMute, onTap, onTwice, start = 0, onAt }: Props) {
   const C = useColors(), { rtl } = useEnv(), screen = useWindowDimensions().width, w = box?.w ?? Math.min(screen, 620)
-  const [ratio, setRatio] = useState(0.8), [at, setAt] = useState(0)
+  const [ratio, setRatio] = useState(0.8), [at, setAt] = useState(start), row = useRef<Scroller>(null), here = useRef(start), ready = useRef(false)
+  const [first] = useState({ x: start * w, y: 0 })
   const urls = [post.url, ...(post.moreUrls ?? [])], n = urls.length, h = box?.h ?? Math.min(max, w / ratio)
   const one = (url: string, i: number) => {
     const video = i ? isVideoUrl(url) : post.isVideo
@@ -42,10 +44,18 @@ export function Media({ post, lang, max = 0, box, on, muted, onMute, onTap, onTw
     const same = { url, w, h, label, whole: !!box, onRatio: i ? undefined : setRatio, onTap, onTwice }
     return video ? <Video {...same} cover={i ? null : post.coverUrl} lang={lang} on={on && i === at} muted={muted} onMute={onMute} /> : <Photo {...same} />
   }
+  const show = (i: number) => row.current?.scrollTo({ x: i * w, animated: false })
+  useEffect(() => { if (ready.current && start !== here.current) { here.current = start; setAt(start); show(start) } }, [start]) // eslint-disable-line react-hooks/exhaustive-deps
+  const moved = (x: number) => {
+    const i = Math.max(0, Math.min(n - 1, Math.round(x / w)))
+    // Before it stands on its first one it may say that it is at the beginning.
+    if (!ready.current || i === here.current) return
+    here.current = i; setAt(i); onAt?.(i)
+  }
   if (n === 1) return one(urls[0], 0)
   return (
     <View>
-      <ScrollView {...dirOf(false)} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => setAt(Math.max(0, Math.min(n - 1, Math.round(e.nativeEvent.contentOffset.x / w))))}
+      <ScrollView ref={row} {...dirOf(false)} contentOffset={first} onContentSizeChange={() => { if (ready.current) return; show(here.current); setTimeout(() => { ready.current = true }, 60) }} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} onScroll={(e) => moved(e.nativeEvent.contentOffset.x)}
         style={[{ width: w, height: h, direction: 'ltr', backgroundColor: '#000' }, rtl && { transform: TURN }]}>
         {/* One that is two away loads when it gets nearer. */}
         {urls.map((url, i) => <View key={url} style={[{ width: w, height: h }, rtl && { transform: TURN }]}>{Math.abs(i - at) < 2 && one(url, i)}</View>)}
