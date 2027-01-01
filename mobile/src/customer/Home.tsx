@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { Avatar, B, Body, H2, Hello, Icon, listOf, LoadFailed, Loading, Logo, Screen, Slider, T, useAppLang, useEnv, useGo, V } from '../kit/ui'
-import { PostCard, useSeen } from '../shared/Posts'
+import { PostCard, useFull, useSeen } from '../shared/Posts'
 import { PushOffer } from '../shared/Push'
 import { tr } from '../strings'
 import { useFeed, useMyPlaces, type FeedPost, type MyPlace } from './data'
@@ -19,15 +19,18 @@ export default function Home() {
   const feed = useFeed(), ready = !isLoading && !failed
   // A post shared meanwhile moves the pages, so one can come twice.
   const posts = [...new Map((feed.data?.pages.flat() ?? []).map((p) => [p.id, p])).values()]
+  const more = () => { if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage() }
+  const full = useFull({ posts, who: (p) => ({ slug: p.businessSlug, name: p.businessName, logo: p.logo }), lang, onName: (p) => go(`/${p.businessSlug}`), onMore: more })
   const list = listOf<FeedPost>({
-    data: ready ? posts : [], id: (p) => p.id, extraData: [seen, muted, focused, lang], ...watch,
-    item: (p) => <PostCard post={p} slug={p.businessSlug} name={p.businessName} logo={p.logo} lang={lang} on={focused && seen === p.id} muted={muted} onMute={() => setMuted(!muted)} onName={() => go(`/${p.businessSlug}`)} />,
-    onEndReached: () => { if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage() },
+    data: ready ? posts : [], id: (p) => p.id, extraData: [seen, muted, focused, lang, full.key], ...watch,
+    item: (p) => <PostCard post={p} slug={p.businessSlug} name={p.businessName} logo={p.logo} lang={lang} on={focused && seen === p.id} muted={muted} onMute={() => setMuted(!muted)} onName={() => go(`/${p.businessSlug}`)} full={full} />,
+    onEndReached: more,
     foot: feed.isFetchingNextPage ? <Loading pad lang={lang} /> : null,
   })
   return (
     <Screen tabbed list={list} head={<Hello lang={lang} onLang={setLang} name={user?.name ?? ''}
       start={<B label={tr(lang, 'me')} onPress={() => go('/account/me')}><Avatar name={user?.name ?? ''} s={46} /></B>} />}>
+      {full.node}
       {/* Only for someone new: whoever has booked before wants their booking at the top. */}
       {!isLoading && !failed && places.length === 0 && (
         <V c="items-center px-5"><V c="a-ring logo"><Logo s={58} /></V><T role="heading" c="mt-3 text-[25px] leading-tight font-bold text-center">{tr(lang, 'startT')}</T><T c="a-mu mt-1 text-center">{tr(lang, 'homeSub')}</T></V>
