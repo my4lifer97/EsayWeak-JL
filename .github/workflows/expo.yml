@@ -4,14 +4,14 @@ name: Expo app
 # with made-up data (.github/expo-preview). It signs nothing and sends nothing to Apple or Expo.
 on:
   push:
-    branches: [expo-app]
+    branches: [push-test]
     paths: ['mobile/**', '.github/expo-preview/**', '.github/workflows/expo.yml']
 
 permissions:
   contents: write # only for the pictures' own branch, below
 
 concurrency:
-  group: expo-pictures
+  group: push-test
   cancel-in-progress: true
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
       EXPO_PUBLIC_API_URL: http://localhost:4400
       EXPO_NO_TELEMETRY: '1'
       # Only the screens whose address matches; empty for all of them.
-      EXPO_PUBLIC_TOUR_ONLY: ''
+      EXPO_PUBLIC_TOUR_ONLY: "dashboard"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,10 +77,6 @@ jobs:
             export JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$JAVA_HOME_17_arm64}}
             export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
             [ -z "$EXPO_PUBLIC_TOUR_ONLY" ] && (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps.yaml > taps.txt 2>&1) || true
-            curl -s 'http://localhost:4400/next?to=/admin/business'; sleep 8
-            xcrun simctl io booted recordVideo --codec=h264 --force shots/taps.mp4 > /dev/null 2>&1 & rec=$!
-            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 600; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-owner.yaml >> taps.txt 2>&1) || true
-            kill -INT $rec; wait $rec || true
             curl -s 'http://localhost:4400/next?to=/admin/dashboard'; sleep 8
             # The phone's own banner stays a few seconds and isn't part of the app: a picture every 2 seconds.
             (for i in $(seq -w 1 75); do xcrun simctl io booted screenshot --type=jpeg "shots/u$i.jpg" > /dev/null 2>&1; sleep 2; done) &
@@ -92,9 +88,9 @@ jobs:
           xcrun simctl io booted screenshot --type=jpeg shots/z-last.jpg > /dev/null || true
           cat install.log expo.log > shots/expo.txt; cat server.log >> shots/expo.txt
           sips -Z 1000 shots/*.jpg > /dev/null
-      - name: Keep the pictures on their own branch (expo-pictures, replaced every time)
+      - name: Keep the pictures on their own branch (push-test-pictures, replaced every time)
         if: always()
         run: |
-          cd shots && git init -q -b expo-pictures && git add .
+          cd shots && git init -q -b push-test-pictures && git add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Pictures of the Expo app, made-up data"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" expo-pictures
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" push-test-pictures
