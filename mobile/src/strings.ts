@@ -424,6 +424,8 @@ export const APP = {
   pushYes: ["Turn on", "הפעלה", "تفعيل"],
   pushNo: ["Not now", "לא עכשיו", "ليس الآن"],
   pushOn: ["Notifications are on", "ההתראות הופעלו", "تم تفعيل الإشعارات"],
+  pushOpen: ["Notifications are on while the app is open. This phone can't get them yet when it is closed.", "ההתראות פועלות כשהאפליקציה פתוחה. כשהיא סגורה הטלפון הזה עדיין לא מקבל אותן.", "الإشعارات تعمل والتطبيق مفتوح. هذا الهاتف لا يستقبلها بعد وهو مغلق."],
+  pushFile: ["Sent a file", "נשלח קובץ", "أُرسل ملف"],
   pushDenied: ["Notifications are blocked. Allow them in the phone's settings.", "ההתראות חסומות. אפשר להתיר אותן בהגדרות הטלפון.", "الإشعارات محظورة. يمكنك السماح بها من إعدادات الهاتف."],
   pushFailed: ["Could not turn on notifications. Try again.", "לא הצלחנו להפעיל התראות. אפשר לנסות שוב.", "تعذّر تفعيل الإشعارات. حاول مرة أخرى."],
   coming: ["I'm coming", "אני מגיע/ה", "سأحضر"],

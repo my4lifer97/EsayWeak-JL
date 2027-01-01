@@ -15,6 +15,7 @@ import { NewAppointment } from './BookingSheets'
 import { fullName, useComing, useSchedule, useServices, useSettings, type OwnerAppt } from './data'
 import { MessageBtn, websiteUrl } from './parts'
 import { useOwnerLanguage } from './saving'
+import { PushOffer } from '../shared/Push'
 
 export default function Today() {
   const { user, language: lang } = useAuth()
@@ -57,6 +58,7 @@ export default function Today() {
         ))}
         {/* The first ones only: the day itself must stay in sight. */}
         {!allAsks && asks.length > 2 && <B c="a-btn soft" onPress={() => setAllAsks(true)}>{asks.length === 3 ? tr(lang, 'oneCancel') : `${asks.length - 2} ${tr(lang, 'moreCancels')}`}</B>}
+        {known && <PushOffer side="owner" lang={lang} />}
         <H2>{tr(lang, 'today')}</H2>
         {isLoading ? <Loading lang={lang} /> : isLoadingError ? <LoadFailed lang={lang} onRetry={() => void refetch()} />
           : today.length === 0 ? <V c="a-card"><T c="a-mu">{tr(lang, 'freeDay')}</T></V>

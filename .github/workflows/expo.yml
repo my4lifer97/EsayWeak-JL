@@ -81,6 +81,8 @@ jobs:
             xcrun simctl io booted recordVideo --codec=h264 --force shots/taps.mp4 > /dev/null 2>&1 & rec=$!
             (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 600; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-owner.yaml >> taps.txt 2>&1) || true
             kill -INT $rec; wait $rec || true
+            curl -s 'http://localhost:4400/next?to=/admin/dashboard'; sleep 8
+            (cd shots && MAESTRO_CLI_NO_ANALYTICS=1 perl -e 'alarm 420; exec @ARGV or die $!' /tmp/maestro/bin/maestro test ../../.github/expo-preview/taps-push.yaml >> taps.txt 2>&1) || true
             ls /tmp/maestro >> shots/taps.txt 2>&1 || true
             find ~/.maestro shots -name 't[0-9]*.png' -exec cp {} shots/ \; 2>/dev/null || true
             for f in shots/t*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done

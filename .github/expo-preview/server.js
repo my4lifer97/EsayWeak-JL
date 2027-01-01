@@ -29,7 +29,7 @@ const R=[
  [/customer\/appointments$/,(q)=>{const f=q.get('filter');return f==='upcoming'?mine.filter(a=>a.date>=day(0)&&/CONF|PEND/.test(a.status)):f==='past'?mine.filter(a=>a.date<day(0)||!/CONF|PEND/.test(a.status)):mine}],
  [/customer\/feed$/,()=>feed],[/customer\/notifications$/,()=>[n('n1','reminder','תזכורת לתור','מחר ב-11:30, תספורת',10,['coming','move','cancel']),n('n2','moved','התור הוזז','מיום שלישי ליום חמישי ב-11:30',80,['move','cancel']),n('n3','cancelled','התור בוטל','התור ביום ראשון בוטל',5000,['again'],{over:true})]],
  [/admin\/app-notifications$/,()=>[{...n('n1','booked','תור חדש','דנה לוי קבעה תספורת וזקן, היום ב-17:30',10,['move','cancel']),name:'דנה לוי',chatId:'a9',appointmentId:'t2'},{...n('n2','cancelAsked','בקשה לביטול','Adam Cohen רוצה לבטל את התור של מחר ב-10:00',90,['decide']),name:'Adam Cohen',chatId:'a3',appointmentId:'zz7'}]],
- [/unread-count$/,()=>({count:2,notices:1})],
+ [/unread-count$/,()=>({count:2+rung,notices:1+rung})],
  [/customer\/chats$/,()=>[{businessSlug:'cedar',businessName:'Cedar Barbers',logo:null,lastText:'כן, ב-17:30 פנוי. לשמור לך?',lastFromOwner:true,lastHasFile:false,lastAt:iso(55),unread:2,talk:'open'},{businessSlug:'happypaws',businessName:'Happy Paws',logo:null,lastText:'השיחה הסתיימה',lastFromOwner:true,lastHasFile:false,lastAt:iso(4000),unread:0,talk:'none'}]],
  [/admin\/app-chats$/,()=>[{accountId:'a9',name:'דנה לוי',phone:'+972500000009',customerId:'c9',lastText:'מבקשת לדבר',lastFromOwner:false,lastHasFile:false,lastAt:iso(20),unread:1,talk:'asked'},{accountId:'a3',name:'Adam Cohen',phone:'+972500000003',customerId:cust[2].id,lastText:'Thanks!',lastFromOwner:false,lastHasFile:false,lastAt:iso(400),unread:0,talk:'open'},...D['/api/admin/app-chats'].slice(0,3)]],
  [/for-customer/,()=>({accountId:'a9'})],
@@ -57,10 +57,13 @@ const R=[
 ]
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.ttf':'font/ttf','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.wasm':'application/wasm','.woff2':'font/woff2'}
 let next=null
+// /ring: something new happened to both sides (taps-push.yaml).
+let rung=0
 http.createServer((req,res)=>{
  const u=new URL(req.url,'http://x'),p=decodeURIComponent(u.pathname)
  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*, Authorization, Content-Type, X-Lang');res.setHeader('Access-Control-Allow-Methods','*, GET, POST, PATCH, PUT, DELETE');res.setHeader('Access-Control-Expose-Headers','*, x-total-count')
  if(req.method==='OPTIONS')return res.end()
+ if(p==='/ring'){rung++;return res.end('{}')}
  if(p==='/next'){const to=u.searchParams.get('to');const say=to?{}:{to:next};next=to||null;return res.end(JSON.stringify(say))}
  if(p==='/shot'){require('child_process').execFile('xcrun',['simctl','io','booted','screenshot','--type=jpeg','shots/'+u.searchParams.get('name').replace(/[^a-z0-9-]/g,'')+'.jpg'],()=>res.end('{}'));return}
  if(p.startsWith('/api')){

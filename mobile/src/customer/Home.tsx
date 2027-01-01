@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { Avatar, B, Body, H2, Hello, Icon, listOf, LoadFailed, Loading, Logo, Screen, Slider, T, useAppLang, useEnv, useGo, V } from '../kit/ui'
 import { PostCard, useSeen } from '../shared/Posts'
+import { PushOffer } from '../shared/Push'
 import { tr } from '../strings'
 import { useFeed, useMyPlaces, type FeedPost, type MyPlace } from './data'
 import { BookingTicket } from './parts'
@@ -45,6 +46,7 @@ export default function Home() {
           <B c="a-big main flex-1" onPress={() => go('/account/quick')}><Icon n="bolt" s={30} style={{ marginBottom: 'auto' }} /><T c="mt-3.5 text-lg font-bold">{tr(lang, 'quickBook')}</T><T c="text-[13px] leading-snug">{tr(lang, 'quickS')}</T></B>
           <B c="a-big flex-1" onPress={() => go('/browse')}><Icon n="shop" s={30} c="a-ac" style={{ marginBottom: 'auto' }} /><T c="mt-3.5 text-lg font-bold">{tr(lang, 'bizs')}</T><T c="a-mu text-[13px]">{tr(lang, 'bizsS')}</T></B>
         </V>
+        <PushOffer side="customer" lang={lang} />
         {isLoading ? <Loading lang={lang} /> : failed ? <LoadFailed lang={lang} onRetry={retry} /> : (
           <>
             {places.length > 0 && <V c="gap-3"><H2>{tr(lang, 'places')}</H2><PlaceRow places={places} /></V>}

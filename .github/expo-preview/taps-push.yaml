@@ -1,0 +1,19 @@
+appId: host.exp.Exponent
+---
+# Turning notifications on from Today, and one that comes while the app is open.
+- extendedWaitUntil: {visible: "הפעלה", timeout: 15000, optional: true}
+- takeScreenshot: t40-offer
+- tapOn: {text: "הפעלה", optional: true}
+- extendedWaitUntil: {visible: "Allow", timeout: 15000, optional: true}
+- takeScreenshot: t41-question
+- tapOn: {text: "Allow", optional: true}
+- extendedWaitUntil: {visible: "ההתראות .*", timeout: 15000, optional: true}
+- takeScreenshot: t42-on
+# One look before it, so that the numbers are known.
+- extendedWaitUntil: {visible: "never there", timeout: 17000, optional: true}
+- evalScript: ${http.get('http://localhost:4400/ring')}
+- extendedWaitUntil: {visible: ".*תור חדש.*", timeout: 25000, optional: true}
+- takeScreenshot: t43-banner
+- tapOn: {text: ".*תור חדש.*", optional: true}
+- waitForAnimationToEnd
+- takeScreenshot: t44-opened
