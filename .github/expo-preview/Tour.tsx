@@ -39,7 +39,7 @@ export default function Tour() {
         const { to } = await fetch(`${API_URL}/next`).then((r) => r.json()).catch(() => ({}))
         if (to) goTo(router as never, to, true)
         if (to === '/admin/business') {
-          const file = (n: number) => ({ uri: `${API_URL}/uploads/posts/x/${n}.jpg`, name: 'photo.jpg', type: 'image/jpeg' })
+          const file = (n: number) => ({ uri: `${API_URL}/api/uploads/posts/x/${n}.jpg`, name: 'photo.jpg', type: 'image/jpeg' })
           await wait(3000)
           sendPost({ slug: 'cedar', files: [file(3), file(1)], caption: 'New one', open: true }, client, LANG)
         }
