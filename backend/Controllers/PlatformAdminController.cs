@@ -682,14 +682,15 @@ public class PlatformAdminController(
             return BadRequest(new { error = $"The gallery can have up to {MaxReadyPictures} pictures" });
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
-        if (await scan.CheckAsync("the platform admin", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync("the platform admin", file!);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var dir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "ready");
         Directory.CreateDirectory(dir);
         var picture = new ReadyPicture();
         picture.Url = $"/api/uploads/ready/{picture.Id}{ext}";
         await using (var stream = new FileStream(Path.Combine(dir, picture.Id + ext), FileMode.Create))
-            await file!.CopyToAsync(stream);
+            await clean.CopyToAsync(stream);
         db.ReadyPictures.Add(picture);
         await db.SaveChangesAsync();
         return StatusCode(201, new ItemGalleryPhotoDto(picture.Id, picture.Url));

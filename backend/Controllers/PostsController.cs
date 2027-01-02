@@ -94,19 +94,20 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env, UploadSca
         var size = file.Length + (coverExt is null ? 0 : cover!.Length) + more.Sum(f => f.Length);
         if (used?.Count >= PostMedia.MaxPosts || (used?.Bytes ?? 0) + size > PostMedia.MaxBytesPerBusiness)
             return BadRequest(new { error = "Your page is full. Delete an old post first." });
-        if (await scan.CheckAsync($"business {BusinessId}", [file, coverExt is null ? null : cover, .. more]) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"business {BusinessId}", coverExt is null ? [file, .. more] : [file, cover!, .. more]);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var post = new BusinessPost
         {
-            BusinessId = BusinessId, IsVideo = photo is null, SizeBytes = size,
+            BusinessId = BusinessId, IsVideo = photo is null, SizeBytes = clean.Sum(f => f.Length),
             Caption = TextClean.Note(caption), CommentsOff = !commentsOpen,
-            Url = await Save(file, ext),
-            CoverUrl = coverExt is null ? null : await Save(cover!, coverExt),
+            Url = await Save(clean[0], ext),
+            CoverUrl = coverExt is null ? null : await Save(clean[1], coverExt),
         };
         if (more.Count > 0)
         {
             post.MoreUrls = [];
-            for (var i = 0; i < more.Count; i++) post.MoreUrls.Add(await Save(more[i], moreExts[i]));
+            for (var i = 0; i < more.Count; i++) post.MoreUrls.Add(await Save(clean[clean.Count - more.Count + i], moreExts[i]));
         }
         db.BusinessPosts.Add(post);
         await db.SaveChangesAsync();

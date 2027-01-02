@@ -345,12 +345,15 @@ AppointmentPage). BookingWizard steps 2-4 keep their own in-wizard step-back but
 It checks only action arguments whose type is in this assembly (our DTOs), plus plain string arguments. `AvailabilityService` offers no slots more than `MaxDaysAhead` (365) days out. Booking requires a non-blank `customerName`. Settings rejects a blank business name. Items go through `AdminController.ItemInputError` on create *and* edit: names, a duration of at most 24 h, and a price between 0 and 1,000,000. `SlugValidator` reserves every top-level frontend route, including `platform-admin`, `request-business-account` and `wa-link`, plus `admin-platform`, which `App.tsx` redirects to `/platform-admin` (the swapped spelling used to load as a storefront and 404). Keep it in sync with `App.tsx`.
 
 ### Uploads are checked (UploadScan)
-Every photo, video and document is looked at before it is saved (owner, 2027-01-02): `UploadScan.CheckAsync`
-after the upload's own rules, `UploadPictures` to get pictures out of a file (up to 20: stills of a video,
-pages of a PDF, photos inside Office files) and `IPictureCheck` (`OpenAiPictureCheck`, free) to judge each one.
-Sexual or violent: 400. Couldn't be checked: 503, never let through. A new upload endpoint must call it and be
-added to `UploadScanTests`. Not checked: sound, text, and files customers send on WhatsApp itself. Needs
-`ffmpeg` and `pdftoppm` on the server.
+Every file goes through `UploadScan.TakeAsync` after the upload's own rules and before it is saved (owner, 2027-01-02);
+save what it returns, not the file that came. A new upload endpoint must call it and be added to `UploadScanTests`.
+1. Viruses: documents and videos, `ClamVirusScan` (ClamAV, started per scan to save memory, the
+   owner's choice; `VirusScan:Enabled`, off in Development).
+2. A clean copy of every picture, without hidden code or location (`UploadPictures.CleanAsync`, ffmpeg). Off in Development.
+3. Sexual or violent: `UploadPictures` gets up to 20 pictures out of a file (stills of a video, pages of a PDF, photos in
+   Office files), `OpenAiPictureCheck` (free) judges each one. Off without a key.
+Refused: 400. Couldn't be checked: 503, never let through. Not checked: sound, text, and files customers send on
+WhatsApp itself. The server needs `ffmpeg`, `pdftoppm`, `clamscan` and `freshclam` (`backend/railpack.json`).
 
 ### Background sends (NotificationQueue)
 Best-effort WhatsApp/email sends no longer run inside the request (QA run 2: an owner cancel that
@@ -430,6 +433,7 @@ WhatsAppBridge:Url          Base URL of the whatsapp-bridge service (its Railway
 WhatsAppBridge:Secret       Shared secret between this backend and whatsapp-bridge (checked on both ends, same pattern as CronSecret)
 OpenAI:ApiKey               Enables the optional LLM-driven WhatsApp chatbot layer when set (see the OpenAI layer section above) -- rule-based flow used otherwise
 Moderation:ApiKey           OpenAI key for checking uploads only (UploadScan); falls back to OpenAI:ApiKey, and without either uploads are not checked
+VirusScan:Enabled           Scans documents and videos with ClamAV and keeps its list up to date in uploads/virus-list (on in appsettings.json)
 Moderation:Limits:{name}    Score (0-1) from which an upload is refused for one category, e.g. Moderation__Limits__sexual (optional, see OpenAiPictureCheck)
 OpenAI:Model                Chat model to use (optional, defaults to "gpt-4o-mini" -- check current OpenAI model availability/pricing before relying on this default)
 Gmail:ClientId               OAuth2 client ID for the platform-admin owner-email composer's Gmail sender (GmailApiEmailSender) -- a "Web application"-type OAuth client (Desktop-app type won't let the OAuth Playground register a redirect URI for the one-time token step)

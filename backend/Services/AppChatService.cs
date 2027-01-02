@@ -227,9 +227,10 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
             // For both sides: every business's files fill the same database.
             if (!await BusinessHasRoomAsync(businessId, file.Length))
                 return (429, "There is no room for more files in this chat right now. Please try again tomorrow.");
-            if (await scan.CheckAsync(fromOwner ? $"business {businessId}" : $"customer {customerAccountId}", file) is { } no) return no;
+            var (clean, no) = await scan.TakeAsync(fromOwner ? $"business {businessId}" : $"customer {customerAccountId}", file);
+            if (no is not null) return (no.Status, no.Error);
             using var buffer = new MemoryStream();
-            await file.CopyToAsync(buffer);
+            await clean.CopyToAsync(buffer);
             attachment = new ChatAttachment
             {
                 BusinessId = businessId, FileName = ChatFiles.SafeFileName(file.FileName), ContentType = contentType!, Data = buffer.ToArray(),

@@ -64,7 +64,8 @@ public class AdminController(
 
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
-        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"business {BusinessId}", file!);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "logos");
         Directory.CreateDirectory(uploadsDir);
@@ -75,7 +76,7 @@ public class AdminController(
         // showing the cached old logo at the same URL.
         var fileName = $"{b.Id}-{Guid.NewGuid():N}{ext}";
         await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
-            await file!.CopyToAsync(stream);
+            await clean.CopyToAsync(stream);
 
         b.Logo = $"/api/uploads/logos/{fileName}";
         await db.SaveChangesAsync();
@@ -92,13 +93,14 @@ public class AdminController(
         if (b is null) return NotFound();
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
-        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"business {BusinessId}", file!);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "covers");
         Directory.CreateDirectory(uploadsDir);
         var fileName = $"{b.Id}-{Guid.NewGuid():N}{ext}";
         await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
-            await file!.CopyToAsync(stream);
+            await clean.CopyToAsync(stream);
 
         var old = b.CoverPhoto;
         b.CoverPhoto = $"/api/uploads/covers/{fileName}";
@@ -611,13 +613,14 @@ public class AdminController(
         if (await MyItem(id) is not { } item) return NotFound(new { error = "Item not found" });
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
-        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"business {BusinessId}", file!);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "services");
         Directory.CreateDirectory(uploadsDir);
         var fileName = $"{item.Id}-{Guid.NewGuid():N}{ext}";
         await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
-            await file!.CopyToAsync(stream);
+            await clean.CopyToAsync(stream);
         return await SaveItemPhoto(item, $"{OwnItemPhotos}{fileName}");
     }
 
@@ -665,14 +668,15 @@ public class AdminController(
 
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
-        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"business {BusinessId}", file!);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "gallery", item.Id);
         Directory.CreateDirectory(uploadsDir);
 
         var fileName = $"{Guid.NewGuid():N}{ext}";
         await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
-            await file!.CopyToAsync(stream);
+            await clean.CopyToAsync(stream);
 
         var photo = new ItemGalleryPhoto
         {

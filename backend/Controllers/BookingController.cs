@@ -314,14 +314,15 @@ public class BookingController(
 
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
-        if (await scan.CheckAsync($"ip {HttpContext.Connection.RemoteIpAddress}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"ip {HttpContext.Connection.RemoteIpAddress}", file!);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "appointment-photos");
         Directory.CreateDirectory(uploadsDir);
 
         var fileName = $"{Guid.NewGuid():N}{ext}";
         await using (var stream = new FileStream(Path.Combine(uploadsDir, fileName), FileMode.Create))
-            await file!.CopyToAsync(stream);
+            await clean.CopyToAsync(stream);
 
         return Ok(new { url = $"/api/uploads/appointment-photos/{fileName}" });
     }

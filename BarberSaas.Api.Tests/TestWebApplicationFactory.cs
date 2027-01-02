@@ -171,6 +171,8 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
             // Off unless a test turns it on, like production without a key.
             services.RemoveAll<IPictureCheck>();
             services.AddSingleton<IPictureCheck, FakePictureCheck>();
+            services.RemoveAll<IVirusScan>();
+            services.AddSingleton<IVirusScan, FakeVirusScan>();
 
             services.RemoveAll<IOwnerEmailSender>();
             services.AddSingleton<IOwnerEmailSender, FakeOwnerEmailSender>();
@@ -194,6 +196,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
 
     public FakeWhatsAppSender WhatsAppSender => (FakeWhatsAppSender)Services.GetRequiredService<IWhatsAppSender>();
     public FakePictureCheck Pictures => (FakePictureCheck)Services.GetRequiredService<IPictureCheck>();
+    public FakeVirusScan Viruses => (FakeVirusScan)Services.GetRequiredService<IVirusScan>();
     public FakePushSender Push => (FakePushSender)Services.GetRequiredService<IPushSender>();
     public FakeWhatsAppBridgeClient WhatsAppBridge => (FakeWhatsAppBridgeClient)Services.GetRequiredService<IWhatsAppBridgeClient>();
     public FakeOpenAiChatClient OpenAi => (FakeOpenAiChatClient)Services.GetRequiredService<IOpenAiChatClient>();

@@ -49,6 +49,29 @@ public static class UploadPictures
         }
     }
 
+    // The same picture drawn again into a new file, the right way up: whatever was hidden in the old one (code,
+    // where it was taken, which phone) stays behind. Only the colour profile is carried over, or photos turn dull.
+    // A moving PNG keeps its first picture. Null for a file that isn't a picture.
+    public static async Task<byte[]?> CleanAsync(IFormFile file, CancellationToken ct)
+    {
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        (string Format, string[] Save, string Out)? how = ext switch
+        {
+            ".jpg" or ".jpeg" => ("jpeg_pipe", ["-frames:v", "1", "-q:v", "2"], "out.jpg"),
+            ".png" => ("png_pipe", ["-frames:v", "1"], "out.png"),
+            ".webp" => ("webp_pipe", ["-frames:v", "1", "-c:v", "libwebp", "-quality", "90"], "out.webp"),
+            ".gif" => ("gif", ["-vf", "split[a][b];[a]palettegen[p];[b][p]paletteuse"], "out.gif"),
+            _ => null,
+        };
+        if (how is not { } h) return null;
+        return (await ToolAsync(await ReadAsync(file, ct), folder => ("ffmpeg",
+            ["-v", "error", "-nostdin", "-bitexact", "-protocol_whitelist", "file,pipe", "-threads", "1", "-max_pixels", MaxPixels, "-f", h.Format,
+             "-i", Path.Combine(folder, "in"), "-map_metadata", "-1", .. h.Save, Path.Combine(folder, h.Out)]), ct))[0].Data;
+    }
+
+    // A tiny file can unpack to a picture that fills the server's memory.
+    private const string MaxPixels = "100000000";
+
     private static string? TypeOf(ReadOnlySpan<byte> h)
     {
         foreach (var type in (string[])["image/jpeg", "image/png", "image/webp"])
@@ -70,7 +93,7 @@ public static class UploadPictures
     private const string Small = "scale='min(768,iw)':-2";
 
     private static (string, string[]) Stills(string? format, string folder) => ("ffmpeg",
-        ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", "1", .. format is null ? (string[])[] : ["-f", format],
+        ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", "1", "-max_pixels", MaxPixels, .. format is null ? (string[])[] : ["-f", format],
          "-i", Path.Combine(folder, "in"), "-vf", Small, "-fps_mode", "vfr", "-frames:v", $"{MaxPerFile}", Path.Combine(folder, "out-%03d.jpg")]);
 
     // Stills spread over the whole video. Only key frames are decoded (phones write about one a second), which
@@ -86,7 +109,7 @@ public static class UploadPictures
             var every = double.TryParse(length, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds / MaxPerFile : 2;
             var step = every.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             return ("ffmpeg",
-                ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", "1", "-skip_frame", "nokey", "-f", format, "-i", path, "-an", "-sn",
+                ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", "1", "-max_pixels", MaxPixels, "-skip_frame", "nokey", "-f", format, "-i", path, "-an", "-sn",
                  "-vf", $"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{step})',{Small}", "-fps_mode", "vfr", "-frames:v", $"{MaxPerFile}", Path.Combine(folder, "out-%03d.jpg")]);
         }, ct);
     }
@@ -161,18 +184,18 @@ public static class UploadPictures
         }
     }
 
-    private static async Task<string> RunAsync(string program, string[] args, CancellationToken ct)
+    internal static async Task<string> RunAsync(string program, string[] args, CancellationToken ct, int alsoFine = 0, TimeSpan? maxTime = null)
     {
         using var process = new Process { StartInfo = new(program, args) { RedirectStandardOutput = true, RedirectStandardError = true } };
         process.Start(); // throws when the program isn't installed
         using var time = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        time.CancelAfter(MaxTime);
+        time.CancelAfter(maxTime ?? MaxTime);
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(time.Token);
             var errors = process.StandardError.ReadToEndAsync(time.Token);
             await process.WaitForExitAsync(time.Token);
-            return process.ExitCode == 0 ? await output : throw new UnreadableException($"{program}: {TextCut.Cut(await errors, 300)}");
+            return process.ExitCode == 0 || process.ExitCode == alsoFine ? await output : throw new UnreadableException($"{program}: {TextCut.Cut(await errors, 300)}");
         }
         catch (OperationCanceledException)
         {

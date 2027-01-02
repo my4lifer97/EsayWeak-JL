@@ -204,10 +204,11 @@ public class ChatsController(
 
         var (chat, error) = await OpenChatFor(phone ?? "");
         if (error is not null) return error;
-        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
+        var (clean, no) = await scan.TakeAsync($"business {BusinessId}", file);
+        if (no is not null) return StatusCode(no.Status, new { error = no.Error });
 
         using var buffer = new MemoryStream();
-        await file.CopyToAsync(buffer);
+        await clean.CopyToAsync(buffer);
         var fileName = ChatFiles.SafeFileName(file.FileName);
         var ownerLine = I18nService.T(chat!.Language, "whatsapp.fromOwner");
         var data = buffer.ToArray();

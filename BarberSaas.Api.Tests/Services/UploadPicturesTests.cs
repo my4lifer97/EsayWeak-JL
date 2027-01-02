@@ -26,7 +26,7 @@ public class UploadPicturesTests
     }
 
     // Noise, so that it is bigger than an icon.
-    private static Task<byte[]> Photo(string name = "a.jpg") => Make(name, "-i", "testsrc2=size=640x480", "-frames:v", "1");
+    internal static Task<byte[]> Photo(string name = "a.jpg") => Make(name, "-i", "testsrc2=size=640x480", "-frames:v", "1");
 
     private static Task<List<UploadPictures.Picture>> From(byte[] data, string name) =>
         UploadPictures.FromAsync(new FormFile(new MemoryStream(data), 0, data.Length, "file", name), default);
@@ -96,6 +96,39 @@ public class UploadPicturesTests
     [InlineData("a.mp4", "0000ftypmp42 nothing")]
     public Task A_broken_file_says_so(string name, string content) =>
         Assert.ThrowsAsync<UploadPictures.UnreadableException>(() => From(Encoding.Latin1.GetBytes(content), name));
+
+    private static async Task<byte[]?> Clean(byte[] data, string name) =>
+        await UploadPictures.CleanAsync(new FormFile(new MemoryStream(data), 0, data.Length, "file", name), default);
+
+    [Theory]
+    [InlineData("a.jpg")]
+    [InlineData("a.png")]
+    [InlineData("a.webp")]
+    [InlineData("a.gif")]
+    public async Task A_clean_copy_leaves_hidden_bytes_behind(string name)
+    {
+        var photo = await Photo(name);
+        var clean = (await Clean([.. photo, .. "<?php hidden ?>"u8], name))!;
+        Assert.Equal(photo[..4], clean[..4]);
+        Assert.Equal(-1, clean.AsSpan().IndexOf("hidden"u8));
+        Assert.NotEmpty(await From(clean, name));
+    }
+
+    [Fact]
+    public async Task A_clean_copy_stands_the_right_way_up_and_forgets_where_it_was_taken()
+    {
+        // An EXIF block: turned on its side (0x0112 = 6), and a maker's name.
+        byte[] tiff = [.. "MM"u8, 0, 42, 0, 0, 0, 8, 0, 2, 0x01, 0x0F, 0, 2, 0, 0, 0, 4, .. "Abc"u8, 0, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+        byte[] exif = [0xFF, 0xE1, 0, (byte)(tiff.Length + 8), .. "Exif"u8, 0, 0, .. tiff];
+        var photo = await Photo();
+        var clean = (await Clean([.. photo[..2], .. exif, .. photo[2..]], "a.jpg"))!;
+        Assert.Equal(-1, clean.AsSpan().IndexOf("Exif"u8));
+        var size = clean.AsSpan(clean.AsSpan().IndexOf((byte[])[0xFF, 0xC0]) + 5, 4).ToArray(); // height, width
+        Assert.Equal([640 >> 8, 640 & 255, 480 >> 8, 480 & 255], size.Select(b => (int)b));
+    }
+
+    [Fact]
+    public async Task Only_pictures_get_a_clean_copy() => Assert.Null(await Clean("%PDF"u8.ToArray(), "a.pdf"));
 
     private class Answers(params HttpResponseMessage[] all) : HttpMessageHandler
     {

@@ -9,6 +9,7 @@ using BarberSaas.Api.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Xunit;
 
 namespace BarberSaas.Api.Tests.Controllers;
@@ -19,16 +20,15 @@ public class UploadScanTests : IntegrationTestBase
     private record RegisterResponse(string? DevCode);
     private static readonly byte[] Jpg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-    private async Task<HttpResponseMessage> Upload(string url, string? token, Dictionary<string, string>? fields = null, int more = 0, string? lang = null)
+    private async Task<HttpResponseMessage> Upload(string url, string? token, int more = 0, string? lang = null, byte[]? data = null, string name = "a.jpg", string type = "image/jpeg", HttpClient? client = null)
     {
         static ByteArrayContent Photo() => new(Jpg) { Headers = { ContentType = new("image/jpeg") } };
-        var form = new MultipartFormDataContent { { Photo(), "file", "a.jpg" } };
+        var form = new MultipartFormDataContent { { new ByteArrayContent(data ?? Jpg) { Headers = { ContentType = new(type) } }, "file", name } };
         for (var i = 0; i < more; i++) form.Add(Photo(), "more", "b.jpg");
-        foreach (var (name, value) in fields ?? []) form.Add(new StringContent(value), name);
         var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (lang is not null) request.Headers.Add("X-Lang", lang);
-        return await Client.SendAsync(request);
+        return await (client ?? Client).SendAsync(request);
     }
 
     private static async Task<string?> Error(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString();
@@ -110,5 +110,36 @@ public class UploadScanTests : IntegrationTestBase
         Assert.Equal(UploadScan.NotNow, await Error(outage));
         using var db = Db();
         Assert.Equal(1, await db.BusinessPosts.CountAsync());
+    }
+
+    [Fact]
+    public async Task A_virus_in_a_document_is_refused()
+    {
+        var (owner, _, _) = await Shop("scan-virus");
+        var customer = await LoginCustomerViaWhatsAppAsync("+972501260002");
+        Factory.Viruses.Enabled = true;
+        Factory.Viruses.Finds = "Win.Test";
+        const string chat = "/api/customer/chats/scan-virus/attachment";
+        Assert.Equal(UploadScan.Dangerous, await Error(await Upload(chat, customer.Token, data: "%PDF-1.4"u8.ToArray(), name: "a.pdf", type: "application/pdf")));
+        // Pictures get a clean copy instead, and a voice message doesn't wait for the scan.
+        Assert.Equal(HttpStatusCode.OK, (await Upload(chat, customer.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Upload(chat, customer.Token, data: "ID3"u8.ToArray(), name: "a.mp3", type: "audio/mpeg")).StatusCode);
+        Assert.Equal(["a.pdf"], Factory.Viruses.Scanned);
+    }
+
+    [Fact]
+    public async Task What_was_hidden_in_a_photo_is_not_saved()
+    {
+        var (owner, _, _) = await Shop("scan-clean");
+        using var cleaning = Factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["Uploads:CleanPictures"] = "true" })));
+        var client = cleaning.CreateClient();
+        byte[] photo = [.. await Services.UploadPicturesTests.Photo(), .. "<script>hidden</script>"u8];
+        var saved = await Upload("/api/admin/posts", owner, data: photo, client: client);
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        var back = await client.GetByteArrayAsync((await saved.Content.ReadFromJsonAsync<PostDto>())!.Url);
+        Assert.True(back is [0xFF, 0xD8, 0xFF, ..]);
+        Assert.Equal(-1, back.AsSpan().IndexOf("hidden"u8));
+        // Not really a photo: only its first bytes are.
+        Assert.Equal(UploadScan.Unreadable, await Error(await Upload("/api/admin/posts", owner, client: client)));
     }
 }

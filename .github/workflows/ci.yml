@@ -17,8 +17,8 @@ jobs:
           dotnet-version: '9.0.x'
 
       - name: Install the tools that open uploaded files
-        # ffmpeg and pdftoppm, as on the server (backend/railpack.json); UploadScanTests uses them.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg poppler-utils
+        # ffmpeg, pdftoppm and ClamAV, as on the server (backend/railpack.json); UploadScanTests uses them.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg poppler-utils clamav
 
       - name: Restore
         # BarberSaas.Api.Tests references backend/BarberSaas.Api.csproj, so restoring/building/
