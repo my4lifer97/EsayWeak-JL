@@ -78,7 +78,7 @@ public class AuthController(AppDbContext db, JwtService jwt, IEmailSender emailS
             Email = email,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password),
             Slug = req.Slug,
-            TrialEndsAt = DateTime.UtcNow.AddDays(30),
+            TrialEndsAt = DateTime.UtcNow.AddDays(BillingTerms.TrialDays),
             EmailVerified = false,
             // Optional -- the self-service register form asks for this so a self-registered
             // business shows up under category filters in /browse the same as an admin-approved

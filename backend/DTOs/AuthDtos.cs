@@ -61,7 +61,13 @@ public record SettingsDto(
     bool ContactCodes = true,
     // The person's own name, from the request the account was opened with; null for one opened without.
     string? OwnerFirstName = null, string? OwnerFamilyName = null, string? CoverPhoto = null,
-    int? CancelHoursBefore = null);
+    int? CancelHoursBefore = null,
+    // The monthly payment by card; null while subscriptions aren't open (BillingTerms).
+    BillingDto? Billing = null);
+
+// NextChargeAt: when the card is charged next, or while PaymentFailed, the unpaid date. EndsAt: the
+// last paid moment after the owner cancelled, or when a failing payment stops the business.
+public record BillingDto(decimal MonthlyAmount, DateTime? NextChargeAt, DateTime? EndsAt, bool PaymentFailed);
 
 public record ContactCodeRequest(string? Phone, string? Email, string? Code = null);
 

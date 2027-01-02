@@ -142,6 +142,8 @@ public static class ApiErrorTranslations
         ["Please enter a valid phone number"] = ("يرجى إدخال رقم هاتف صالح", "נא להזין מספר טלפון תקין"),
         ["Phone is required"] = ("رقم الهاتف مطلوب", "נדרש מספר טלפון"),
         ["Payments are not yet configured. Please contact support."] = ("الدفع غير مُفعّل بعد. يرجى التواصل مع الدعم.", "התשלומים עדיין לא הוגדרו. נא לפנות לתמיכה."),
+        ["Your subscription is already active."] = ("اشتراكك نشط بالفعل.", "המנוי שלך כבר פעיל."),
+        ["There is no monthly payment to cancel."] = ("لا يوجد دفع شهري لإلغائه.", "אין תשלום חודשי לביטול."),
         ["Could not start checkout. Please try again."] = ("تعذّر بدء الدفع. حاول مرة أخرى.", "לא ניתן היה להתחיל את התשלום. נסו שוב."),
 
         // booking

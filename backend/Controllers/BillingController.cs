@@ -9,7 +9,7 @@ namespace BarberSaas.Api.Controllers;
 
 [ApiController]
 [Route("api/billing")]
-public class BillingController(AppDbContext db, IConfiguration config, ICardcomService cardcom, ILogger<BillingController> logger) : ControllerBase
+public class BillingController(AppDbContext db, IConfiguration config, BillingTerms terms, ICardcomService cardcom, ILogger<BillingController> logger) : ControllerBase
 {
     private string BusinessId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -17,25 +17,27 @@ public class BillingController(AppDbContext db, IConfiguration config, ICardcomS
     [Authorize(Policy = "BusinessOnly")]
     public async Task<IActionResult> CreateCheckoutSession()
     {
-        var terminalNumber = config["Cardcom:TerminalNumber"];
-        var apiName = config["Cardcom:ApiName"];
-        if (string.IsNullOrEmpty(terminalNumber) || string.IsNullOrEmpty(apiName))
+        if (!terms.On(DateTime.UtcNow))
             return StatusCode(503, new { error = "Payments are not yet configured. Please contact support." });
 
         var business = await db.Businesses.FindAsync(BusinessId);
         if (business is null) return NotFound();
+        // A second tab or a second press must not pay for the same month again.
+        if (business.SubscriptionStatus == SubStatus.ACTIVE && business.CardcomToken is not null)
+            return Conflict(new { error = "Your subscription is already active." });
 
         var appUrl = config["AppUrl"] ?? "";
         var backendUrl = config["BackendUrl"] ?? "";
-        var amount = decimal.Parse(config["Cardcom:MonthlyAmount"] ?? "120");
 
         var result = await cardcom.CreateLowProfileAsync(new CardcomLowProfileCreateParams(
-            Amount: amount,
-            ProductName: "Business SaaS Monthly Subscription",
+            Amount: terms.MonthlyAmount,
+            ProductName: SubscriptionCharges.ProductName,
             SuccessRedirectUrl: $"{appUrl}/admin/settings?billing=success",
             FailedRedirectUrl: $"{appUrl}/admin/settings?billing=cancelled",
             WebHookUrl: $"{backendUrl}/api/billing/webhook",
-            ReturnValue: business.Id));
+            ReturnValue: business.Id,
+            PayerName: business.Name,
+            PayerEmail: business.Email));
 
         if (result.ResponseCode != 0 || string.IsNullOrEmpty(result.Url))
         {
@@ -46,11 +48,25 @@ public class BillingController(AppDbContext db, IConfiguration config, ICardcomS
         return Ok(new { url = result.Url });
     }
 
+    // No more charges; the business works until the end of the month it paid for
+    // (SubscriptionCharges ends it then). Works even while payments are switched off.
+    [HttpPost("cancel")]
+    [Authorize(Policy = "BusinessOnly")]
+    public async Task<IActionResult> Cancel()
+    {
+        var business = await db.Businesses.FindAsync(BusinessId);
+        if (business is null) return NotFound();
+        if (business.CardcomToken is null)
+            return BadRequest(new { error = "There is no monthly payment to cancel." });
+        business.CardcomToken = null;
+        await db.SaveChangesAsync();
+        return Ok(new { endsAt = business.CardcomNextChargeAt });
+    }
+
     [HttpPost("webhook")]
     public async Task<IActionResult> Webhook()
     {
-        var terminalNumber = config["Cardcom:TerminalNumber"];
-        if (string.IsNullOrEmpty(terminalNumber))
+        if (!terms.On(DateTime.UtcNow))
             return StatusCode(503, new { error = "Webhook is not yet configured." });
 
         // Cardcom's webhook isn't HMAC-signed like Stripe's, so the inbound POST is treated purely
@@ -81,11 +97,17 @@ public class BillingController(AppDbContext db, IConfiguration config, ICardcomS
         // Idempotency: ignore a duplicate webhook delivery for a LowProfileId already processed.
         if (business.CardcomLastLowProfileId == lowProfileId) return Ok();
 
-        if (!string.IsNullOrEmpty(verified.TokenNumber))
+        if (!string.IsNullOrEmpty(verified.CardToken))
         {
-            business.CardcomToken = verified.TokenNumber;
+            business.CardcomToken = verified.CardToken;
             business.SubscriptionStatus = SubStatus.ACTIVE;
-            business.CardcomNextChargeAt = DateTime.UtcNow.AddMonths(1);
+            // The new month starts after any time already paid for: the rest of a cancelled month, or
+            // days paid to the platform admin directly (whose date would otherwise show as ended).
+            var from = DateTime.UtcNow;
+            if (business.CardcomNextChargeAt > from) from = business.CardcomNextChargeAt.Value;
+            if (business.PaidUntil?.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) is { } paid && paid > from) from = paid;
+            business.CardcomNextChargeAt = from.AddMonths(1);
+            business.PaidUntil = null;
         }
         business.CardcomLastLowProfileId = lowProfileId;
         await db.SaveChangesAsync();

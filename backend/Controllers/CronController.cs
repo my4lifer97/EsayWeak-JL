@@ -8,7 +8,7 @@ namespace BarberSaas.Api.Controllers;
 
 [ApiController]
 [Route("api/cron")]
-public class CronController(AppDbContext db, IConfiguration config, ILogger<CronController> logger, RecurringAppointmentService recurringAppointments, IWhatsAppSender whatsAppSender, ICardcomService cardcom, WaitlistService waitlist, SchedulePresetService schedulePresets, PushService push, AppChatNotices chat) : ControllerBase
+public class CronController(AppDbContext db, IConfiguration config, ILogger<CronController> logger, RecurringAppointmentService recurringAppointments, IWhatsAppSender whatsAppSender, SubscriptionCharges subscriptions, WaitlistService waitlist, SchedulePresetService schedulePresets, PushService push, AppChatNotices chat) : ControllerBase
 {
     // Daily sweep for PresetSchedule rows: applies any whose StartDate has arrived, reverts any
     // applied one whose EndDate has passed -- see SchedulePresetService.ApplyDueScheduledPresets
@@ -49,45 +49,8 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
     {
         if (!IsCronCaller()) return Unauthorized(new { error = "Unauthorized" });
 
-        var amount = decimal.Parse(config["Cardcom:MonthlyAmount"] ?? "120");
-        var now = DateTime.UtcNow;
-
-        var due = await db.Businesses
-            .Where(b => b.SubscriptionStatus == SubStatus.ACTIVE
-                && b.CardcomToken != null
-                && b.CardcomNextChargeAt != null
-                && b.CardcomNextChargeAt <= now)
-            .ToListAsync();
-
-        int charged = 0, failed = 0;
-        foreach (var business in due)
-        {
-            try
-            {
-                var result = await cardcom.ChargeByTokenAsync(business.CardcomToken!, amount, "Business SaaS Monthly Subscription");
-                if (result.ResponseCode == 0)
-                {
-                    business.CardcomNextChargeAt = business.CardcomNextChargeAt!.Value.AddMonths(1);
-                    charged++;
-                }
-                else
-                {
-                    logger.LogWarning("Cardcom recurring charge failed for business {BusinessId}: {Code} {Description}",
-                        business.Id, result.ResponseCode, result.Description);
-                    business.SubscriptionStatus = SubStatus.EXPIRED;
-                    failed++;
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Cardcom recurring charge threw for business {BusinessId}", business.Id);
-                business.SubscriptionStatus = SubStatus.EXPIRED;
-                failed++;
-            }
-        }
-
-        await db.SaveChangesAsync();
-        return Ok(new { total = due.Count, charged, failed });
+        var (total, charged, failed, ended) = await subscriptions.RunAsync();
+        return Ok(new { total, charged, failed, ended });
     }
 
     [HttpGet("generate-recurring")]

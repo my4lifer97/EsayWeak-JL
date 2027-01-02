@@ -789,7 +789,7 @@ public class PlatformAdminController(
             Username = username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword),
             Slug = req.Slug,
-            TrialEndsAt = DateTime.UtcNow.AddDays(30),
+            TrialEndsAt = DateTime.UtcNow.AddDays(BillingTerms.TrialDays),
             // The admin already vetted this request directly -- no self-service OTP loop needed.
             EmailVerified = true,
             BusinessTypeId = request.BusinessTypeId,

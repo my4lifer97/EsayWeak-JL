@@ -11,12 +11,15 @@ import ContactCode from '../../components/admin/ContactCode'
 import { mediaUrl } from '../../lib/media'
 import ThemeToggle from '../../components/ThemeToggle'
 import { useTheme } from '../../lib/theme'
+import { useConfirmDialog } from '../../components/ConfirmDialog'
 import { useUnsavedChangesGuard } from '../../components/admin/useUnsavedChangesGuard'
 
 type BusinessSettings = {
   name: string; phone: string | null; description: string | null; slug: string; logo: string | null
   language: 'EN' | 'AR' | 'HE'; whatsAppNumber: string | null
   trialEndsAt: string; subscriptionStatus: string; paidUntil: string | null
+  // Missing or null until subscriptions open; then the page looks as it always did.
+  billing?: { monthlyAmount: number; nextChargeAt: string | null; endsAt: string | null; paymentFailed: boolean } | null
   maxBookingsPerDay: number | null; maxBookingsPerWeek: number | null
   waitlistEnabled: boolean
   requireApprovalOnCustomerCancel: boolean
@@ -122,6 +125,7 @@ export default function SettingsPage() {
   const [logoError, setLogoError] = useState('')
   const [billingLoading, setBillingLoading] = useState(false)
   const [billingError, setBillingError] = useState('')
+  const [askCancelPlan, cancelPlanDialog] = useConfirmDialog(lang)
   const [searchParams, setSearchParams] = useSearchParams()
   const [showBillingSuccessBanner, setShowBillingSuccessBanner] = useState(false)
 
@@ -211,6 +215,17 @@ export default function SettingsPage() {
     } finally { setUploadingLogo(false) }
   }
 
+  async function handleCancelPlan(until: string) {
+    if (!(await askCancelPlan(t(lang, 'billingCancelAsk').replace('{date}', until), { yesLabel: t(lang, 'billingCancelYes'), noLabel: t(lang, 'billingCancelNo') }))) return
+    setBillingLoading(true); setBillingError('')
+    try {
+      await api.post('/billing/cancel')
+      await queryClient.invalidateQueries({ queryKey: ['settings'] })
+    } catch {
+      setBillingError(t(lang, 'billingCancelFailed'))
+    } finally { setBillingLoading(false) }
+  }
+
   async function handleSubscribe() {
     setBillingLoading(true); setBillingError('')
     try {
@@ -228,12 +243,15 @@ export default function SettingsPage() {
   const isTrialActive = business.subscriptionStatus === 'TRIAL' && trialDate > new Date()
   const trialDaysLeft = Math.max(0, Math.ceil((trialDate.getTime() - Date.now()) / 86400000))
   const dateLocale = lang === 'AR' ? ar : lang === 'HE' ? he : enUS
+  const billing = business.billing
+  const dayLabel = (iso: string) => format(parseISO(iso), 'd MMM yyyy', { locale: dateLocale })
   const paidUntilLabel = business.paidUntil ? format(parseISO(business.paidUntil), 'd MMM yyyy', { locale: dateLocale }) : ''
   const paidPeriodEnded = !!business.paidUntil && business.paidUntil < format(new Date(), 'yyyy-MM-dd')
 
   return (
     <div>
       {unsavedDialog}
+      {cancelPlanDialog}
       <h1 className="text-2xl font-bold text-ink mb-6">{t(lang, 'settings')}</h1>
       <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl">
         {error && <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-400 text-sm rounded-lg px-4 py-3">{error}</div>}
@@ -269,8 +287,24 @@ export default function SettingsPage() {
                 .replace('{date}', format(trialDate, 'd MMM yyyy', { locale: dateLocale }))
               : t(lang, 'subscriptionExpired')}
           </div>
-          {business.subscriptionStatus !== 'ACTIVE' && (
+          {billing?.nextChargeAt && (
+            <div className="mt-4 space-y-2">
+              {billing.paymentFailed
+                ? <p className="text-red-600 dark:text-red-400 text-sm">{t(lang, 'billingFailed').replace('{date}', dayLabel(billing.endsAt!))}</p>
+                : <p className="text-ink text-sm">{t(lang, 'billingNext').replace('{price}', String(billing.monthlyAmount)).replace('{date}', dayLabel(billing.nextChargeAt))}</p>}
+              <button type="button" onClick={() => void handleCancelPlan(dayLabel(billing.nextChargeAt!))} disabled={billingLoading}
+                className="border border-line text-ink hover:bg-cream disabled:opacity-50 font-medium text-sm px-4 py-2 rounded-lg transition-colors">
+                {t(lang, 'billingCancel')}
+              </button>
+              {billingError && <p className="text-red-600 text-xs">{billingError}</p>}
+            </div>
+          )}
+          {billing?.endsAt && !billing.nextChargeAt && (
+            <p className="text-ink text-sm mt-4">{t(lang, 'billingEnds').replace('{date}', dayLabel(billing.endsAt))}</p>
+          )}
+          {(business.subscriptionStatus !== 'ACTIVE' || (billing && !billing.nextChargeAt)) && (
             <div className="mt-4">
+              {billing && <p className="text-ink text-sm mb-2">{t(lang, 'billingPrice').replace('{price}', String(billing.monthlyAmount))}</p>}
               <button type="button" onClick={handleSubscribe} disabled={billingLoading}
                 className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold text-sm px-4 py-2 rounded-lg transition-colors">
                 {billingLoading ? t(lang, 'billingRedirecting') : t(lang, 'billingSubscribeNow')}

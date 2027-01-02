@@ -1,83 +1,87 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace BarberSaas.Api.Services;
 
-// Real Cardcom Low-Profile API v11 client (https://secure.cardcom.solutions/api/v11/...).
-// Registered via IHttpClientFactory in Program.cs (same pattern as ResendEmailSender) so tests
-// substitute a fake ICardcomService instead of hitting the real network.
+// Cardcom Low-Profile API v11 client. Tests use a fake ICardcomService instead.
 //
-// Several exact JSON field names below are best-effort reconstructions -- Cardcom's docs are a
-// JS SPA that couldn't be scraped for this implementation. Each uncertain spot is flagged.
-// Verify against https://secure.cardcom.solutions/Api/v11/Docs or the Postman collection, and
-// smoke-test against the public sandbox (Terminal 1000 / ApiName "demo" / card
-// 4580000000000000, any future expiry, CVV 123) before relying on this in production.
+// Endpoints and nesting were checked 2027-01-02 against https://secure.cardcom.solutions/swagger/v11/swagger.json,
+// but never called: ExternalUniqTranId's place in the charge, and the whole flow, still need a run
+// against the sandbox (Terminal 1000, card 4580000000000000, any future expiry, CVV 123) before
+// real owners pay.
 public class CardcomService(HttpClient http, IConfiguration config) : ICardcomService
 {
     private const string BaseUrl = "https://secure.cardcom.solutions/api/v11";
+    // Field names exactly as written here; the web default would send them in camelCase.
+    private static readonly JsonSerializerOptions AsWritten = new() { PropertyNamingPolicy = null };
 
-    public async Task<CardcomLowProfileCreateResult> CreateLowProfileAsync(CardcomLowProfileCreateParams p)
-    {
-        var terminalNumber = int.Parse(config["Cardcom:TerminalNumber"]!);
-        var apiName = config["Cardcom:ApiName"]!;
+    private int Terminal => int.Parse(config["Cardcom:TerminalNumber"]!);
+    private string ApiName => config["Cardcom:ApiName"]!;
 
-        // ApiPassword is deliberately NOT sent here -- per research it's required for
-        // RefundByTransactionId/CreateDocument/the recurring charge call, but not for a normal
-        // LowProfile/Create.
-        var response = await http.PostAsJsonAsync($"{BaseUrl}/LowProfile/Create", new
+    public Task<CardcomLowProfileCreateResult> CreateLowProfileAsync(CardcomLowProfileCreateParams p) =>
+        PostAsync<CardcomLowProfileCreateResult>("LowProfile/Create", new
         {
-            TerminalNumber = terminalNumber,
-            ApiName = apiName,
+            TerminalNumber = Terminal,
+            ApiName,
             Operation = "ChargeAndCreateToken",
-            Amount = p.Amount,
+            p.Amount,
             ISOCoinId = 1, // ILS
-            SuccessRedirectUrl = p.SuccessRedirectUrl,
-            FailedRedirectUrl = p.FailedRedirectUrl,
-            WebHookUrl = p.WebHookUrl,
-            ReturnValue = p.ReturnValue,
-            ProductName = p.ProductName,
+            p.SuccessRedirectUrl,
+            p.FailedRedirectUrl,
+            p.WebHookUrl,
+            p.ReturnValue,
+            p.ProductName,
+            Document = Document(p.PayerName, p.PayerEmail, p.ProductName, p.Amount),
         });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<CardcomLowProfileCreateResult>())!;
-    }
 
     public async Task<CardcomLowProfileResult> GetLowProfileResultAsync(string lowProfileId)
     {
-        var terminalNumber = int.Parse(config["Cardcom:TerminalNumber"]!);
-        var apiName = config["Cardcom:ApiName"]!;
-
-        // Endpoint path/verb is a best guess -- some sources describe this as GetLpResult. Verify
-        // the exact path, and whether ApiPassword is required here (unlike Create), against real
-        // docs once sandbox credentials exist.
-        var response = await http.PostAsJsonAsync($"{BaseUrl}/LowProfile/GetLpResult", new
-        {
-            TerminalNumber = terminalNumber,
-            ApiName = apiName,
-            LowProfileId = lowProfileId,
-        });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<CardcomLowProfileResult>())!;
+        var r = await PostAsync<LpResult>("LowProfile/GetLpResult", new { TerminalNumber = Terminal, ApiName, LowProfileId = lowProfileId });
+        var card = r.TokenInfo is { Token.Length: > 0, CardMonth: { } month, CardYear: { } year }
+            ? $"{r.TokenInfo.Token}|{month:00}{year % 100:00}" : null;
+        return new(r.ResponseCode, r.Description, lowProfileId, r.TranzactionId?.ToString(), card, r.TranzactionInfo?.Amount, r.ReturnValue);
     }
 
-    public async Task<CardcomChargeResult> ChargeByTokenAsync(string token, decimal amount, string productName)
+    public async Task<CardcomChargeResult> ChargeByTokenAsync(CardcomChargeParams p)
     {
-        var terminalNumber = int.Parse(config["Cardcom:TerminalNumber"]!);
-        var apiName = config["Cardcom:ApiName"]!;
-        var apiPassword = config["Cardcom:ApiPassword"]!;
-
-        // BEST GUESS endpoint + payload shape -- the least-confirmed part of this integration.
-        // Verify against Cardcom's "Transactions/Transaction" (charge-by-token) docs/Postman
-        // collection before relying on this for a real recurring charge.
-        var response = await http.PostAsJsonAsync($"{BaseUrl}/Transactions/Transaction", new
+        var card = p.CardToken.Split('|');
+        var r = await PostAsync<ChargeResult>("Transactions/Transaction", new
         {
-            TerminalNumber = terminalNumber,
-            ApiName = apiName,
-            ApiPassword = apiPassword,
-            TokenToCharge = new { Token = token },
-            Amount = amount,
+            TerminalNumber = Terminal,
+            ApiName,
+            Token = card[0],
+            CardExpirationMMYY = card.ElementAtOrDefault(1),
+            p.Amount,
             ISOCoinId = 1,
-            ProductName = productName,
+            ExternalUniqTranId = p.UniqueId,
+            p.ProductName,
+            Document = Document(p.PayerName, p.PayerEmail, p.ProductName, p.Amount),
         });
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<CardcomChargeResult>())!;
+        return new(r.ResponseCode, r.Description, r.TranzactionId?.ToString());
     }
+
+    // The receipt Cardcom makes and emails with the payment. Cardcom:DocumentType is Receipt for an
+    // exempt dealer (osek patur, who may not issue a tax invoice), TaxInvoiceAndReceipt for an
+    // authorised one; empty makes none.
+    private object? Document(string name, string email, string product, decimal amount) =>
+        config["Cardcom:DocumentType"] is not { Length: > 0 } type ? null : new
+        {
+            DocumentTypeToCreate = type,
+            Name = name,
+            Email = email,
+            Products = new[] { new { Description = product, UnitCost = amount, Quantity = 1 } },
+        };
+
+    private async Task<T> PostAsync<T>(string path, object body)
+    {
+        var response = await http.PostAsJsonAsync($"{BaseUrl}/{path}", body, AsWritten);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    private record LpResult(int ResponseCode, string? Description, JsonElement? TranzactionId, string? ReturnValue,
+        LpToken? TokenInfo, LpTransaction? TranzactionInfo);
+    private record LpToken(string? Token, int? CardMonth, int? CardYear);
+    private record LpTransaction(decimal? Amount);
+    private record ChargeResult(int ResponseCode, string? Description, JsonElement? TranzactionId);
 }

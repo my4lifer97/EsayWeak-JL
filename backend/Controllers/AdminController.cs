@@ -17,7 +17,8 @@ namespace BarberSaas.Api.Controllers;
 public class AdminController(
     AppDbContext db, IWebHostEnvironment env, AvailabilityService availability,
     WaitlistService waitlist, AppointmentCancellationService cancellationService,
-    CustomerNotifier customerNotifier, SchedulePresetService schedulePresets, UploadScan scan) : ControllerBase
+    CustomerNotifier customerNotifier, SchedulePresetService schedulePresets, UploadScan scan,
+    BillingTerms billingTerms) : ControllerBase
 {
     private string BusinessId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -38,7 +39,7 @@ public class AdminController(
         return Ok(new SettingsDto(
             b.Id, b.Name, b.Email, b.Slug, b.Phone,
             b.Description, b.Logo, b.Language.ToString(), b.WhatsAppNumber,
-            b.TrialEndsAt, b.SubscriptionStatus.ToString(), b.PaidUntil,
+            billingTerms.TrialEndsAt(b), b.SubscriptionStatus.ToString(), b.PaidUntil,
             b.MaxBookingsPerDay, b.MaxBookingsPerWeek, b.WaitlistEnabled, b.RequireApprovalOnCustomerCancel,
             b.ChatbotEnabled,
             b.ChatbotWelcomeMessageEn, b.ChatbotWelcomeMessageAr, b.ChatbotWelcomeMessageHe,
@@ -52,7 +53,19 @@ public class AdminController(
             b.CancelApprovalNotifyViaEmail, b.CancelApprovalEmail, b.Email,
             b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude, !b.CommentsOff,
             OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName, CoverPhoto: b.CoverPhoto,
-            CancelHoursBefore: b.CancelHoursBefore));
+            CancelHoursBefore: b.CancelHoursBefore, Billing: BillingOf(b)));
+    }
+
+    private BillingDto? BillingOf(Business b)
+    {
+        var now = DateTime.UtcNow;
+        if (!billingTerms.On(now)) return null;
+        var at = b.SubscriptionStatus == SubStatus.ACTIVE ? b.CardcomNextChargeAt : null;
+        var paying = at is not null && b.CardcomToken is not null;
+        // Due a moment ago is normal: the charges run once a day.
+        var failed = paying && at < now.AddDays(-1);
+        return new(billingTerms.MonthlyAmount, paying ? at : null,
+            failed ? at!.Value.AddDays(billingTerms.GraceDays) : paying ? null : at, failed);
     }
 
     [HttpPost("settings/logo")]

@@ -195,6 +195,8 @@ builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<RequestQuota>();
 builder.Services.AddSingleton<AiUsageLimiter>();
 builder.Services.AddSingleton<OwnerTalkingWindow>();
+builder.Services.AddSingleton<BillingTerms>();
+builder.Services.AddScoped<SubscriptionCharges>();
 builder.Services.AddSingleton<BookingRules>();
 
 var app = builder.Build();

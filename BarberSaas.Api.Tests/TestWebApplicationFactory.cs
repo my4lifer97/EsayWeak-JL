@@ -33,6 +33,8 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
     public const string JwtAudience = "businessesaas-frontend-test";
     public const string CronSecret = "test-cron-secret";
     public const string BridgeSecret = "test-bridge-secret";
+    // Long ago, so a trial that is over counts as over (BillingTerms).
+    public const string BillingStartsOn = "2026-01-01";
     public const string CardcomTerminalNumber = "1000";
     public const string CardcomApiName = "test-api-name";
     public const string CardcomApiPassword = "test-api-password";
@@ -114,6 +116,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
                 ["Cardcom:TerminalNumber"] = CardcomTerminalNumber,
                 ["Cardcom:ApiName"] = CardcomApiName,
                 ["Cardcom:ApiPassword"] = CardcomApiPassword,
+                ["Billing:StartsOn"] = BillingStartsOn,
             }));
         }
 

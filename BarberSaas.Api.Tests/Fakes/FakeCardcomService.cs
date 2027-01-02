@@ -23,8 +23,15 @@ public class FakeCardcomService : ICardcomService
             ? r
             : new CardcomLowProfileResult(1, "not found", lowProfileId, null, null, null, null));
 
-    public Task<CardcomChargeResult> ChargeByTokenAsync(string token, decimal amount, string productName) =>
-        Task.FromResult(NextChargeSucceeds
+    public ConcurrentBag<CardcomChargeParams> Charges { get; } = [];
+    public bool NextChargeThrows { get; set; }
+
+    public Task<CardcomChargeResult> ChargeByTokenAsync(CardcomChargeParams p)
+    {
+        Charges.Add(p);
+        if (NextChargeThrows) throw new HttpRequestException("gateway unreachable");
+        return Task.FromResult(NextChargeSucceeds
             ? new CardcomChargeResult(0, null, Guid.NewGuid().ToString("N"))
             : new CardcomChargeResult(1, "declined", null));
+    }
 }
