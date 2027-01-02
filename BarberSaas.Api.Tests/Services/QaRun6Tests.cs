@@ -95,14 +95,6 @@ public class QaRun6Tests : IntegrationTestBase
         Assert.True(SlugValidator.IsReserved(slug));
     }
 
-    // SEC-3: only tokens inside links are left out; the owner's own words stay.
-    [Fact]
-    public void LinkTokens_OnlyInsideLinks()
-    {
-        Assert.Equal("use /w/abc and token=xyz", ChatLog.WithoutLinkTokens("use /w/abc and token=xyz"));
-        Assert.Equal("https://x.app/s/w/... ok", ChatLog.WithoutLinkTokens("https://x.app/s/w/AbC123 ok"));
-    }
-
     // CHAT-8
     [Fact]
     public void SafeFileName_DropsZeroWidthCharacters()

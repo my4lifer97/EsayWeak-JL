@@ -37,12 +37,16 @@ export function PostCard({ post: p, slug, name, logo, lang }: { post: Post; slug
           <span className="block text-muted text-xs">{new Date(p.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}</span>
         </span>
       </Link>
-      {p.isVideo && !p.moreUrls?.length
-        ? <video src={mediaUrl(p.url)} poster={p.coverUrl ? mediaUrl(p.coverUrl) : undefined} controls playsInline aria-label={nameOf(p, lang)} className="w-full max-h-[65vh] bg-black" />
-        : <Photos key={p.id} urls={[p.url, ...(p.moreUrls ?? [])]} cover={p.coverUrl} label={nameOf(p, lang)} lang={lang} />}
+      <PostMedia post={p} lang={lang} />
       {p.caption && <p className="p-3 text-ink text-[15px] whitespace-pre-line wrap-anywhere"><bdi className="font-semibold">{name}</bdi>{': '}<bdi>{p.caption}</bdi></p>}
     </article>
   )
+}
+
+export function PostMedia({ post: p, lang }: { post: Post; lang: string }) {
+  return p.isVideo && !p.moreUrls?.length
+    ? <video src={mediaUrl(p.url)} poster={p.coverUrl ? mediaUrl(p.coverUrl) : undefined} controls playsInline aria-label={nameOf(p, lang)} className="w-full max-h-[65vh] bg-black" />
+    : <Photos key={p.id} urls={[p.url, ...(p.moreUrls ?? [])]} cover={p.coverUrl} label={nameOf(p, lang)} lang={lang} />
 }
 
 // One photo, or several photos and videos side by side that are swiped (or reached with the dots). `cover`: the first video's still.

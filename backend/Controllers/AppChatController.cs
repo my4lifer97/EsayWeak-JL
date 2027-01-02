@@ -181,9 +181,12 @@ public class OwnerAppChatController(AppDbContext db, AppChatService chat) : Cont
         return Ok(new { ok = true });
     }
 
-    // As on the customer's side: this owner uses the app (Business.AppSeenAt).
+    // As on the customer's side: this owner uses the app (Business.AppSeenAt). The website shows the
+    // same chats and notifications, but it reaches nobody while it is closed: an owner who only uses
+    // it must go on getting the WhatsApp messages and emails.
     private Task SeenAsync()
     {
+        if (Request.Headers["X-Client"] == "web") return Task.CompletedTask;
         var now = DateTime.UtcNow;
         var dayAgo = now.AddDays(-1);
         return db.Businesses.Where(b => b.Id == BusinessId && (b.AppSeenAt == null || b.AppSeenAt < dayAgo))

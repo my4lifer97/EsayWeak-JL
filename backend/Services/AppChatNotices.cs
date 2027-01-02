@@ -140,9 +140,6 @@ public class AppChatNotices(NotificationOutbox outbox)
             };
             var text = I18nService.T(lang, side.Text, args);
             if (d.Dates is { Count: > 0 }) text += "\n" + string.Join(", ", d.Dates.Select(PushService.ShortDate));
-            // The owner's own "after booking" words (Settings, chatbot final message).
-            if (m.Kind == "booked" && !forOwner && business.ResolveChatbotFinalMessage(lang) is { } own && !string.IsNullOrWhiteSpace(own))
-                text += "\n\n" + I18nService.Fill(own, new Dictionary<string, string>(args) { ["date"] = d.Date });
 
             var actions = new List<string>();
             // Blocked by the owner: they can still come or cancel, not book or move.

@@ -17,6 +17,8 @@ public record AppChatPageDto(List<AppChatMessageDto> Messages, bool HasOlder, st
 public class AppChatService(AppDbContext db, RequestQuota quota, PushService push, NotificationOutbox outbox, IConfiguration config, UploadScan scan)
 {
     public const int PageSize = 50;
+    // Keeps one pasted essay from bloating the table.
+    public const int MaxTextChars = 4000;
 
     private int MessagesPerMinute => config.GetValue("AppChat:MessagesPerMinute", 20);
 
@@ -55,7 +57,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
     // ─── Who may write ──────────────────────────────────────────────────────
 
     // Customers write whenever they like, without asking first (owner, 2026-12-31). The owner can switch
-    // the chat off for everyone, with the same switch as asking a question on WhatsApp, or block one person.
+    // the chat off for everyone, with Business.ChatbotInquiryEnabled, or block one person.
     private Task<bool> IsOnAsync(string businessId) => db.Businesses.AnyAsync(b => b.Id == businessId && b.ChatbotInquiryEnabled);
 
     public static string TalkState(bool open) => open ? "open" : "none";
@@ -210,7 +212,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
         var text = (rawText ?? "").Replace("\0", "").Trim();
         if (!ChatFiles.HasVisibleText(text)) text = "";
         if (text.Length == 0 && file is null) return (400, "Write a message first");
-        if (text.Length > ChatLog.MaxTextChars) return (400, "This message is too long");
+        if (text.Length > MaxTextChars) return (400, "This message is too long");
 
         string? contentType = null;
         if (file is not null && (contentType = await AppChatMedia.ValidateAsync(file)) is null) return (400, AppChatMedia.Error);

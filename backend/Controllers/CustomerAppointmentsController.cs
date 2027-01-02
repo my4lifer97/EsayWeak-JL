@@ -143,7 +143,7 @@ public class CustomerAppointmentsController(
         // Both reminders are for the new time, including the 3-hours-before one.
         appt.ReminderSent = false;
         appt.ReminderSentSoon = false;
-        await AttendanceQuestion.ForgetAsync(db, appt);
+        appt.AttendanceStatus = null;
 
         await waitlist.ResolveForRebooking(appt.BusinessId, appt.Date, appt.StartTime, appt.EndTime);
         if (!await availability.TrySaveOrDetectConflict(appt.BusinessId, req.Date, req.StartTime, appt.EndTime))
@@ -163,7 +163,7 @@ public class CustomerAppointmentsController(
         return Ok(new { appt.Id, Status = appt.Status.ToString() });
     }
 
-    // "I'm coming", from the reminder in the app's chat: what "1" answers on WhatsApp.
+    // "I'm coming", from the reminder in the app.
     [HttpPost("{id}/attendance")]
     public async Task<IActionResult> ConfirmAttendance(string id)
     {
@@ -183,8 +183,6 @@ public class CustomerAppointmentsController(
             .ExecuteUpdateAsync(u => u.SetProperty(a => a.AttendanceStatus, AttendanceQuestion.Confirmed));
         if (saved == 1)
         {
-            // The same question may be open on WhatsApp.
-            await AttendanceQuestion.CloseAsync(db, appt);
             chat.Add("coming", fromOwner: false, appt, AccountId);
             this.SetActivityDetail($"Confirmed attendance: {appt.Item.NameEn} with {appt.Business.Name} on {appt.Date:yyyy-MM-dd} at {appt.StartTime}");
             return Ok(new { ok = true });

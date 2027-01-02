@@ -36,7 +36,7 @@ public class OwnerEmailMonitor(
                 $"{(snapshot.FailingSince is { } since ? $" since {since:yyyy-MM-dd HH:mm} UTC" : "")}.\n\n" +
                 $"Last error: {snapshot.LastError}\n\n" +
                 "Until this is fixed, owner login details, business-request email codes, " +
-                "cancellation-approval emails and chatbot inquiry emails are not delivered.\n\n" +
+                "cancellation-approval emails and new-chat emails are not delivered.\n\n" +
                 "If the error says invalid_grant, the Gmail refresh token expired or was revoked: get a new one " +
                 "from the OAuth Playground and replace Gmail__RefreshToken in Railway (backend service). " +
                 "The platform admin dashboard shows the current status.")

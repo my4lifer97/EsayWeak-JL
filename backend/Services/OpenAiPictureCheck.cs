@@ -5,8 +5,8 @@ using System.Text.Json;
 namespace BarberSaas.Api.Services;
 
 // OpenAI's moderation endpoint: free, and by its data page nothing sent there is kept or trained on
-// (https://developers.openai.com/api/docs/guides/your-data). Off without a key. Moderation:ApiKey is
-// separate from OpenAI:ApiKey because that one also turns on the WhatsApp chatbot's AI layer.
+// (https://developers.openai.com/api/docs/guides/your-data). Off without a key. OpenAI:ApiKey is
+// the older name of the same setting.
 public class OpenAiPictureCheck(HttpClient http, IConfiguration config) : IPictureCheck
 {
     private const int Tries = 3;

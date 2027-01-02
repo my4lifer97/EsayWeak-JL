@@ -44,7 +44,6 @@ const Services = lazyPage(() => import('../pages/admin/ServicesPage'))
 const Reviews = lazyPage(() => import('../pages/admin/ReviewsPage'))
 const Support = lazyPage(() => import('../pages/admin/SupportPage'))
 const AppointmentLink = lazyPage(() => import('../pages/public/AppointmentPage'))
-const WhatsAppLanding = lazyPage(() => import('../pages/public/WhatsAppLandingPage'))
 const AdminLogin = lazyPage(() => import('../pages/platform-admin/LoginPage'))
 const AdminHome = lazyPage(() => import('../pages/platform-admin/DashboardPage'))
 const AdminBusiness = lazyPage(() => import('../pages/platform-admin/BusinessDetailPage'))
@@ -99,7 +98,6 @@ export const routes = createRoutesFromElements(
         <Route path="/privacy" element={<Legal doc="privacy" />} />
         <Route path="/accessibility" element={<Legal doc="accessibility" />} />
         <Route path="/:slug/appointments/:id" element={<AppointmentLink />} />
-        <Route path="/:slug/w/:token" element={<WhatsAppLanding />} />
       </Route>
     </Route>
 

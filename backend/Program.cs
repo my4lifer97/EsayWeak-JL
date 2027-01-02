@@ -94,7 +94,7 @@ if (!string.IsNullOrEmpty(builder.Configuration["Firebase:ServiceAccount"]))
 else
     builder.Services.AddSingleton<IPushSender, DevPushSender>();
 builder.Services.AddScoped<SchedulePresetService>();
-// WhatsApp chatbot transport: self-hosted Baileys via whatsapp-bridge (see BridgeWhatsAppSender) --
+// WhatsApp transport (sending only): self-hosted Baileys via whatsapp-bridge (see BridgeWhatsAppSender) --
 // TwilioWhatsAppSender is kept in the codebase, unregistered, as the fallback path if a real
 // registered business + Trust Hub approval ever happens later.
 builder.Services.AddHttpClient<IWhatsAppBridgeClient, WhatsAppBridgeClient>(client =>
@@ -103,15 +103,9 @@ builder.Services.AddHttpClient<IWhatsAppBridgeClient, WhatsAppBridgeClient>(clie
     client.DefaultRequestHeaders.Add("X-Bridge-Secret", builder.Configuration["WhatsAppBridge:Secret"] ?? "");
     // Sends happen inside customer-facing requests (cancel, book) -- a hung bridge used to keep the
     // customer's button spinning for the default 100s. A healthy send takes about a second.
-    // The cap is the file send's (WhatsAppBridgeClient.MediaTimeout); every other call stops after
-    // WhatsAppBridgeClient.DefaultTimeout.
-    client.Timeout = WhatsAppBridgeClient.MediaTimeout + TimeSpan.FromSeconds(5);
+    client.Timeout = WhatsAppBridgeClient.DefaultTimeout;
 });
 builder.Services.AddScoped<IWhatsAppSender, BridgeWhatsAppSender>();
-// Optional LLM layer on top of the WhatsApp chatbot (see WhatsAppController.ProcessMessageAsync) --
-// only ever invoked when OpenAI:ApiKey is configured; falls back to the rule-based flow otherwise
-// or if a call throws, so this registration is unconditional (cheap, no I/O at construction time).
-builder.Services.AddScoped<IOpenAiChatClient, OpenAiChatClient>();
 // Customer login OTP is sent via SMS (not WhatsApp -- this runs before any business is
 // identified), using a dedicated platform SMS number separate from any business's WhatsApp
 // sender. See SendySmsSender (cheap in Israel) and TwilioOtpSender; Sendy wins when both are set.
@@ -139,7 +133,6 @@ builder.Services.AddScoped<NotificationOutbox>();
 if (!builder.Configuration.GetValue("Notifications:Inline", false))
     builder.Services.AddHostedService<NotificationWorker>();
 builder.Services.AddScoped<WhatsAppBookingTokenService>();
-builder.Services.AddScoped<ServiceListPrompt>();
 builder.Services.AddScoped<ChatTemplates>();
 builder.Services.AddScoped<WhatsAppLinkingService>();
 // Email delivery, in order of precedence: Brevo (Brevo:ApiKey set -- the only option that can
@@ -161,6 +154,9 @@ else
     builder.Services.AddScoped<IEmailSender, DevEmailSender>();
 
 builder.Services.AddHttpClient<ICardcomService, CardcomService>();
+// Redirects are followed by hand, one checked address at a time (MapLinkReader).
+builder.Services.AddHttpClient<MapLinkReader>(client => client.Timeout = TimeSpan.FromSeconds(8))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 
 // Powers PlatformAdminController's owner-email composer (see IOwnerEmailSender) -- separate from
 // the IEmailSender chain above, which handles system emails only. Always registered (its own
@@ -193,8 +189,6 @@ builder.Services.AddCors(opt =>
 
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<RequestQuota>();
-builder.Services.AddSingleton<AiUsageLimiter>();
-builder.Services.AddSingleton<OwnerTalkingWindow>();
 builder.Services.AddSingleton<BillingTerms>();
 builder.Services.AddScoped<SubscriptionCharges>();
 builder.Services.AddSingleton<BookingRules>();

@@ -41,11 +41,6 @@ public class AdminController(
             b.Description, b.Logo, b.Language.ToString(), b.WhatsAppNumber,
             billingTerms.TrialEndsAt(b), b.SubscriptionStatus.ToString(), b.PaidUntil,
             b.MaxBookingsPerDay, b.MaxBookingsPerWeek, b.WaitlistEnabled, b.RequireApprovalOnCustomerCancel,
-            b.ChatbotEnabled,
-            b.ChatbotWelcomeMessageEn, b.ChatbotWelcomeMessageAr, b.ChatbotWelcomeMessageHe,
-            b.ChatbotConfirmationMessageEn, b.ChatbotConfirmationMessageAr, b.ChatbotConfirmationMessageHe,
-            b.ChatbotFinalMessageEn, b.ChatbotFinalMessageAr, b.ChatbotFinalMessageHe,
-            b.ChatbotDefaultLanguage?.ToString(),
             b.ChatbotInquiryEnabled, b.InquiryNotifyViaWhatsApp, b.InquiryWhatsAppNumber,
             b.InquiryNotifyViaEmail, b.InquiryEmail,
             b.City, b.AddressLine, b.MapUrl, b.IsListed,
@@ -54,6 +49,15 @@ public class AdminController(
             b.Instagram, b.PublicWhatsApp, b.Latitude, b.Longitude, !b.CommentsOff,
             OwnerFirstName: owner?.OwnerFirstName, OwnerFamilyName: owner?.OwnerFamilyName, CoverPhoto: b.CoverPhoto,
             CancelHoursBefore: b.CancelHoursBefore, Billing: BillingOf(b)));
+    }
+
+    // Where a pasted map link leads, for the website: a browser may not open the short links that
+    // the maps apps share, so the server looks.
+    [HttpGet("map-point")]
+    public async Task<IActionResult> MapPoint([FromQuery] string url, [FromServices] MapLinkReader links)
+    {
+        var at = await links.PointOfAsync(url, HttpContext.RequestAborted);
+        return Ok(new { latitude = at?.Lat, longitude = at?.Lng });
     }
 
     private BillingDto? BillingOf(Business b)
@@ -143,8 +147,6 @@ public class AdminController(
         if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
     }
 
-    public const int MaxChatbotMessageLength = 1000;
-
     // Everything here used to be accepted or silently dropped: negative booking limits, an unknown
     // language (left the old one), notify contacts that could never be reached.
     static string? SettingsInputError(UpdateSettingsRequest req, Func<string, bool> has, Business b)
@@ -167,14 +169,6 @@ public class AdminController(
             return "Max bookings per day can't be more than per week";
         if (req.Language is not null && !IsLanguage(req.Language))
             return "Language must be EN, AR or HE";
-        if (has("chatbotDefaultLanguage") && !string.IsNullOrWhiteSpace(req.ChatbotDefaultLanguage) && !IsLanguage(req.ChatbotDefaultLanguage))
-            return "Chatbot default language must be EN, AR or HE";
-        string?[] messages = [
-            req.ChatbotWelcomeMessageEn, req.ChatbotWelcomeMessageAr, req.ChatbotWelcomeMessageHe,
-            req.ChatbotConfirmationMessageEn, req.ChatbotConfirmationMessageAr, req.ChatbotConfirmationMessageHe,
-            req.ChatbotFinalMessageEn, req.ChatbotFinalMessageAr, req.ChatbotFinalMessageHe];
-        if (messages.Any(m => m is not null && m.Trim().Length > MaxChatbotMessageLength))
-            return $"Chatbot messages can be at most {MaxChatbotMessageLength} characters";
         if (Edited("inquiryWhatsAppNumber", req.InquiryWhatsAppNumber, b.InquiryWhatsAppNumber) && !PhoneNormalizer.IsValid(req.InquiryWhatsAppNumber))
             return "The inquiry WhatsApp number isn't a valid phone number";
         if (Edited("cancelApprovalWhatsAppNumber", req.CancelApprovalWhatsAppNumber, b.CancelApprovalWhatsAppNumber) && !PhoneNormalizer.IsValid(req.CancelApprovalWhatsAppNumber))
@@ -307,17 +301,6 @@ public class AdminController(
         var oldMaxBookingsPerWeek = b.MaxBookingsPerWeek;
         var oldWaitlistEnabled = b.WaitlistEnabled;
         var oldRequireApprovalOnCustomerCancel = b.RequireApprovalOnCustomerCancel;
-        var oldChatbotEnabled = b.ChatbotEnabled;
-        var oldChatbotWelcomeMessageEn = b.ChatbotWelcomeMessageEn;
-        var oldChatbotWelcomeMessageAr = b.ChatbotWelcomeMessageAr;
-        var oldChatbotWelcomeMessageHe = b.ChatbotWelcomeMessageHe;
-        var oldChatbotConfirmationMessageEn = b.ChatbotConfirmationMessageEn;
-        var oldChatbotConfirmationMessageAr = b.ChatbotConfirmationMessageAr;
-        var oldChatbotConfirmationMessageHe = b.ChatbotConfirmationMessageHe;
-        var oldChatbotFinalMessageEn = b.ChatbotFinalMessageEn;
-        var oldChatbotFinalMessageAr = b.ChatbotFinalMessageAr;
-        var oldChatbotFinalMessageHe = b.ChatbotFinalMessageHe;
-        var oldChatbotDefaultLanguage = b.ChatbotDefaultLanguage;
         var oldChatbotInquiryEnabled = b.ChatbotInquiryEnabled;
         var oldInquiryNotifyViaWhatsApp = b.InquiryNotifyViaWhatsApp;
         var oldInquiryWhatsAppNumber = b.InquiryWhatsAppNumber;
@@ -353,23 +336,6 @@ public class AdminController(
         if (Has("cancelHoursBefore")) b.CancelHoursBefore = req.CancelHoursBefore;
         if (Has("waitlistEnabled")) b.WaitlistEnabled = req.WaitlistEnabled;
         if (Has("requireApprovalOnCustomerCancel")) b.RequireApprovalOnCustomerCancel = req.RequireApprovalOnCustomerCancel;
-        if (Has("chatbotEnabled")) b.ChatbotEnabled = req.ChatbotEnabled;
-        // Whitespace-only counts as "no custom message", so the built-in default is used.
-        static string? Message(string? m) => string.IsNullOrWhiteSpace(m) ? null : m.Trim();
-        if (Has("chatbotWelcomeMessageEn")) b.ChatbotWelcomeMessageEn = Message(req.ChatbotWelcomeMessageEn);
-        if (Has("chatbotWelcomeMessageAr")) b.ChatbotWelcomeMessageAr = Message(req.ChatbotWelcomeMessageAr);
-        if (Has("chatbotWelcomeMessageHe")) b.ChatbotWelcomeMessageHe = Message(req.ChatbotWelcomeMessageHe);
-        if (Has("chatbotConfirmationMessageEn")) b.ChatbotConfirmationMessageEn = Message(req.ChatbotConfirmationMessageEn);
-        if (Has("chatbotConfirmationMessageAr")) b.ChatbotConfirmationMessageAr = Message(req.ChatbotConfirmationMessageAr);
-        if (Has("chatbotConfirmationMessageHe")) b.ChatbotConfirmationMessageHe = Message(req.ChatbotConfirmationMessageHe);
-        if (Has("chatbotFinalMessageEn")) b.ChatbotFinalMessageEn = Message(req.ChatbotFinalMessageEn);
-        if (Has("chatbotFinalMessageAr")) b.ChatbotFinalMessageAr = Message(req.ChatbotFinalMessageAr);
-        if (Has("chatbotFinalMessageHe")) b.ChatbotFinalMessageHe = Message(req.ChatbotFinalMessageHe);
-        if (Has("chatbotDefaultLanguage"))
-        {
-            b.ChatbotDefaultLanguage = string.IsNullOrWhiteSpace(req.ChatbotDefaultLanguage)
-                ? null : Enum.Parse<Language>(req.ChatbotDefaultLanguage);
-        }
         if (Has("chatbotInquiryEnabled")) b.ChatbotInquiryEnabled = req.ChatbotInquiryEnabled;
         if (Has("inquiryNotifyViaWhatsApp")) b.InquiryNotifyViaWhatsApp = req.InquiryNotifyViaWhatsApp;
         if (Has("inquiryWhatsAppNumber")) b.InquiryWhatsAppNumber = string.IsNullOrWhiteSpace(req.InquiryWhatsAppNumber) ? null : PhoneNormalizer.Normalize(req.InquiryWhatsAppNumber);
@@ -406,15 +372,6 @@ public class AdminController(
         }
 
         await db.SaveChangesAsync();
-        // "Ask a question" switched off ends the open owner chats: they stayed open on the Chats
-        // page while the bot answered inside them (QA run 11). The customer's next message starts
-        // a normal booking conversation. The chat history is kept.
-        if (oldChatbotInquiryEnabled && !b.ChatbotInquiryEnabled)
-        {
-            await db.WhatsAppConversationStates
-                .Where(s => s.BusinessId == b.Id && s.ChatbotMode == ServiceListPrompt.InquiryMode)
-                .ExecuteDeleteAsync();
-        }
 
         var changes = new List<string>();
         if (b.Name != oldName) changes.Add($"name: \"{oldName}\" → \"{b.Name}\"");
@@ -428,16 +385,7 @@ public class AdminController(
         if (b.WaitlistEnabled != oldWaitlistEnabled) changes.Add($"waitlist {(b.WaitlistEnabled ? "enabled" : "disabled")}");
         if (b.RequireApprovalOnCustomerCancel != oldRequireApprovalOnCustomerCancel)
             changes.Add($"cancellation approval {(b.RequireApprovalOnCustomerCancel ? "required" : "not required")}");
-        if (b.ChatbotEnabled != oldChatbotEnabled) changes.Add($"chatbot {(b.ChatbotEnabled ? "enabled" : "disabled")}");
-        if (b.ChatbotWelcomeMessageEn != oldChatbotWelcomeMessageEn || b.ChatbotWelcomeMessageAr != oldChatbotWelcomeMessageAr || b.ChatbotWelcomeMessageHe != oldChatbotWelcomeMessageHe)
-            changes.Add("chatbot welcome message");
-        if (b.ChatbotConfirmationMessageEn != oldChatbotConfirmationMessageEn || b.ChatbotConfirmationMessageAr != oldChatbotConfirmationMessageAr || b.ChatbotConfirmationMessageHe != oldChatbotConfirmationMessageHe)
-            changes.Add("chatbot confirmation message");
-        if (b.ChatbotFinalMessageEn != oldChatbotFinalMessageEn || b.ChatbotFinalMessageAr != oldChatbotFinalMessageAr || b.ChatbotFinalMessageHe != oldChatbotFinalMessageHe)
-            changes.Add("chatbot final message");
-        if (b.ChatbotDefaultLanguage != oldChatbotDefaultLanguage)
-            changes.Add($"chatbot default language: {(object?)oldChatbotDefaultLanguage ?? "business default"} → {(object?)b.ChatbotDefaultLanguage ?? "business default"}");
-        if (b.ChatbotInquiryEnabled != oldChatbotInquiryEnabled) changes.Add($"chatbot inquiry {(b.ChatbotInquiryEnabled ? "enabled" : "disabled")}");
+        if (b.ChatbotInquiryEnabled != oldChatbotInquiryEnabled) changes.Add($"chat with customers {(b.ChatbotInquiryEnabled ? "enabled" : "disabled")}");
         if (b.InquiryNotifyViaWhatsApp != oldInquiryNotifyViaWhatsApp) changes.Add($"inquiry WhatsApp notify {(b.InquiryNotifyViaWhatsApp ? "on" : "off")}");
         if (b.InquiryWhatsAppNumber != oldInquiryWhatsAppNumber) changes.Add("inquiry WhatsApp number");
         if (b.InquiryNotifyViaEmail != oldInquiryNotifyViaEmail) changes.Add($"inquiry email notify {(b.InquiryNotifyViaEmail ? "on" : "off")}");
@@ -1654,7 +1602,7 @@ public class AdminController(
         // Both reminders are for the new time, including the 3-hours-before one.
         appt.ReminderSent = false;
         appt.ReminderSentSoon = false;
-        await AttendanceQuestion.ForgetAsync(db, appt);
+        appt.AttendanceStatus = null;
 
         await waitlist.ResolveForRebooking(BusinessId, appt.Date, appt.StartTime, appt.EndTime);
         if (!await availability.TrySaveOrDetectConflict(BusinessId, req.Date, req.StartTime, appt.EndTime))
@@ -1842,7 +1790,7 @@ public class AdminController(
             appt.Status = AppointmentStatus.CANCELLED;
             appt.PendingCancellationApproval = false;
             // The old customer's "coming?" badge and open question go too, like every cancel (QA run 9).
-            await AttendanceQuestion.ForgetAsync(db, appt);
+            appt.AttendanceStatus = null;
             await db.SaveChangesAsync();
             db.Appointments.Add(replacement);
             // Whoever is still waiting for this slot keeps waiting -- on the new appointment.

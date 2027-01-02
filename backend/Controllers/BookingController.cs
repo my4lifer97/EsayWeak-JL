@@ -235,19 +235,10 @@ public class BookingController(
         };
         db.Appointments.Add(appointment);
 
-        // If this booking is the customer finishing a WhatsApp-issued link, clear the "awaiting
-        // booking completion" flag that's been keeping the bot quiet for this phone (see
-        // WhatsAppController.IssueBookingLink) -- committed in the same save as the appointment
-        // itself below. No-op for a booking that didn't come from WhatsApp.
-        var pendingWhatsAppState = await db.WhatsAppConversationStates
-            .FirstOrDefaultAsync(s => s.BusinessId == business.Id && s.Phone == phone && s.AwaitingBookingCompletion);
-        // The chat this booking came from, else the language the chatbot last spoke with this
-        // customer in (like owner notices and waitlist messages, QA run 4), else the chatbot default.
-        var confirmationLang = pendingWhatsAppState?.Language
-            ?? await db.CustomerAccounts.Where(a => a.Id == customerAccountId).Select(a => a.LastMessageLanguage).FirstOrDefaultAsync()
-            ?? (business.ChatbotDefaultLanguage ?? business.Language).ToString();
-        if (pendingWhatsAppState is not null)
-            db.WhatsAppConversationStates.Remove(pendingWhatsAppState);
+        // The language we last wrote to this customer in (like owner notices and waitlist messages,
+        // QA run 4), else the business's own.
+        var confirmationLang = await db.CustomerAccounts.Where(a => a.Id == customerAccountId).Select(a => a.LastMessageLanguage).FirstOrDefaultAsync()
+            ?? business.Language.ToString();
 
         await waitlist.ResolveForRebooking(business.Id, requestedDate, req.StartTime, endTime);
         if (!await availability.TrySaveOrDetectConflict(business.Id, req.Date, req.StartTime, endTime))
@@ -269,29 +260,14 @@ public class BookingController(
         {
             var itemDisplayName = confirmationLang switch { "AR" => item.NameAr, "HE" => item.NameHe, _ => item.NameEn };
             if (string.IsNullOrWhiteSpace(itemDisplayName)) itemDisplayName = item.NameEn;
-            // ChatbotFinalMessage replaces the default text -- the last message in the customer's
-            // chatbot journey, as opposed to ChatbotConfirmationMessage (sent earlier, alongside
-            // the booking *link* itself, before the appointment actually exists). It takes the
-            // same placeholders as the default; one with neither {date} nor {time} gets the details
-            // appended, since it used to drop them entirely (QA run 2).
-            var details = new Dictionary<string, string>
+            var message = I18nService.T(confirmationLang, "whatsapp.bookingConfirmed", new()
             {
                 ["customerName"] = req.CustomerName,
                 ["businessName"] = business.Name,
                 ["service"] = itemDisplayName,
                 ["date"] = req.Date,
                 ["time"] = req.StartTime,
-            };
-            var finalMessage = business.ResolveChatbotFinalMessage(confirmationLang);
-            string message;
-            if (string.IsNullOrWhiteSpace(finalMessage))
-                message = I18nService.T(confirmationLang, "whatsapp.bookingConfirmed", details);
-            else
-            {
-                message = I18nService.Fill(finalMessage, details);
-                if (!finalMessage.Contains("{date}") && !finalMessage.Contains("{time}"))
-                    message += $"\n\n📅 {req.Date} · {req.StartTime} · {itemDisplayName}";
-            }
+            });
             notifications.AddWhatsApp(business, phone, message, $"booking confirmation for appointment {appointment.Id}");
         }
 
@@ -443,7 +419,7 @@ public class BookingController(
         // Both reminders are for the new time, including the 3-hours-before one.
         appointment.ReminderSent = false;
         appointment.ReminderSentSoon = false;
-        await AttendanceQuestion.ForgetAsync(db, appointment);
+        appointment.AttendanceStatus = null;
 
         await waitlist.ResolveForRebooking(appointment.BusinessId, appointment.Date, appointment.StartTime, appointment.EndTime);
         if (!await availability.TrySaveOrDetectConflict(appointment.BusinessId, req.Date, req.StartTime, appointment.EndTime))

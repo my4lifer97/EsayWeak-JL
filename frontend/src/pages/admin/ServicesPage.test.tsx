@@ -8,7 +8,7 @@ import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 
 vi.mock('../../lib/api', () => ({
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }))
 vi.mock('../../lib/auth', () => ({
   useAuth: vi.fn(),
@@ -63,14 +63,28 @@ describe('ServicesPage', () => {
 
     await userEvent.click(screen.getByText('+ Add Service'))
     await userEvent.type(screen.getByLabelText('Name (English)'), 'Shave')
-    await userEvent.type(screen.getByLabelText('Name (Arabic)'), 'حلاقة')
-    await userEvent.type(screen.getByLabelText('Name (Hebrew)'), 'גילוח')
+    await userEvent.type(screen.getByLabelText('Name (Arabic) · optional'), 'حلاقة')
     await userEvent.type(screen.getByLabelText('Price'), '25')
     await userEvent.click(screen.getByText('Save Service'))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/items', expect.objectContaining({
-      nameEn: 'Shave', nameAr: 'حلاقة', nameHe: 'גילוח', durationMinutes: 30, price: 25,
+      nameEn: 'Shave', nameAr: 'حلاقة', nameHe: 'Shave', durationMinutes: 30, price: 25,
     })))
+  })
+
+  it('saves a ready picture with the service', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => ({ data: url === '/admin/items' ? services : [] }))
+    vi.mocked(api.patch).mockResolvedValue({ data: services[0] })
+    vi.mocked(api.put).mockResolvedValue({ data: {} })
+    renderPage()
+    await screen.findByText('Haircut')
+
+    await userEvent.click(screen.getByText('Edit'))
+    await userEvent.click(screen.getByText('Ready gallery'))
+    await userEvent.click(screen.getByLabelText('Comb'))
+    await userEvent.click(screen.getByText('Save Service'))
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/items/svc-1/photo', { picture: 'art:comb' }))
   })
 
   it('opens the edit form prefilled and submits a patch', async () => {

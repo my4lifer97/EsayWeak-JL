@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { addDays, startOfWeek, format } from 'date-fns'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { t } from '../../lib/i18n'
 import WeeklyCalendar from '../../components/admin/WeeklyCalendar'
 import NewAppointmentModal from '../../components/admin/NewAppointmentModal'
+import type { Appointment } from '../../components/admin/ownerData'
 
 export default function DashboardPage() {
   const [weekOffset, setWeekOffset] = useState(0)
@@ -13,9 +14,12 @@ export default function DashboardPage() {
   const [newAppointment, setNewAppointment] = useState<{ date: string; time?: string } | null>(null)
   const { language: lang } = useAuth()
 
-  const { data: appointments = [] } = useQuery({
+  const { data: appointments = [] } = useQuery<Appointment[]>({
     queryKey: ['dashboard', weekOffset],
     queryFn: () => api.get(`/admin/dashboard?week=${weekOffset}`).then((r) => r.data),
+    // Customers book while the page is open.
+    refetchInterval: 15_000,
+    placeholderData: keepPreviousData,
   })
 
   const weekStart = startOfWeek(addDays(new Date(), weekOffset * 7), { weekStartsOn: 0 })

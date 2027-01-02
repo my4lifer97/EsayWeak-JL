@@ -7,6 +7,3 @@ export default function UnreadBadge({ count, label }: { count: number; label: st
     </span>
   )
 }
-
-// Shared by AdminSidebar's badge query and ChatsPage, which refreshes it after reading a chat.
-export const CHATS_UNREAD_KEY = ['chats-unread']

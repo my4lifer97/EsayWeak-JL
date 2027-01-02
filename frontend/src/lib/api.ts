@@ -26,6 +26,9 @@ api.interceptors.request.use((config) => {
   // The backend translates its `error` messages to this language (TranslateErrorFilter). A call
   // made in another language (e.g. AppointmentPage, in the business's) passes its own header.
   if (!config.headers['X-Lang']) config.headers['X-Lang'] = localStorage.getItem('lang') ?? 'EN'
+  // The website: seeing chats here must not count as using the phone app, or the owner's WhatsApp
+  // and email alerts would stop (AppChatController.SeenAsync).
+  if (import.meta.env.MODE !== 'app') config.headers['X-Client'] = 'web'
   return config
 })
 

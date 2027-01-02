@@ -168,6 +168,24 @@ public class AppChatNoticeTests : IntegrationTestBase
         Assert.True(mine[second] > mine[first]);
     }
 
+    // The website shows the same things, but reaches nobody while it is closed.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("web", false)]
+    public async Task OnlyThePhoneAppMakesAnOwnerAnAppUser(string? client, bool app)
+    {
+        var shop = await SeedShop("notice-web");
+        foreach (var url in new[] { "app-chats/unread-count", "app-chats", "app-notifications" })
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, $"/api/admin/{url}");
+            request.Headers.Authorization = new("Bearer", shop.Token);
+            if (client is not null) request.Headers.Add("X-Client", client);
+            Assert.True((await Client.SendAsync(request)).IsSuccessStatusCode);
+        }
+        using var db = Db();
+        Assert.Equal(app, db.Businesses.First(b => b.Id == shop.Id).AppSeenAt is not null);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

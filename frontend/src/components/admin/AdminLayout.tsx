@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { t } from '../../lib/i18n'
 import { useIsTouchPrimary } from '../../lib/useIsTouchPrimary'
 import { BRAND_NAME } from '../../lib/brand'
+import { Toaster } from './toast'
 
 export default function AdminLayout() {
   const { user, language } = useAuth()
@@ -21,6 +22,7 @@ export default function AdminLayout() {
         <main className="flex-1 overflow-y-auto p-8">
           <Suspense fallback={null}><Outlet /></Suspense>
         </main>
+        <Toaster />
       </div>
     )
   }
@@ -40,6 +42,7 @@ export default function AdminLayout() {
       <main className="p-4">
         <Suspense fallback={null}><Outlet /></Suspense>
       </main>
+      <Toaster />
     </div>
   )
 }

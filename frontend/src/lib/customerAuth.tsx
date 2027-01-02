@@ -4,12 +4,10 @@ import { customerApi, CUSTOMER_SESSION_EXPIRED } from './customerApi'
 import { clearImpersonationMarker } from './impersonation'
 
 interface CustomerUser { id: string; name: string; familyName: string; phone: string }
-interface WhatsAppLoginResult { businessSlug: string; itemId: string }
 // channel: where the code went -- 'whatsapp' (that business's bot) or 'sms'.
 export interface OtpRequestResult { isNewCustomer: boolean; devOtp?: string; channel?: 'whatsapp' | 'sms'; businessName?: string | null }
 interface CustomerAuthCtx {
   user: CustomerUser | null
-  loginWithWhatsAppToken: (token: string) => Promise<WhatsAppLoginResult>
   requestOtp: (phone: string, businessSlug?: string) => Promise<OtpRequestResult>
   verifyOtp: (phone: string, otp: string, name?: string, familyName?: string) => Promise<void>
   logout: () => void
@@ -45,22 +43,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setUser(u)
   }
 
-  // Redeems the opaque token from a WhatsApp-issued booking link (see WhatsAppLandingPage): no
-  // sign-up/sign-in step, the customer's WhatsApp phone + profile name already identified them.
-  async function loginWithWhatsAppToken(token: string) {
-    const { data } = await customerApi.post('/customer/auth/whatsapp', { token })
-    storeSession(data)
-    // The backend detected this from the customer's own WhatsApp messages (see
-    // WhatsAppController.DetectLanguage) -- carry it over so the wizard opens in the language
-    // they were just chatting in, rather than whatever was last stored in this browser.
-    if (data.language) setLang(data.language)
-    return { businessSlug: data.businessSlug, itemId: data.itemId }
-  }
-
-  // Direct phone+OTP login -- a second, parallel entry point alongside WhatsApp (mainly for a
-  // future native mobile app, which can't rely on the customer having already messaged the
-  // business on WhatsApp).
-  // businessSlug: the business whose WhatsApp bot sends the code (there's no SMS number).
+  // Sign-in with the phone number and a code.
+  // businessSlug: the business whose linked WhatsApp can send the code.
   async function requestOtp(phone: string, businessSlug?: string): Promise<OtpRequestResult> {
     const { data } = await customerApi.post('/customer/auth/otp', { phone, businessSlug })
     return data
@@ -88,7 +72,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   return (
-    <CustomerAuthContext.Provider value={{ user, loginWithWhatsAppToken, requestOtp, verifyOtp, logout, isAuthenticated: !!user, language, setLang }}>
+    <CustomerAuthContext.Provider value={{ user, requestOtp, verifyOtp, logout, isAuthenticated: !!user, language, setLang }}>
       {children}
     </CustomerAuthContext.Provider>
   )

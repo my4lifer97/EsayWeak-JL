@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using BarberSaas.Api.Controllers;
 using BarberSaas.Api.DTOs;
 using BarberSaas.Api.Models;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace BarberSaas.Api.Tests.Controllers;
@@ -410,46 +411,24 @@ public class WaitlistTests : IntegrationTestBase
             e => Assert.Equal(WaitlistEntryStatus.RESOLVED, e.Status));
     }
 
-    private Task<HttpResponseMessage> SendWhatsAppAs(string businessId, string fromPhone, string message)
-    {
-        var req = new HttpRequestMessage(HttpMethod.Post, "/api/whatsapp/bridge/inbound")
-        {
-            Content = JsonContent.Create(new WhatsAppController.BridgeInboundRequest(businessId, fromPhone, null, message)),
-        };
-        req.Headers.Add("X-Bridge-Secret", TestWebApplicationFactory.BridgeSecret);
-        return Client.SendAsync(req);
-    }
-
-    // Each waiter gets the slot-opened message in the language the chatbot last replied to them
-    // in (a bare "1" keeps the conversation's language); one who never wrote gets the business's
-    // language (English here).
+    // Each waiter gets the slot-opened message in their own language, one without any in the
+    // business's (English here).
     [Fact]
-    public async Task WaitlistMessage_UsesLanguageOfCustomersLastWhatsAppMessage()
+    public async Task WaitlistMessage_UsesTheCustomersLanguage()
     {
         var token = await RegisterAndLoginBusiness("wl-lang@example.com", "wl-lang-shop");
         var (businessId, itemId, date) = await SeedWaitlistEnabledBusiness(token, "wl-lang-shop");
-        var dateStr = date.ToString("yyyy-MM-dd");
 
-        var bookerToken = await GetCustomerToken("+15554000001");
-        var booked = await BookAs(bookerToken, "wl-lang-shop", itemId, dateStr, "09:00");
+        var booked = await BookAs(await GetCustomerToken("+15554000001"), "wl-lang-shop", itemId, date.ToString("yyyy-MM-dd"), "09:00");
         var appt = (await booked.Content.ReadFromJsonAsync<BookAppointmentResponse>())!;
 
-        string arabicPhone = "+15554000002", hebrewPhone = "+15554000003", silentPhone = "+15554000004";
-        foreach (var phone in new[] { arabicPhone, hebrewPhone, silentPhone })
-        {
+        string arabicPhone = "+15554000002", silentPhone = "+15554000004";
+        foreach (var phone in new[] { arabicPhone, silentPhone })
             await JoinWaitlistAs(await GetCustomerToken(phone), "wl-lang-shop", appt.AppointmentId);
-            await Task.Delay(20);
-        }
+        using (var db = Db())
+            await db.CustomerAccounts.Where(a => a.Phone == arabicPhone).ExecuteUpdateAsync(u => u.SetProperty(a => a.LastMessageLanguage, "AR"));
 
-        await SendWhatsAppAs(businessId, hebrewPhone, "hello");
-        await SendWhatsAppAs(businessId, arabicPhone, "مرحبا");
-        await SendWhatsAppAs(businessId, arabicPhone, "1");
-        await SendWhatsAppAs(businessId, hebrewPhone, "שלום");
-
-        var cancel = await Client.DeleteAsync($"/api/wl-lang-shop/appointments/{appt.AppointmentId}?token={appt.CancelToken}");
-        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
-        BackdateNotifications(appt.AppointmentId, 5);
-        await AdvanceQueues();
+        await Client.DeleteAsync($"/api/wl-lang-shop/appointments/{appt.AppointmentId}?token={appt.CancelToken}");
         BackdateNotifications(appt.AppointmentId, 5);
         await AdvanceQueues();
 
@@ -457,7 +436,6 @@ public class WaitlistTests : IntegrationTestBase
             .Single(m => m.BusinessId == businessId && m.Phone == phone && m.Message.Contains("/wl-lang-shop/book?")).Message;
 
         Assert.Contains("أصبح هناك موعد متاح", SlotMessageTo(arabicPhone));
-        Assert.Contains("התפנה תור", SlotMessageTo(hebrewPhone));
         Assert.Contains("just opened up", SlotMessageTo(silentPhone));
     }
 

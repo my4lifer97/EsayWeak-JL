@@ -142,7 +142,7 @@ function Detail({ a, lang }: { a: OwnerAppt; lang: string }) {
       {open && <button type="button" className={`a-btn lg ${asked ? '' : 'danger'}`} onClick={() => setSheet('cancel')}>{tr(lang, asked ? 'decide' : 'cancelAppointment')}</button>}
       {message.sheet}
       {sheet === 'move' && <RescheduleModal lang={lang} appointmentId={a.id} itemId={a.item.id} onClose={() => setSheet(null)} onDone={done} />}
-      {sheet === 'cancel' && <CancelOptionsModal lang={lang} appointmentId={a.id} waitlistEnabled={settings?.waitlistEnabled ?? false} pendingCancellation={asked} onClose={() => setSheet(null)} onDone={done} />}
+      {sheet === 'cancel' && <CancelOptionsModal lang={lang} appointmentId={a.id} waitlistEnabled={settings?.waitlistEnabled ?? false} onClose={() => setSheet(null)} onDone={done} />}
     </div>
   )
 }

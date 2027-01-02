@@ -83,11 +83,8 @@ public class Business
     public bool CancelApprovalNotifyViaEmail { get; set; } = false;
     public string? CancelApprovalEmail { get; set; }
 
-    // WhatsApp chatbot customization ("Simple Mode" per the product spec). When ChatbotEnabled is
-    // false, WhatsAppController sends no automated reply at all -- the business wants to answer
-    // messages themselves instead. Each message is free text per language (like Item.NameEn/Ar/He);
-    // an empty/null value for the customer's resolved language means "use the built-in default
-    // text for that language" (see I18nService) -- it never borrows another language's text.
+    // The settings of the WhatsApp chatbot, which was removed on 2027-01-02: nothing reads or writes
+    // these any more. What owners had saved stays in the database.
     public bool ChatbotEnabled { get; set; } = true;
     public string? ChatbotWelcomeMessageEn { get; set; }
     public string? ChatbotWelcomeMessageAr { get; set; }
@@ -95,9 +92,6 @@ public class Business
     public string? ChatbotConfirmationMessageEn { get; set; }
     public string? ChatbotConfirmationMessageAr { get; set; }
     public string? ChatbotConfirmationMessageHe { get; set; }
-    // Replaces the default "whatsapp.bookingConfirmed" text BookingController sends once a booking
-    // actually completes -- the last message in the customer's chatbot journey, as opposed to
-    // ChatbotConfirmationMessage (sent earlier, alongside the booking *link*).
     public string? ChatbotFinalMessageEn { get; set; }
     public string? ChatbotFinalMessageAr { get; set; }
     public string? ChatbotFinalMessageHe { get; set; }
@@ -105,16 +99,9 @@ public class Business
     // When the owner last opened the mobile app, like CustomerAccount.AppSeenAt.
     public DateTime? AppSeenAt { get; set; }
 
-    public string? ResolveChatbotWelcomeMessage(string lang) =>
-        lang switch { "AR" => ChatbotWelcomeMessageAr, "HE" => ChatbotWelcomeMessageHe, _ => ChatbotWelcomeMessageEn };
-    public string? ResolveChatbotConfirmationMessage(string lang) =>
-        lang switch { "AR" => ChatbotConfirmationMessageAr, "HE" => ChatbotConfirmationMessageHe, _ => ChatbotConfirmationMessageEn };
-    public string? ResolveChatbotFinalMessage(string lang) =>
-        lang switch { "AR" => ChatbotFinalMessageAr, "HE" => ChatbotFinalMessageHe, _ => ChatbotFinalMessageEn };
-
     // Whether new bookings are taken: not disabled by the platform, subscription not expired, trial
-    // not over. One rule for the directory, the storefront, booking, reschedules, the waitlist and
-    // the chatbot (QA run 4: a disabled business still took bookings nobody at it could see, and an
+    // not over. One rule for the directory, the storefront, booking, reschedules, and the
+    // waitlist (QA run 4: a disabled business still took bookings nobody at it could see, and an
     // ended trial stayed listed and failed only at the last step). Cancelling stays possible.
     // AcceptsBookingsAt is the same rule for a query; keep the two in sync. enforceTrial is false
     // until billing is configured (Services/BookingRules, which callers go through).
@@ -126,21 +113,14 @@ public class Business
         b => !b.IsDisabled && b.SubscriptionStatus != SubStatus.EXPIRED
             && !(enforceTrial && b.SubscriptionStatus == SubStatus.TRIAL && b.TrialEndsAt < utcNow);
 
-    // Overrides the fallback language WhatsAppController.ResolveLanguage uses for a signal-less
-    // message (pure digits/emoji, no letters) with no open conversation to inherit from. Null
-    // means "fall back to the general Language field" -- kept separate because Language also
-    // drives the admin dashboard/storefront locale, which an owner may want in a different
-    // language than what they expect the chatbot to default to with customers.
+    // Also the removed chatbot's.
     public Language? ChatbotDefaultLanguage { get; set; }
 
-    // Optional "Inquiry" section (WhatsAppController) alongside normal booking -- lets a customer
-    // ask a free-form question / reach the owner directly instead of going through service
-    // selection, via the literal $1 (booking) / $2 (inquiry) commands. Off by default; a business
-    // that only wants bookings sees no behavior change at all.
+    // Whether customers can write to the business in the app's chat (the name is from the removed
+    // chatbot, where the same switch let them ask for the owner). Off by default.
     public bool ChatbotInquiryEnabled { get; set; } = false;
-    // Where the owner wants to be pinged when a customer starts an inquiry, on top of the always-on
-    // in-app inbox (see ChatbotInquiry) -- either channel, both, or neither. Each needs its own
-    // contact value filled in to actually fire (WhatsAppController checks both).
+    // How the owner hears that a customer started writing, on top of the chat itself. Each channel
+    // needs its own contact.
     public bool InquiryNotifyViaWhatsApp { get; set; } = false;
     public string? InquiryWhatsAppNumber { get; set; }
     public bool InquiryNotifyViaEmail { get; set; } = false;

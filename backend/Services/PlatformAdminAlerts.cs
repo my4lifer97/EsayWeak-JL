@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BarberSaas.Api.Services;
 
 // Emails the platform admin about something that needs their action (Gmail owner emails failing,
-// a WhatsApp bot logged out). Goes through the system IEmailSender chain (Brevo in production),
+// a WhatsApp number logged out). Goes through the system IEmailSender chain (Brevo in production),
 // never Gmail -- that's one of the channels these alerts report on.
 public class PlatformAdminAlerts(IEmailSender emailSender, AppDbContext db, IConfiguration config, ILogger<PlatformAdminAlerts> logger)
 {
@@ -39,8 +39,8 @@ public class PlatformAdminAlerts(IEmailSender emailSender, AppDbContext db, ICon
             if (others.Count == 0) return;
             logger.LogWarning("WhatsApp number of business {BusinessId} is also saved on {Count} other business(es)", business.Id, others.Count);
             await SendAsync("A WhatsApp number is linked to two businesses",
-                $"The bot of {business.Name} ({business.Slug}) connected with a number that is also saved on: {string.Join(", ", others)}. "
-                + "Both would answer the same customers. Unlink the one that shouldn't have it.");
+                $"The WhatsApp of {business.Name} ({business.Slug}) connected with a number that is also saved on: {string.Join(", ", others)}. "
+                + "Both send from the same number. Unlink the one that shouldn't have it.");
         }
         catch (Exception ex)
         {

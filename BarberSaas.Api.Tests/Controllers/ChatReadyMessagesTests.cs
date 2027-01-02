@@ -32,17 +32,14 @@ public class ChatReadyMessagesTests : IntegrationTestBase
         return (await db.Businesses.Where(b => b.Slug == slug).Select(b => b.Id).FirstAsync(), token, item.Id);
     }
 
-    private async Task OpenChat(string businessId, string phone, string hello = "hi")
+    // A chat in the app. lang: the language we write to this customer in.
+    private async Task OpenChat(string businessId, string phone, string? lang = null)
     {
-        foreach (var message in new[] { hello, "2" })
-        {
-            var req = new HttpRequestMessage(HttpMethod.Post, "/api/whatsapp/bridge/inbound")
-            {
-                Content = JsonContent.Create(new WhatsAppController.BridgeInboundRequest(businessId, phone, "Dana", message)),
-            };
-            req.Headers.Add("X-Bridge-Secret", TestWebApplicationFactory.BridgeSecret);
-            await Client.SendAsync(req);
-        }
+        using var db = Db();
+        var account = new CustomerAccount { Phone = phone, Name = "Dana", FamilyName = "Cohen", LastMessageLanguage = lang };
+        db.CustomerAccounts.Add(account);
+        db.AppChatMessages.Add(new AppChatMessage { BusinessId = businessId, CustomerAccountId = account.Id, Text = "hi" });
+        await db.SaveChangesAsync();
     }
 
     private async Task<HttpResponseMessage> System(string token, string phone, string kind, string? date = null, string? itemId = null)
@@ -79,7 +76,7 @@ public class ChatReadyMessagesTests : IntegrationTestBase
     public async Task Texts_AreInTheCustomersLanguage()
     {
         var (businessId, token, itemId) = await SeedBusiness("ready-hebrew");
-        await OpenChat(businessId, "+15552220002", hello: "שלום");
+        await OpenChat(businessId, "+15552220002", lang: "HE");
 
         Assert.Equal("תספורת — 30 דק׳ — ₪50", await SystemText(token, "+15552220002", "service", itemId: itemId));
     }

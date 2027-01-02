@@ -110,7 +110,7 @@ they load only when needed). Read the matching one before changing that area:
 - `.claude/skills/api-routes/SKILL.md` -- every endpoint and its rules
 - `.claude/skills/bookings-and-scheduling/SKILL.md` -- availability, overlap lock, limits, waitlist, cancel approval, recurring, status, photos
 - `.claude/skills/platform-admin-and-onboarding/SKILL.md` -- platform admin, owner emails, onboarding, business types, reviews, directory
-- `.claude/skills/whatsapp-chatbot/SKILL.md` -- bridge, chatbot, Inquiry mode, Chats page, customer login (WhatsApp + OTP)
+- `.claude/skills/whatsapp-chatbot/SKILL.md` -- WhatsApp sending through the bridge (the chatbot was removed 2027-01-02), Chats page, customer login by phone code
 - `.claude/skills/railway-and-billing/SKILL.md` -- production deploys and Cardcom
 
 Rules that apply everywhere (details in those files):
@@ -124,16 +124,16 @@ JWT Bearer token stored in `localStorage`. `api.ts` adds it automatically via re
 **Session rules (2026-10-11):**
 - `BusinessOnly` accepts only business JWTs, which are the only ones without a `type` claim. It used to only exclude customers, so a platform-admin token worked on owner routes.
 - **Disabled businesses** (`Business.IsDisabled`) are blocked at login, reset-password, verify-email, *and* on every `BusinessOnly` action of an already-issued token (`Filters/BlockDisabledBusinessFilter.cs`, 403 `{ accountDisabled: true }` → `api.ts` signs out to `/admin/login?disabled=1`). Forgot-password answers them with the same silent 200 as an unknown email. Platform-admin impersonation tokens are let through so support can still look inside.
-- **Who takes bookings** (`Services/BookingRules` over `Business.AcceptsBookings` / the query form `AcceptsBookingsAt`, 2026-10-21): not disabled, subscription not `EXPIRED`, and not a `TRIAL` past `TrialEndsAt` -- the trial part only once subscriptions are open (`BillingTerms`: the Cardcom keys and `Billing:StartsOn`), and never sooner than 30 days after that day: until then trials never end (owner's decision). A business failing it is left out of `/api/businesses/search` and `/cities`, `GET /api/{slug}/info` returns `acceptsBookings: false` (the storefront hides "Book" and `/:slug/book` shows `bookingUnavailable` instead of the wizard), and booking, both customer reschedules, waitlist joins and the chatbot's links answer 403 "This business isn't taking online bookings right now". Customers can still view and cancel what they already booked.
+- **Who takes bookings** (`Services/BookingRules` over `Business.AcceptsBookings` / the query form `AcceptsBookingsAt`, 2026-10-21): not disabled, subscription not `EXPIRED`, and not a `TRIAL` past `TrialEndsAt` -- the trial part only once subscriptions are open (`BillingTerms`: the Cardcom keys and `Billing:StartsOn`), and never sooner than 30 days after that day: until then trials never end (owner's decision). A business failing it is left out of `/api/businesses/search` and `/cities`, `GET /api/{slug}/info` returns `acceptsBookings: false` (the storefront hides "Book" and `/:slug/book` shows `bookingUnavailable` instead of the wizard), and booking, both customer reschedules, and waitlist joins answer 403 "This business isn't taking online bookings right now". Customers can still view and cancel what they already booked.
 - **A password change ends other logins** (2026-10-12). Business JWTs carry a `pwd` claim, `JwtService.PasswordStamp(PasswordHash)`, a short SHA-256 fingerprint of the bcrypt hash. The same filter returns 401 when it no longer matches, which `api.ts` turns into a sign-out. A token with no stamp (issued before this existed) is rejected too. Every path that sets a new hash ends old sessions: reset, change and the platform admin's reset-password. Change-password and reset-password return a fresh token so that device stays signed in. Impersonation tokens have no stamp and skip the check.
 - **Owner emails are case-insensitive** (`Services/EmailAddress.Normalize`: trim + lowercase). New rows are stored normalized. Lookups compare `Email.ToLower()` so older mixed-case rows still match. That covers register/login/verify/forgot/reset, business-owner requests and approval. Usernames match case-insensitively at login too.
-- All three auth providers call `queryClient.clear()` on login and logout, so a shared device never shows (or lets Settings save) the previous session's data. `SettingsPage`/`ChatbotSettingsPage` also refill their form when the business slug changes.
+- All three auth providers call `queryClient.clear()` on login and logout, so a shared device never shows (or lets Settings save) the previous session's data. `SettingsPage` also refills its form when the business slug changes.
 - `customerApi.ts`/`platformAdminApi.ts` dispatch `CUSTOMER_SESSION_EXPIRED`/`PLATFORM_ADMIN_SESSION_EXPIRED` window events on a 401 (not from their own login endpoints); the providers listen and drop to signed-out, instead of leaving "Sign Out" showing over empty pages.
 - **Impersonation** ("Log in as") stores the target's token in the normal owner/customer slots plus an `impersonation` marker; `lib/impersonation.ts` owns it. Platform-admin logout or expiry calls `endImpersonation()` (removes that login, full reload), and an owner/customer logout or 401 calls `clearImpersonationMarker(type)` so the yellow banner never outlives the impersonated session.
 - **One owner login per tab** (2026-10-22, QA run 4): `localStorage` is shared by every tab, so a "Log in as" or another login in a second tab used to switch an open owner tab's lists and saves to that business. `api.ts` keeps the token the tab signed in with (`setOwnerTabToken`, set by `AuthProvider` on login/logout) and sends that one; when the stored token changes in another tab (`storage` event), `AuthProvider` covers the page with `components/admin/SessionChangedNotice` (Reload), and an error from the old token doesn't sign the other tab out. The notice clears if the other tab puts the same login back.
 - **Login throttling** (`Services/LoginThrottle.cs`, in memory): owner and platform-admin password logins return 429 + `Retry-After` after too many failures in 15 min: 5 per account per IP (so a stranger can't lock the real owner out), 20 per account across IPs, 50 per IP. A success clears that account+IP count, and that address skips the account-wide limit for 30 days (`LoginThrottle:TrustedIpDays`, in memory, so a restart forgets it), so a stranger with several addresses can't lock the owner or the only platform admin out. The client IP comes from `Services/ClientIp.cs` (inline middleware in `Program.cs`): the first public address in `X-Forwarded-For`, then `X-Real-IP`, skipping private/CGNAT ones. Don't use `X-Forwarded-For`'s last entry: on Railway it's `<client>, <edge>`. Reading only `X-Real-IP` (2026-10-12) broke again by 2026-10-28 (activity log showed Railway IPs). Sign-in requests log the raw headers ("Login request IP headers") to check this in `railway logs`. The headers are only read on Railway (`RAILWAY_ENVIRONMENT` set) or when `ClientIp:TrustForwardedHeaders` is true (tests set it; a local QA run that fakes client IPs needs `ClientIp__TrustForwardedHeaders=true`): anywhere else a client could write its own address and dodge every per-IP quota (QA run 11 OWN-61). Railway's edge drops a client-sent `X-Forwarded-For` (checked 2026-11-14).
 
-**Customer routes**: `/:slug/book` and `/account/bookings` are wrapped in `CustomerProtectedRoute` (`frontend/src/components/CustomerProtectedRoute.tsx`) — an anonymous visitor to a guarded route sees an inline "Please sign in to continue" notice with a link into `/login?next=<path + query>` (the query keeps a waitlist link's slot) (phone+OTP, see [Customer login via phone+OTP](#customer-login-via-phoneotp)), not a hard redirect, since there's no single canonical sign-in page the way business/platform-admin auth has. As of the Discovery phase, **`/:slug` and `/browse` are public** (read-only storefront + directory) — moved out of the guard so a logged-out visitor who finds a business can view it; booking still needs a customer session (from either login path). `/:slug/appointments/:id` (the magic-link view) and `/:slug/w/:token` (the WhatsApp landing point, which establishes the session itself) are also outside the guard. `CustomerAccountNav` (shown on customer pages) links to `/login` when logged out, same as the guard's fallback.
+**Customer routes**: `/:slug/book` and `/account/bookings` are wrapped in `CustomerProtectedRoute` (`frontend/src/components/CustomerProtectedRoute.tsx`) — an anonymous visitor to a guarded route sees an inline "Please sign in to continue" notice with a link into `/login?next=<path + query>` (the query keeps a waitlist link's slot) (phone+OTP, see [Customer login via phone+OTP](#customer-login-via-phoneotp)), not a hard redirect, since there's no single canonical sign-in page the way business/platform-admin auth has. As of the Discovery phase, **`/:slug` and `/browse` are public** (read-only storefront + directory) — moved out of the guard so a logged-out visitor who finds a business can view it; booking still needs a customer session. `/:slug/appointments/:id` (the magic-link view) is also outside the guard. `CustomerAccountNav` (shown on customer pages) links to `/login` when logged out, same as the guard's fallback.
 
 **Following** has no dedicated page/route (`/account/following` was removed) — `BrowseBusinessesPage` (`/browse`) fetches `GET /api/businesses/followed` itself and renders a "Businesses You Follow" list below the directory results (authenticated only). A customer is auto-followed to a business the moment they book an appointment (`BookingController.BookAppointment`, which requires a customer session), not just via an explicit Follow click. The Follow button on `/:slug` and on browse cards sends an anonymous visitor to `/login?next=...`.
 
@@ -272,6 +272,11 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   hidden on a server without the endpoint. `ServicesPage app`: a tap opens a service, one name is enough. `Shared`
   takes a `title`, and Reviews / Recurring an `empty` view, from the app. A page without photos gets `Cover`.
 - An app `Sheet` is drawn at the end of `.a-app` (portal): inside a sticky bar it lies under the tabs.
+- **The website's owner side matches the Expo app** (owner, 2027-01-02): every owner tool of the app is also on the
+  website in the website's own look (never restyle it): `TodayPage`, `ChatsPage` (the app chat), `NotificationsPage`,
+  `CustomersPage`, `MyPage` (`OwnerPosts`), `SummaryPage`, pictures per service, breaks and own hours of one date in
+  `WeeklyCalendar`, "Freeze the time" in `CancelOptionsModal`. Build a new owner tool in both. `lib/readyPictures.ts` is a
+  copy of the app's list. Chatbot pages were removed; `/admin/chatbot` and `/:slug/w/:token` only redirect.
 - The website has the app's sky blue too (owner, 2027-01-01): tokens in `src/index.css`, still named coral and teal. Text on
   `bg-coral` is `text-on-coral`, never `text-white` (the dark theme's blue is light); calendar bookings use `bg-cal*`.
 - Look: `app.css` (`.a-*` classes, colour tokens for dark and light), imported before `index.css` so
@@ -285,7 +290,7 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
 - **Direct chat** (`AppChatMessage`, `AppChatService`, `AppChatController`): customer account and business
   write to each other inside the app, no WhatsApp number needed; photos and documents (documents open in the
   phone's browser through `AppChatFileLinks`, a 5-minute address); the screens poll every 4 s.
-  Separate from `ChatMessage` (the WhatsApp chat of a phone number). Table: migration `AddAppChat`.
+  Separate from `ChatMessage` (the removed WhatsApp chat; its rows are kept). Table: migration `AddAppChat`.
 - **What a chat can send** (owner, 2026-12-31, "like WhatsApp"; Expo app only, the older app opens them as files): `AppChatMedia`
   holds the kinds, sizes (video 25 MB, the rest 16 MB) and daily limits; files are in the database for 90 days. No columns for the
   extras: a place is a message that is only a `https://maps.google.com/?q=lat,lng` address, a contact is a `.vcf` whose words are its
@@ -299,7 +304,7 @@ change it once on Google Play). Plan and phase status: `PROJECT_SUMMARY.md`.
   A new way for a customer to reach a business must check it (`db.IsBlockedAsync`). The page carries `talk`
   (`open` / `none`) and, for the owner, `blocked`. The Inquiry email / WhatsApp goes out for the first message after a quiet day.
   Migration `AddChatBlocks`, `docs/add-chat-blocks.sql`. Table `AppChatTalks` and the old `talk*` messages stay in the database, unused.
-- **Talking on or off** (owner, 2026-12-26): `Business.ChatbotInquiryEnabled`, the same switch as WhatsApp questions, off until
+- **Talking on or off** (owner, 2026-12-26): `Business.ChatbotInquiryEnabled`, off until
   the owner turns it on (`owner/Settings.tsx` `ChatSettings`). Off: nobody writes in the app chat (`takesMessages`), booking messages go on.
   No suggested replies above the message box. `InquiryNotifyViaWhatsApp` and
   `CancelApprovalNotifyViaWhatsApp` reach the owner's private WhatsApp also when they use the app (`AddOwnerWhatsApp`: from
@@ -363,7 +368,7 @@ hands them to the singleton `NotificationQueue` after the action ran (so after i
 drops them if it threw; `NotificationWorker` (hosted) runs them, up to 4 at once, each in its own DI
 scope. A job must not capture request-scoped services, only data. Queued so far: booking
 confirmations (customer and owner bookings), the owner's cancellation-approval WhatsApp/email,
-chatbot inquiry alerts, and the first waitlist message after a cancel/reschedule (the entry is
+and the first waitlist message after a cancel/reschedule (the entry is
 marked `NOTIFIED` in the request; a failed send puts it back to `WAITING` for `WaitlistQueueWorker`).
 Still in the request: login/verification codes, platform-admin emails (their result is shown),
 cron reminders and the waitlist worker's own sends. Jobs queued at shutdown are lost.
@@ -378,7 +383,7 @@ messages the customer; replacing also confirms the booking to the new customer. 
 appointment that's already over sends nothing. Each request takes `notifyCustomer` (default true;
 `keep` takes it as a query parameter), the "Let the customer know on WhatsApp" checkbox in
 `CancelOptionsModal`/`RescheduleModal`, shown only when the business has a linked number. Language:
-the customer's `LastMessageLanguage` (account matched by phone too), else `ChatbotDefaultLanguage ?? Language`.
+the customer's `LastMessageLanguage` (account matched by phone too), else `Language`.
 Owner-booked confirmations go through it as well. The customer's own booking confirmation (after the
 pending chat link's language) and the cron reminders use the same rule (QA run 4; they used `Language`). Creating a recurring series sends one `whatsapp.ownerBookedSeries` with its booked upcoming dates (`notifyCustomer` on the create body, QA run 11 ST-62). Deleting a recurring series sends one
 `whatsapp.ownerCancelledSeries` listing every cancelled upcoming date (`DELETE /api/admin/recurring/{id}?notifyCustomer=`,
@@ -396,7 +401,7 @@ render — no `window.confirm()` anywhere in the frontend.
 
 **Unsaved edits**: `components/admin/useUnsavedChangesGuard(dirty, lang)` asks before leaving a page
 with unsaved changes (in-app navigation via `useBlocker`, reload/close via `beforeunload`; signing out
-is never blocked). Used by Settings, Chatbot settings and the service form (which also asks before
+is never blocked). Used by Settings and the service form (which also asks before
 closing its modal). `useBlocker` needs a data router, so `App.tsx` uses `createBrowserRouter`, not
 `<BrowserRouter>`, and component tests of these pages render through `createMemoryRouter` + `RouterProvider`.
 
@@ -434,7 +439,7 @@ Support:Phone               Phone shown on the owner Support page (optional, bla
 Platform:AdminNotificationEmail   Where BusinessOwnerRequestsController emails a best-effort notification on new signup requests (optional -- silently skipped if unset)
 WhatsAppBridge:Url          Base URL of the whatsapp-bridge service (its Railway private URL in production, e.g. http://localhost:3001 locally)
 WhatsAppBridge:Secret       Shared secret between this backend and whatsapp-bridge (checked on both ends, same pattern as CronSecret)
-OpenAI:ApiKey               Enables the optional LLM-driven WhatsApp chatbot layer when set (see the OpenAI layer section above) -- rule-based flow used otherwise
+OpenAI:ApiKey               Turns on the picture check of uploads (OpenAiPictureCheck)
 Moderation:ApiKey           OpenAI key for checking uploads only (UploadScan); falls back to OpenAI:ApiKey, and without either uploads are not checked
 VirusScan:Enabled           Scans documents and videos with ClamAV and keeps its list up to date in uploads/virus-list (on in appsettings.json)
 Moderation:Limits:{name}    Score (0-1) from which an upload is refused for one category, e.g. Moderation__Limits__sexual (optional, see OpenAiPictureCheck)
@@ -448,7 +453,7 @@ OwnerEmail:FromEmail          From address on your own domain, for the Brevo pat
 OwnerEmail:ReplyTo            Where replies go on the Brevo path (optional), since the From address has no inbox
 ```
 
-`Jwt:Secret`, `CronSecret`, `Twilio:AccountSid`/`Twilio:AuthToken`, `Twilio:FromNumber`, `WhatsAppBridge:Secret`, `OpenAI:ApiKey`, and `Gmail:ClientId`/`ClientSecret`/`RefreshToken`/`FromEmail` are **not** in `appsettings.json` — there's no default, so the app fails fast (or, for the Twilio/bridge/Gmail values, simply can't validate/send) if they're missing rather than silently falling back to a guessable value. `Twilio:FromNumber` is a platform-level SMS-capable Twilio number for the phone+OTP customer login code (`TwilioOtpSender`) — separate from WhatsApp entirely. `Twilio:AccountSid`/`Twilio:AuthToken` back the dormant legacy WhatsApp path only (see [WhatsApp chatbot: self-hosted via Baileys](#whatsapp-chatbot-self-hosted-via-baileys-whatsapp-bridge)) — nothing in production currently uses them for WhatsApp.
+`Jwt:Secret`, `CronSecret`, `Twilio:AccountSid`/`Twilio:AuthToken`, `Twilio:FromNumber`, `WhatsAppBridge:Secret`, `OpenAI:ApiKey`, and `Gmail:ClientId`/`ClientSecret`/`RefreshToken`/`FromEmail` are **not** in `appsettings.json` — there's no default, so the app fails fast (or, for the Twilio/bridge/Gmail values, simply can't validate/send) if they're missing rather than silently falling back to a guessable value. `Twilio:FromNumber` is a platform-level SMS-capable Twilio number for the phone+OTP customer login code (`TwilioOtpSender`) — separate from WhatsApp entirely. `Twilio:AccountSid`/`Twilio:AuthToken` back the dormant legacy WhatsApp path only (see the whatsapp-chatbot skill) — nothing in production currently uses them for WhatsApp.
 - **Local dev**: stored in the `dotnet user-secrets` store for `backend/BarberSaas.Api.csproj` (`UserSecretsId` in the `.csproj`, values live outside the repo at `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json`). `dotnet run` loads them automatically in Development. **The test suite forces dummy `Gmail:*` env vars in `TestWebApplicationFactory`'s constructor specifically to shadow these** (same reasoning as its `Resend:ApiKey` override) — a developer's real local Gmail secrets would otherwise leak into test runs via the shared `UserSecretsId`.
 - **Production**: supply via environment variables (`Jwt__Secret`, `CronSecret`, `Twilio__AccountSid`, `Twilio__AuthToken`, `Twilio__FromNumber`, `WhatsAppBridge__Url`, `WhatsAppBridge__Secret`, `OpenAI__ApiKey`, `OpenAI__Model`, `Gmail__ClientId`, `Gmail__ClientSecret`, `Gmail__RefreshToken`, `Gmail__FromEmail`) or `appsettings.Production.json` (gitignored) — never commit real values.
 - Rotating `Jwt:Secret`/`CronSecret` invalidates all existing JWTs/cron callers signed with the old value — expected, not a bug.

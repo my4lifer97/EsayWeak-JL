@@ -100,7 +100,7 @@ export default function PlatformAdminBusinessDetailPage() {
 
   async function handleUnlink() {
     if (!business) return
-    if (!(await ask(`Unlink WhatsApp from ${business.name}? The chatbot stops answering customers until it's linked again with a new QR scan.`, { yesLabel: 'Unlink' }))) return
+    if (!(await ask(`Unlink WhatsApp from ${business.name}? Its WhatsApp messages stop until it's linked again with a new QR scan.`, { yesLabel: 'Unlink' }))) return
     setLinkError(''); setUnlinking(true)
     try {
       const { data } = await platformAdminApi.delete(`/platform-admin/businesses/${business.id}/whatsapp/link`)
@@ -391,7 +391,7 @@ export default function PlatformAdminBusinessDetailPage() {
         <div className="bg-surface border border-line rounded-2xl p-6 mb-6">
           <h2 className="font-semibold mb-1">WhatsApp</h2>
           <p className="text-muted text-sm mb-3">
-            This business's self-hosted WhatsApp chatbot session. Linking asks the owner to scan a
+            This business's self-hosted WhatsApp session. Linking asks the owner to scan a
             QR code with their own phone (WhatsApp → Linked Devices → Link a Device) — no Meta
             Business verification needed.
           </p>

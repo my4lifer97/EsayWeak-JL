@@ -88,8 +88,6 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
                 && !a.Business.IsDisabled && (a.Business.WhatsAppNumber != null
                     || db.CustomerAccounts.Any(c => c.Id == a.Customer.CustomerAccountId && c.AppSeenAt > appSince)
                     || (pushOn && db.PushDevices.Any(d => d.CustomerAccountId != null && d.CustomerAccountId == a.Customer.CustomerAccountId))))
-            // In time order: with two appointments the same day, the question goes with the first
-            // one's reminder, not an arbitrary one (QA run 5). Each reminder names its own time.
             .OrderBy(a => a.StartTime)
             .ToListAsync();
         // One starting within the "soon" window gets only the "soon" reminder: booked late for just
@@ -140,8 +138,7 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
         });
     }
 
-    // askAttendance: the day-before one ends with "will you come? 1/2" when the customer has no
-    // live conversation (AttendanceQuestion), at most one question per phone per business.
+    // askAttendance: the day-before one asks "are you coming?" with a button in the app's notification.
     // setSentFlag(id, value): sets the appointment's sent flag in the database only if it isn't
     // already `value`, returning the rows changed. Each reminder is claimed with it before its send,
     // so two overlapping runs (a slow run and the next one, or a retry) can't both send it: they
@@ -150,10 +147,9 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
         Action<Appointment> markSent, Func<string, bool, Task<int>> setSentFlag, bool askAttendance = false)
     {
         int sent = 0, failed = 0;
-        var asked = new HashSet<(string, string)>();
 
-        // In the language the chatbot last spoke with the customer in (like owner notices and
-        // waitlist messages, QA run 4), else the business's chatbot language. A customer the owner
+        // In the language we last wrote to the customer in (like owner notices and waitlist
+        // messages, QA run 4), else the business's own. A customer the owner
         // typed in may not have their account linked yet, so match by phone too.
         var accountIds = appointments.Select(a => a.Customer.CustomerAccountId).OfType<string>().Distinct().ToList();
         var phones = appointments.Select(a => a.Customer.Phone).Distinct().ToList();
@@ -189,7 +185,7 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
             {
                 var lang = accounts.FirstOrDefault(a => a.Id == appt.Customer.CustomerAccountId)?.LastMessageLanguage
                     ?? accounts.FirstOrDefault(a => a.Phone == appt.Customer.Phone)?.LastMessageLanguage
-                    ?? (appt.Business.ChatbotDefaultLanguage ?? appt.Business.Language).ToString();
+                    ?? appt.Business.Language.ToString();
                 var itemName = lang switch
                 {
                     "AR" => appt.Item.NameAr,
@@ -208,15 +204,6 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
                     ["cancelUrl"] = cancelUrl,
                 });
 
-                var ask = false;
-                WhatsAppConversationState? existing = null;
-                // Only the chatbot answers it: with the chatbot off (or the business disabled) the
-                // customer's "1"/"2" got no reply and changed nothing (QA run 5).
-                if (askAttendance && appt.Business.ChatbotEnabled && !appt.Business.IsDisabled
-                    && !asked.Contains((appt.BusinessId, appt.Customer.Phone)))
-                    (ask, existing) = await AttendanceQuestion.CanAskAsync(db, appt.BusinessId, appt.Customer.Phone);
-                if (ask) message += $"\n\n{I18nService.T(lang, "reminder.confirmQuestion")}";
-
                 await whatsAppSender.SendAsync(appt.Business, appt.Customer.Phone, message);
                 delivered = true;
                 chat.Add(kind, fromOwner: true, appt, appt.Customer.CustomerAccountId);
@@ -224,23 +211,9 @@ public class CronController(AppDbContext db, IConfiguration config, ILogger<Cron
 
                 // Saved per reminder, right after its send: one save for the whole run meant any
                 // failure left every ReminderSent unsaved, and the next run sent them all again
-                // (QA run 5). Parked only once the question really went out.
+                // (QA run 5).
                 markSent(appt);
-                var parked = ask ? AttendanceQuestion.Park(db, existing, appt, lang) : null;
-                try
-                {
-                    await db.SaveChangesAsync();
-                }
-                catch (DbUpdateException) when (parked is not null && existing is null)
-                {
-                    // The customer wrote in during the run and their conversation row now exists
-                    // (unique per business + phone): that conversation wins, the reminder stays sent.
-                    db.Entry(parked).State = EntityState.Detached;
-                    appt.AttendanceStatus = null;
-                    await db.SaveChangesAsync();
-                    parked = null;
-                }
-                if (parked is not null) asked.Add((appt.BusinessId, appt.Customer.Phone));
+                await db.SaveChangesAsync();
                 sent++;
             }
             catch (Exception ex)

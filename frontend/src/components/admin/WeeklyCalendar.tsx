@@ -1,29 +1,18 @@
-import { useState, type CSSProperties } from 'react'
-import AttendanceBadge from './AttendanceBadge'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { format, addDays, parseISO } from 'date-fns'
 import { ar, he, enUS } from 'date-fns/locale'
 import { api } from '../../lib/api'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { t, itemName, type TKey } from '../../lib/i18n'
-import { mediaUrl } from '../../lib/media'
+import { t, itemName } from '../../lib/i18n'
 import { ownHours, presetForDate, type DateHours } from '../../lib/effectiveSchedule'
 import type { PresetSchedule, SchedulePreset } from './PresetEditorModal'
-import CancelOptionsModal from './CancelOptionsModal'
-import RescheduleModal from './RescheduleModal'
+import AppointmentDetailsModal from './AppointmentDetailsModal'
+import { DateWindow, HourWindow, isBreak, isFrozen } from './DayHours'
+import { fullName, type Appointment } from './ownerData'
+import { toast } from './toast'
+import { apiError } from '../../lib/apiError'
 import { formatDay } from '../../lib/dateLocale'
-
-type Appointment = {
-  id: string; date: string; startTime: string; endTime: string
-  status: string; notes: string | null
-  customer: { name: string; familyName: string; phone: string }
-  item: { id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null }
-  price: number
-  photoUrl: string | null
-  recurringSeriesId: string | null
-  pendingCancellationApproval: boolean
-  attendanceStatus: string | null
-}
 
 type WorkingHour = { dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }
 type Break = { id: string; dayOfWeek: number; startTime: string; endTime: string }
@@ -63,12 +52,6 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLED: 'bg-gray-700',
 }
 
-const STATUS_LABEL: Record<string, TKey> = {
-  CONFIRMED: 'statusConfirmed',
-  COMPLETED: 'statusCompleted',
-  CANCELLED: 'statusCancelled',
-}
-
 // Whether the minute `m` of the day `dayStr` ("yyyy-MM-dd") has already gone by (browser clock).
 function isPast(dayStr: string, m: number) {
   const now = new Date()
@@ -91,14 +74,15 @@ export default function WeeklyCalendar({
 }) {
   const [selected, setSelected] = useState<Appointment | null>(null)
   const [scheduleSel, setScheduleSel] = useState<ScheduleSelection | null>(null)
-  const [showCancelOptions, setShowCancelOptions] = useState(false)
-  const [showReschedule, setShowReschedule] = useState(false)
-  const queryClient = useQueryClient()
-
-  const { data: settings } = useQuery<{ waitlistEnabled: boolean }>({
-    queryKey: ['settings'],
-    queryFn: () => api.get('/admin/settings').then((r) => r.data),
-  })
+  const [hour, setHour] = useState<{ date: string; time: string; closes: string } | null>(null)
+  // The date whose own hours are being changed.
+  const [ownDate, setOwnDate] = useState<string | null>(null)
+  // The line that shows where the clock stands.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Same query key as the Schedule page, so its data is shared and refetched on every visit.
   const { data: schedule } = useQuery<Schedule>({
@@ -138,6 +122,7 @@ export default function WeeklyCalendar({
   const startMinute = Math.floor(earliest / 60) * 60
   const endMinute = Math.min(Math.ceil(latest / 60) * 60, 24 * 60)
   const totalMinutes = endMinute - startMinute
+  const nowMinute = now.getHours() * 60 + now.getMinutes()
   const HOURS = Array.from({ length: totalMinutes / 60 }, (_, i) => i + startMinute / 60)
   // Half-hour cells, matching the 30-minute slots the booking modal offers.
   const HALF_HOURS = Array.from({ length: totalMinutes / 30 }, (_, i) => startMinute + i * 30)
@@ -175,16 +160,15 @@ export default function WeeklyCalendar({
     setScheduleSel({ kind: 'blocked', slot, ...blockedRange(slot, schedule?.blockedSlots ?? []) })
   }
 
-  function onCancelFlowDone() {
-    setShowCancelOptions(false)
-    setSelected(null)
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-  }
-
-  function onRescheduleDone() {
-    setShowReschedule(false)
-    setSelected(null)
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  // A free time was clicked. Inside the opening hours it can also become a break, up to whatever
+  // comes next that day.
+  function pickSlot(day: Date, time: string) {
+    const { dayStr, hours, breaks, partialBlocks } = dayInfo(day)
+    const next = [hours?.endTime, ...breaks.map((b) => b.startTime), ...partialBlocks.map((b) => b.startTime!),
+      ...appointments.filter((a) => a.date.slice(0, 10) === dayStr && a.status === 'CONFIRMED').map((a) => a.startTime)]
+      .filter((x): x is string => !!x && x > time).sort()[0]
+    if (!hours || time < hours.startTime || time >= hours.endTime || !next) onSlotClick?.(dayStr, time)
+    else setHour({ date: dayStr, time, closes: next })
   }
 
   return (
@@ -219,10 +203,11 @@ export default function WeeklyCalendar({
           <div className="grid grid-cols-8 border-b border-line">
             <div className="p-3" />
             {days.map((d) => {
-              const { closed, fullDayBlock, presetName } = dayInfo(d)
+              const { dayStr, closed, fullDayBlock, presetName } = dayInfo(d)
               const off = closed || !!fullDayBlock
               return (
-                <div key={d.toISOString()} className={`p-3 text-center border-s border-line ${off ? 'bg-stone-400/10' : ''}`}>
+                <button key={d.toISOString()} type="button" disabled={dayStr < format(now, 'yyyy-MM-dd') || !schedule} onClick={() => setOwnDate(dayStr)} title={t(lang, 'dayEdit')}
+                  className={`p-3 text-center border-s border-line enabled:hover:bg-cream transition-colors ${off ? 'bg-stone-400/10' : ''}`}>
                   <div className="text-xs text-muted uppercase">{format(d, 'EEE', { locale: dateLocale })}</div>
                   <div className={`text-lg font-semibold mt-0.5 ${
                     format(d, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd') ? 'text-coral-dark' : off ? 'text-muted' : 'text-ink'
@@ -237,7 +222,7 @@ export default function WeeklyCalendar({
                       {presetName}
                     </div>
                   )}
-                </div>
+                </button>
               )
             })}
           </div>
@@ -267,7 +252,7 @@ export default function WeeklyCalendar({
                       the schedule layers and appointments, which keep their own click popups. */}
                   {/* Not cells already over: nothing can be booked in the past (QA run 6). */}
                   {onSlotClick && !closed && !fullDayBlock && HALF_HOURS.filter((m) => !isPast(dayStr, m + 30)).map((m) => (
-                    <button key={m} type="button" onClick={() => onSlotClick(dayStr, minutesToTime(m))}
+                    <button key={m} type="button" onClick={() => pickSlot(day, minutesToTime(m))}
                       aria-label={`${t(lang, 'newAppointment')} ${minutesToTime(m)}`}
                       className="group absolute inset-x-0 hover:bg-coral/10 transition-colors text-start px-1.5"
                       style={{ top: `${(m - startMinute) * 1.2}px`, height: `${30 * 1.2}px` }}>
@@ -307,13 +292,20 @@ export default function WeeklyCalendar({
                         const pos = span(b.startTime!, b.endTime!)
                         return pos && (
                           <button key={b.id} onClick={() => selectBlocked(b)}
-                            className={`absolute inset-x-0.5 rounded-md px-1.5 py-0.5 text-start overflow-hidden hover:opacity-80 transition-opacity ${BLOCKED_STYLE.className}`}
-                            style={{ ...BLOCKED_STYLE.style, top: pos.top, height: Math.max(pos.height, 20) }}>
-                            <div className="text-xs font-medium truncate">⛔ {b.reason || t(lang, 'calBlocked')}</div>
+                            className={`absolute inset-x-0.5 rounded-md px-1.5 py-0.5 text-start overflow-hidden hover:opacity-80 transition-opacity ${isBreak(b.reason) ? BREAK_CLASS : BLOCKED_STYLE.className}`}
+                            style={{ ...(isBreak(b.reason) ? {} : BLOCKED_STYLE.style), top: pos.top, height: Math.max(pos.height, 20) }}>
+                            <div className="text-xs font-medium truncate">
+                              {isBreak(b.reason) ? `☕ ${t(lang, 'calBreak')}` : isFrozen(b.reason) ? `❄️ ${t(lang, 'frozen')}` : `⛔ ${b.reason || t(lang, 'calBlocked')}`}
+                            </div>
                           </button>
                         )
                       })}
                     </>
+                  )}
+                  {dayStr === format(now, 'yyyy-MM-dd') && nowMinute >= startMinute && nowMinute < endMinute && (
+                    <div className="absolute inset-x-0 z-20 h-0.5 bg-red-500 pointer-events-none" style={{ top: (nowMinute - startMinute) * 1.2 }}>
+                      <span className="absolute -top-[3px] -start-1 w-2 h-2 rounded-full bg-red-500" />
+                    </div>
                   )}
                   {dayAppts.map((appt) => {
                     const top = (timeToMinutes(appt.startTime) - startMinute) * 1.2
@@ -329,15 +321,16 @@ export default function WeeklyCalendar({
                       ? 'bg-cal-rec'
                       : STATUS_COLORS[appt.status] ?? 'bg-cal'
                     return (
-                      <button key={appt.id} onClick={() => setSelected(appt)}
+                      // Its own direction: the board is always left to right, and cut a Hebrew name at its start.
+                      <button key={appt.id} onClick={() => setSelected(appt)} dir={lang === 'EN' ? 'ltr' : 'rtl'}
                         title={appt.pendingCancellationApproval ? t(lang, 'cancellationRequestedBadge') : appt.recurringSeriesId ? t(lang, 'partOfSeries') : undefined}
-                        className={`absolute inset-x-0.5 z-10 rounded-md px-1.5 py-1 text-left overflow-hidden ${appt.pendingCancellationApproval ? 'text-[#172027]' : 'text-white'} ${color} hover:opacity-80 transition-opacity`}
+                        className={`absolute inset-x-0.5 z-10 rounded-md px-1.5 py-1 text-start overflow-hidden ${appt.pendingCancellationApproval ? 'text-[#172027]' : 'text-white'} ${color} hover:opacity-80 transition-opacity`}
                         style={{ top, height: Math.max(height, 24) }}>
                         {/* One line, not two — a short appointment's block (min 24px) only has
                             room for a single text-xs line; a second stacked line gets silently
                             clipped by overflow-hidden, hiding the service name entirely. */}
                         <div className="text-xs font-medium truncate">
-                          {appt.pendingCancellationApproval ? '⚠️ ' : appt.recurringSeriesId && '🔁 '}{appt.customer.name} · {itemName(appt.item, lang)}
+                          {appt.pendingCancellationApproval ? '⚠️ ' : appt.recurringSeriesId && '🔁 '}<bdi>{fullName(appt.customer)}</bdi> · {itemName(appt.item, lang)}
                         </div>
                       </button>
                     )
@@ -363,84 +356,12 @@ export default function WeeklyCalendar({
         <ScheduleInfoModal sel={scheduleSel} lang={lang} onClose={() => setScheduleSel(null)} />
       )}
 
-      {selected && (
-        <div onClick={() => setSelected(null)} className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div onClick={(e) => e.stopPropagation()} className="bg-surface rounded-2xl p-6 w-full max-w-sm border border-line">
-            <div className="relative mb-4">
-              <div className="text-center px-11">
-                <h2 className="text-ink font-semibold text-lg">{`${selected.customer.name} ${selected.customer.familyName ?? ''}`.trim()}</h2>
-                {selected.pendingCancellationApproval && (
-                  <div className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">⚠️ {t(lang, 'cancellationRequestedBadge')}</div>
-                )}
-                {selected.recurringSeriesId && (
-                  <div className="text-xs text-cal-rec dark:text-[#f08bb9] mt-0.5">🔁 {t(lang, 'partOfSeries')}</div>
-                )}
-              </div>
-              <button onClick={() => setSelected(null)}
-                className="absolute top-1/2 -translate-y-1/2 end-0 w-11 h-11 flex items-center justify-center rounded-lg text-muted hover:text-ink hover:bg-cream text-2xl leading-none transition-colors"
-                aria-label={t(lang, 'close')}>✕</button>
-            </div>
-            <div className="space-y-2 text-sm mb-6">
-              <Row label={t(lang, 'service')} value={itemName(selected.item, lang)} />
-              <Row label={t(lang, 'date')} value={formatDay(parseISO(selected.date.slice(0, 10)), lang, 'shortYear')} />
-              <Row label={t(lang, 'time')} value={`${selected.startTime} – ${selected.endTime}`} />
-              <Row label={t(lang, 'phone')} value={selected.customer.phone} />
-              {selected.notes && <Row label={t(lang, 'notesLabel')} value={selected.notes} />}
-              <Row label={t(lang, 'status')} value={t(lang, STATUS_LABEL[selected.status] ?? 'statusConfirmed')}
-                valueClass={selected.status === 'CONFIRMED' ? 'text-coral-dark' : selected.status === 'COMPLETED' ? 'text-green-700 dark:text-green-400' : 'text-muted'} />
-              {!selected.pendingCancellationApproval && selected.attendanceStatus && selected.status === 'CONFIRMED' && (
-                <div className="flex justify-end"><AttendanceBadge lang={lang} attendanceStatus={selected.attendanceStatus} status={selected.status} /></div>
-              )}
-            </div>
-            {selected.photoUrl && (
-              <div className="mb-6">
-                <div className="text-muted text-sm mb-2">{t(lang, 'referencePhoto')}</div>
-                <a href={mediaUrl(selected.photoUrl)} target="_blank" rel="noreferrer">
-                  <img src={mediaUrl(selected.photoUrl)} alt={t(lang, 'referencePhoto')}
-                    className="w-full max-h-64 object-cover rounded-xl border border-line hover:border-coral transition-colors" />
-                </a>
-              </div>
-            )}
-            {selected.status === 'CONFIRMED' && (
-              <div className="space-y-2">
-                {!selected.pendingCancellationApproval && (
-                  <button onClick={() => setShowReschedule(true)}
-                    className="w-full border border-line text-ink hover:bg-cream text-sm font-medium py-2 rounded-lg transition-colors">
-                    {t(lang, 'rescheduleAppointment')}
-                  </button>
-                )}
-                <button onClick={() => setShowCancelOptions(true)}
-                  className={`w-full text-sm font-medium py-2 rounded-lg transition-colors ${
-                    selected.pendingCancellationApproval ? 'bg-cal-ask hover:bg-cal-ask/80 text-[#172027]' : 'bg-coral hover:bg-coral-dark text-on-coral'
-                  }`}>
-                  {selected.pendingCancellationApproval ? t(lang, 'resolveCancellationRequest') : t(lang, 'cancel')}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+      {selected && <AppointmentDetailsModal key={selected.id} id={selected.id} initial={selected} lang={lang} onClose={() => setSelected(null)} />}
+      {hour && (
+        <HourWindow lang={lang} {...hour} onClose={() => setHour(null)}
+          onBook={() => { setHour(null); onSlotClick?.(hour.date, hour.time) }} />
       )}
-
-      {selected && showCancelOptions && (
-        <CancelOptionsModal
-          lang={lang}
-          appointmentId={selected.id}
-          waitlistEnabled={settings?.waitlistEnabled ?? false}
-          pendingCancellation={selected.pendingCancellationApproval}
-          onClose={() => setShowCancelOptions(false)}
-          onDone={onCancelFlowDone}
-        />
-      )}
-
-      {selected && showReschedule && (
-        <RescheduleModal
-          lang={lang}
-          appointmentId={selected.id}
-          itemId={selected.item.id}
-          onClose={() => setShowReschedule(false)}
-          onDone={onRescheduleDone}
-        />
-      )}
+      {ownDate && <DateWindow lang={lang} date={ownDate} onClose={() => setOwnDate(null)} />}
     </div>
   )
 }
@@ -458,8 +379,24 @@ function ScheduleInfoModal({ sel, lang, onClose }: {
   sel: ScheduleSelection; lang: string; onClose: () => void
 }) {
   const fmt = (d: Date) => formatDay(d, lang, 'long')
+  const client = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const slot = sel.kind === 'blocked' ? sel.slot : null
+  const own = slot && isBreak(slot.reason) ? 'break' : slot && isFrozen(slot.reason) ? 'frozen' : null
+  const oneDay = sel.kind === 'blocked' && sel.rangeStart.getTime() === sel.rangeEnd.getTime()
+  async function remove() {
+    setBusy(true)
+    try {
+      await api.delete(`/admin/schedule/blocked/${slot!.id}`)
+      await client.invalidateQueries({ queryKey: ['schedule'] })
+      toast(t(lang, 'savedT'))
+      onClose()
+    } catch (err) { toast(apiError(err) ?? t(lang, 'somethingWentWrong'), true); setBusy(false) }
+  }
   const view = sel.kind === 'closed'
     ? { icon: '🔒', title: t(lang, 'calClosedTitle'), accent: 'text-muted', body: t(lang, 'calClosedBody') }
+    : own === 'frozen' ? { icon: '❄️', title: t(lang, 'frozen'), accent: 'text-rose-600 dark:text-rose-400', body: t(lang, 'frozenBody') }
+    : own === 'break' ? { icon: '☕', title: t(lang, 'calBreak'), accent: 'text-teal', body: t(lang, 'breakOnce') }
     : sel.kind === 'break'
     ? { icon: '☕', title: t(lang, 'calBreak'), accent: 'text-teal', body: t(lang, 'calBreakBody') }
     : { icon: '⛔', title: t(lang, 'calBlocked'), accent: 'text-rose-600 dark:text-rose-400', body: t(lang, 'calBlockedBody') }
@@ -482,7 +419,7 @@ function ScheduleInfoModal({ sel, lang, onClose }: {
                 ? fmt(sel.rangeStart)
                 : `${fmt(sel.rangeStart)} ${t(lang, 'throughDate')} ${fmt(sel.rangeEnd)}`} />
               <Row label={t(lang, 'time')} value={sel.slot.startTime ? `${sel.slot.startTime} – ${sel.slot.endTime}` : t(lang, 'fullDay')} />
-              {sel.slot.reason && <Row label={t(lang, 'calReason')} value={sel.slot.reason} />}
+              {sel.slot.reason && !own && <Row label={t(lang, 'calReason')} value={sel.slot.reason} />}
             </>
           ) : (
             <>
@@ -492,6 +429,11 @@ function ScheduleInfoModal({ sel, lang, onClose }: {
           )}
         </div>
         <p className="text-muted text-sm mb-6">{view.body}</p>
+        {/* A date range is taken off on the schedule page, where each of its days is listed. */}
+        {oneDay && (
+          <button disabled={busy} onClick={() => void remove()}
+            className="w-full mb-2 border border-line text-red-600 hover:bg-cream disabled:opacity-50 text-sm font-medium py-2 rounded-lg transition-colors">{t(lang, 'remove')}</button>
+        )}
         <Link to="/admin/schedule"
           className="block w-full text-center border border-line text-ink hover:bg-cream text-sm font-medium py-2 rounded-lg transition-colors">
           {t(lang, 'calEditInSchedule')}

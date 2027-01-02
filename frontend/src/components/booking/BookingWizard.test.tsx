@@ -38,7 +38,7 @@ const business = {
 function mockAnonymous() {
   vi.mocked(useCustomerAuth).mockReturnValue({
     user: null, isAuthenticated: false, language: 'EN', setLang: vi.fn(),
-    loginWithWhatsAppToken: vi.fn(), requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
+    requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
   } as ReturnType<typeof useCustomerAuth>)
 }
 
@@ -101,7 +101,7 @@ describe('BookingWizard', () => {
   })
 
   it('WhatsApp deep-link lands on date selection with no way back to service selection, but back returns once past it', async () => {
-    // Mirrors WhatsAppLandingPage's redirect: /:slug/book?itemId=<id>, skipping step 1. The
+    // A booking link for one service: /:slug/book?itemId=<id>, skipping step 1. The
     // service was already chosen in the WhatsApp chat, so date selection is the floor: no back
     // control here, and the browser's own back button is (best-effort) trapped too. Past this
     // floor, though, the in-page back control comes back and steps down to (never past) it.
@@ -214,7 +214,7 @@ describe('BookingWizard', () => {
     vi.mocked(useCustomerAuth).mockReturnValue({
       user: { id: '1', name: 'Jane', familyName: 'Doe', phone: '+15559998888' },
       isAuthenticated: true, language: 'EN', setLang: vi.fn(),
-      loginWithWhatsAppToken: vi.fn(), requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
+      requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
     } as ReturnType<typeof useCustomerAuth>)
 
     renderWizard()
@@ -356,7 +356,7 @@ describe('BookingWizard', () => {
     vi.mocked(useCustomerAuth).mockReturnValue({
       user: { id: '1', name: 'Jane', familyName: 'Doe', phone: '+15559998888' },
       isAuthenticated: true, language: 'EN', setLang: vi.fn(),
-      loginWithWhatsAppToken: vi.fn(), requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
+      requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
     } as ReturnType<typeof useCustomerAuth>)
     const myAppointment = {
       id: 'appt-mine', businessSlug: 'test-business', businessName: 'Test Business',
@@ -413,7 +413,7 @@ describe('BookingWizard', () => {
     vi.mocked(useCustomerAuth).mockReturnValue({
       user: { id: '1', name: 'Jane', familyName: 'Doe', phone: '+15559998888' },
       isAuthenticated: true, language: 'EN', setLang: vi.fn(),
-      loginWithWhatsAppToken: vi.fn(), requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
+      requestOtp: vi.fn(), verifyOtp: vi.fn(), logout: vi.fn(),
     } as ReturnType<typeof useCustomerAuth>)
     renderWizard()
 

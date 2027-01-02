@@ -9,12 +9,13 @@ import { imageTooLarge } from '../../lib/imageFile'
 import { apiError } from '../../lib/apiError'
 import { t, itemName } from '../../lib/i18n'
 import { mediaUrl } from '../../lib/media'
+import { ServiceArt, ServicePicture, type Pic } from '../../components/admin/ServicePicture'
 
 type GalleryPhoto = { id: string; url: string }
 type PhotoMode = 'None' | 'OwnerGallery' | 'CustomerUpload' | 'Both'
 type Item = {
   id: string; nameEn: string; nameAr: string; nameHe: string; durationMinutes: number | null; price: number | null
-  photoMode: PhotoMode; isBookable: boolean; galleryPhotos: GalleryPhoto[]
+  photoMode: PhotoMode; isBookable: boolean; galleryPhotos: GalleryPhoto[]; photo?: string | null
 }
 const EMPTY = { nameEn: '', nameAr: '', nameHe: '', durationMinutes: 30, price: '', photoMode: 'None' as PhotoMode, isBookable: true }
 
@@ -27,7 +28,7 @@ function durationOptions(current: number) {
 
 const OWN: Record<string, 'nameEn' | 'nameAr' | 'nameHe'> = { EN: 'nameEn', AR: 'nameAr', HE: 'nameHe' }
 
-// In the phone app (`app`) a tap on a service opens it, deleting is inside, and one name is enough.
+// One name is enough. In the older phone app (`app`) a tap on a service opens it, and deleting is inside.
 export default function ServicesPage({ app = false }: { app?: boolean }) {
   const queryClient = useQueryClient()
   const { language: lang } = useAuth()
@@ -37,6 +38,8 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
   const [form, setForm] = useState(EMPTY)
   // The form as it was opened (or last saved) -- edits since then are unsaved.
   const [savedForm, setSavedForm] = useState(EMPTY)
+  // Undefined until the picture is changed.
+  const [pic, setPic] = useState<Pic>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [uploadingGallery, setUploadingGallery] = useState(false)
@@ -51,12 +54,13 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
   // Keep the modal's gallery list in sync with the latest fetched data while editing.
   const editingService = editing ? services.find((s) => s.id === editing.id) ?? editing : null
 
-  const dirty = showForm && JSON.stringify(form) !== JSON.stringify(savedForm)
+  const dirty = showForm && (JSON.stringify(form) !== JSON.stringify(savedForm) || !!pic)
   const unsavedDialog = useUnsavedChangesGuard(dirty, lang)
 
-  function openCreate() { setEditing(null); setForm(EMPTY); setSavedForm(EMPTY); setError(''); setGalleryError(''); setShowForm(true) }
+  function openCreate() { setEditing(null); setPic(undefined); setForm(EMPTY); setSavedForm(EMPTY); setError(''); setGalleryError(''); setShowForm(true) }
   function openEdit(s: Item) {
     setEditing(s)
+    setPic(undefined)
     const values = {
       nameEn: s.nameEn, nameAr: s.nameAr, nameHe: s.nameHe,
       durationMinutes: s.durationMinutes ?? 30, price: s.price === null ? '' : String(s.price),
@@ -97,19 +101,22 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
       const own = form[OWN[lang] ?? 'nameEn'].trim()
       const payload = {
         ...form,
-        // Names left empty in the app take the owner's own language.
-        ...(app && { nameEn: form.nameEn.trim() || own, nameAr: form.nameAr.trim() || own, nameHe: form.nameHe.trim() || own }),
+        // Names left empty take the owner's own language.
+        ...({ nameEn: form.nameEn.trim() || own, nameAr: form.nameAr.trim() || own, nameHe: form.nameHe.trim() || own }),
         durationMinutes: form.isBookable ? Number(form.durationMinutes) : null,
         price: form.price === '' ? null : Number(form.price),
       }
-      if (editing) {
-        const { data } = await api.patch(`/admin/items/${editing.id}`, payload)
-        setEditing(data)
-      } else {
-        const { data } = await api.post('/admin/items', payload)
-        setEditing(data)
-      }
+      const { data } = editing ? await api.patch<Item>(`/admin/items/${editing.id}`, payload) : await api.post<Item>('/admin/items', payload)
+      setEditing(data)
       setSavedForm(form)
+      if (pic) {
+        if (pic.file) {
+          const photo = new FormData()
+          photo.append('file', pic.file)
+          await api.post(`/admin/items/${data.id}/photo`, photo)
+        } else await api.put(`/admin/items/${data.id}/photo`, { picture: pic.photo })
+        setPic(undefined)
+      }
       // On first creation of a gallery/both-mode service, keep the modal open so gallery photos
       // can be added right away (the service has to exist first); on every later save, close it.
       const needsGallerySetup = wasCreating && (form.photoMode === 'OwnerGallery' || form.photoMode === 'Both')
@@ -187,8 +194,9 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
       ) : (
         <div className="grid gap-3">
           {services.map((s) => (
-            <div key={s.id} className="bg-surface border border-line rounded-xl px-5 py-4 flex items-center justify-between relative">
-              <div>
+            <div key={s.id} className="bg-surface border border-line rounded-xl px-5 py-4 flex items-center justify-between gap-4 relative">
+              {!app && <ServiceArt photo={s.photo} className="w-14 h-14 shrink-0 rounded-xl" />}
+              <div className="min-w-0 flex-1">
                 {/* The dashboard's own language first, then the other two. */}
                 <div className="text-ink font-medium">{itemName(s, lang)}</div>
                 {!app && <div className="text-muted text-sm mt-0.5">
@@ -228,10 +236,10 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
             {error && <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/40 dark:border-red-800/50 dark:text-red-400 text-sm rounded-lg px-4 py-3 mb-4">{error}</div>}
             <form onSubmit={handleSubmit} className="space-y-4">
               {[[`${t(lang, 'name')} (${t(lang, 'langEnglish')})`, 'nameEn'], [`${t(lang, 'name')} (${t(lang, 'langArabic')})`, 'nameAr'], [`${t(lang, 'name')} (${t(lang, 'langHebrew')})`, 'nameHe']]
-                .sort((a, b) => (app ? Number(b[1] === OWN[lang]) - Number(a[1] === OWN[lang]) : 0)).map(([label, key]) => (
+                .sort((a, b) => Number(b[1] === OWN[lang]) - Number(a[1] === OWN[lang])).map(([label, key]) => (
                 <div key={key}>
-                  <label htmlFor={`service-${key}`} className="block text-sm font-medium text-ink mb-1.5">{label}{app && key !== OWN[lang] && ` · ${t(lang, 'optional')}`}</label>
-                  <input id={`service-${key}`} type="text" required={!app || key === OWN[lang]} value={form[key as keyof typeof form] as string}
+                  <label htmlFor={`service-${key}`} className="block text-sm font-medium text-ink mb-1.5">{label}{key !== OWN[lang] && ` · ${t(lang, 'optional')}`}</label>
+                  <input id={`service-${key}`} type="text" required={key === OWN[lang]} value={form[key as keyof typeof form] as string}
                     onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
                     className="w-full bg-cream border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-coral" />
                 </div>
@@ -259,6 +267,7 @@ export default function ServicesPage({ app = false }: { app?: boolean }) {
                     className="w-full bg-cream border border-line rounded-lg px-3 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-coral" />
                 </div>
               </div>
+              {!app && <ServicePicture lang={lang} photo={pic ? pic.photo : editing?.photo ?? null} onChange={setPic} />}
               <div>
                 <label htmlFor="service-photo-mode" className="block text-sm font-medium text-ink mb-1.5">{t(lang, 'photoMode')}</label>
                 <select id="service-photo-mode" value={form.photoMode}

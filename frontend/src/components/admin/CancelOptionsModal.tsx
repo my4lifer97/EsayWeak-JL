@@ -1,17 +1,15 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { t } from '../../lib/i18n'
 import CustomerPicker, { type CustomerSelection } from './CustomerPicker'
 
 export default function CancelOptionsModal({
-  lang, appointmentId, waitlistEnabled, pendingCancellation = false, onClose, onDone,
+  lang, appointmentId, waitlistEnabled, onClose, onDone,
 }: {
   lang: string
   appointmentId: string
   waitlistEnabled: boolean
-  // The customer asked to cancel and the owner is deciding -- adds "keep the appointment".
-  pendingCancellation?: boolean
   onClose: () => void
   onDone: () => void
 }) {
@@ -19,7 +17,8 @@ export default function CancelOptionsModal({
   const [replaceSelection, setReplaceSelection] = useState<CustomerSelection | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  // Cancel, keep and replace each send the customer a WhatsApp message by default.
+  const queryClient = useQueryClient()
+  // Cancel and replace each send the customer a WhatsApp message by default.
   const [notifyCustomer, setNotifyCustomer] = useState(true)
 
   // Every action shows the server's reason on failure instead of silently doing nothing.
@@ -50,8 +49,28 @@ export default function CancelOptionsModal({
     return run(() => api.patch(`/admin/appointments/${appointmentId}`, { status: 'CANCELLED', notifyWaitlist, notifyCustomer }))
   }
 
-  function keep() {
-    return run(() => api.post(`/admin/appointments/${appointmentId}/keep?notifyCustomer=${notifyCustomer}`))
+  // As in the phone app, where it took the place of "keep the appointment": the booking is cancelled
+  // and its time stays closed. Closed first and cancelled after, so the time is never open to others
+  // in between. The customer gets no message about it, whatever the tick says.
+  async function freeze() {
+    const url = `/admin/appointments/${appointmentId}`
+    const { data: a } = await api.get<{ date: string; startTime: string; endTime: string }>(url)
+    let block: string | undefined
+    try {
+      block = (await api.post<{ id: string }>('/admin/schedule/blocked', {
+        date: a.date.slice(0, 10), startTime: a.startTime, endTime: a.endTime, reason: t(lang, 'frozen'),
+      })).data.id
+    } catch (err) {
+      // 409: this time is closed already, for example by a first try that was cut off.
+      if ((err as { response?: { status?: number } }).response?.status !== 409) throw err
+    }
+    try {
+      await api.patch(url, { status: 'CANCELLED', notifyWaitlist: false, notifyCustomer: false })
+    } catch (err) {
+      // Refused, so still booked: open the time again. Without an answer it may well be cancelled, and stays closed.
+      if (block && (err as { response?: unknown }).response) await api.delete(`/admin/schedule/blocked/${block}`).catch(() => {})
+      throw err
+    } finally { void queryClient.invalidateQueries({ queryKey: ['schedule'] }) }
   }
 
   async function replaceCustomer() {
@@ -72,7 +91,7 @@ export default function CancelOptionsModal({
 
   return (
     <div onClick={onClose} className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div onClick={(e) => e.stopPropagation()} className="bg-surface rounded-2xl p-6 w-full max-w-sm border border-line">
+      <div onClick={(e) => e.stopPropagation()} className="bg-surface rounded-2xl p-6 w-full max-w-sm border border-line max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-start mb-4">
           <h2 className="text-ink font-semibold text-lg">{t(lang, 'cancelOptionsTitle')}</h2>
           <button onClick={onClose} aria-label={t(lang, 'close')}
@@ -85,13 +104,6 @@ export default function CancelOptionsModal({
         {mode === 'options' ? (
           <div className="space-y-4">
             <div className="space-y-2">
-              {pendingCancellation && (
-                <button type="button" disabled={loading} onClick={keep}
-                  className="w-full text-start bg-teal-tint hover:bg-teal-tint/70 disabled:opacity-50 text-ink rounded-xl px-4 py-3 transition-colors">
-                  <div className="text-sm font-semibold">{t(lang, 'keepAppointment')}</div>
-                  <div className="text-xs text-muted mt-0.5">{t(lang, 'keepAppointmentHint')}</div>
-                </button>
-              )}
               {waitlistEnabled && (
                 <button type="button" disabled={loading} onClick={() => cancel(true)}
                   className="w-full text-start bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral rounded-xl px-4 py-3 transition-colors">
@@ -103,6 +115,11 @@ export default function CancelOptionsModal({
                 className="w-full text-start bg-teal-tint hover:bg-teal-tint/70 disabled:opacity-50 text-ink rounded-xl px-4 py-3 transition-colors">
                 <div className="text-sm font-semibold">{t(lang, 'cancelSilently')}</div>
                 {waitlistEnabled && <div className="text-xs text-muted mt-0.5">{t(lang, 'cancelSilentlyHint')}</div>}
+              </button>
+              <button type="button" disabled={loading} onClick={() => run(freeze)}
+                className="w-full text-start bg-teal-tint hover:bg-teal-tint/70 disabled:opacity-50 text-ink rounded-xl px-4 py-3 transition-colors">
+                <div className="text-sm font-semibold">{t(lang, 'freezeB')}</div>
+                <div className="text-xs text-muted mt-0.5">{t(lang, 'freezeH')}</div>
               </button>
               <button type="button" disabled={loading} onClick={() => setMode('replace')}
                 className="w-full text-start bg-teal-tint hover:bg-teal-tint/70 disabled:opacity-50 text-ink rounded-xl px-4 py-3 transition-colors">

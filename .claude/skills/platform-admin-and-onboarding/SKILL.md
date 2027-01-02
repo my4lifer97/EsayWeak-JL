@@ -168,7 +168,7 @@ again" button (`POST .../system-health/owner-email/check`). The worker is off in
 after a restart.
 
 `POST .../whatsapp/link-token` (WhatsApp shareable link, see
-[WhatsApp chatbot](#whatsapp-chatbot-self-hosted-via-baileys-whatsapp-bridge)) is called from inside
+whatsapp-chatbot skill) is called from inside
 the composer to generate a value for the preview. **A temporary password is never applied just by
 generating it** (fixed 2026-10-11 — it used to call `reset-password`, so closing the composer or a
 failed Gmail send left the owner locked out with a password nobody received):

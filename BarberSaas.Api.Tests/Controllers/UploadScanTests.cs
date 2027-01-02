@@ -65,11 +65,11 @@ public class UploadScanTests : IntegrationTestBase
             ("/api/scan-all/appointments/photo", null), ("/api/customer/chats/scan-all/attachment", customer.Token),
             ($"/api/admin/app-chats/{customer.CustomerId}/attachment", owner),
         ];
-        // And the website's Chats page (ChatsTests.SendFile_IsChecked). A new upload makes this fail until it is added here.
+        // A new upload makes this fail until it is added here.
         var inCode = typeof(UploadScan).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(ControllerBase)))
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Count(m => m.GetParameters().Any(p => p.ParameterType == typeof(IFormFile)));
-        Assert.Equal(uploads.Length + 1, inCode);
+        Assert.Equal(uploads.Length, inCode);
 
         Factory.Pictures.Enabled = true;
         foreach (var (url, token) in uploads)

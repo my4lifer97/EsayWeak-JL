@@ -171,7 +171,7 @@ export default function BookingWizard({ business }: { business: BusinessInfo }) 
   // - itemId + date (+ time): a waitlist "slot opened up" notification -- jump to that slot; if
   //   it's already gone by the time they arrive (someone beat them to it), they land on step 3
   //   seeing the real current state, no special-case error needed.
-  // - itemId only: the WhatsApp chatbot booking link (WhatsAppLandingPage) -- the customer
+  // - itemId only: a booking link the owner sent in a chat -- the customer
   //   already picked their item in the chat, so skip step 1 entirely and land on date
   //   selection (step 2), with no sign-up/item-selection step in between.
   useEffect(() => {

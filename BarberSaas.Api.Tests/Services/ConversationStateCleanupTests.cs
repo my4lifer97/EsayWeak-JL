@@ -47,7 +47,7 @@ public class ConversationStateCleanupTests : IntegrationTestBase
             {
                 var file = new ChatAttachment { BusinessId = business.Id, FileName = name, ContentType = "image/jpeg", Data = [1, 2, 3], CreatedAt = at };
                 db.ChatAttachments.Add(file);
-                var message = ChatLog.NewMessage(business.Id, "+972500000010", ChatSender.Customer, text);
+                var message = new ChatMessage { BusinessId = business.Id, CustomerPhone = "+972500000010", Sender = ChatSender.Customer, Text = text };
                 message.AttachmentId = file.Id;
                 db.ChatMessages.Add(message);
                 return message;

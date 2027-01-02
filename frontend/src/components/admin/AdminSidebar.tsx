@@ -3,49 +3,52 @@ import { useAuth } from '../../lib/auth'
 import { useNavigate } from 'react-router-dom'
 import { t, type TKey } from '../../lib/i18n'
 import ThemeToggle from '../ThemeToggle'
-import { useQuery } from '@tanstack/react-query'
-import { api } from '../../lib/api'
-import UnreadBadge, { CHATS_UNREAD_KEY } from './UnreadBadge'
+import UnreadBadge from './UnreadBadge'
+import { useUnread } from './ownerData'
 import { BRAND_NAME } from '../../lib/brand'
 
 const NAV: { to: string; key: TKey; icon: string }[] = [
+  { to: '/admin/today', key: 'today', icon: '☀️' },
   { to: '/admin/dashboard', key: 'dashboard', icon: '📅' },
   { to: '/admin/schedule', key: 'schedule', icon: '🕐' },
   { to: '/admin/appointments', key: 'appointments', icon: '📋' },
   { to: '/admin/recurring', key: 'recurringAppointments', icon: '🔁' },
   { to: '/admin/services', key: 'services', icon: '✂️' },
+  { to: '/admin/customers', key: 'custs', icon: '👥' },
+  { to: '/admin/page', key: 'myPage', icon: '🏪' },
   { to: '/admin/reviews', key: 'navReviews', icon: '★' },
   { to: '/admin/chats', key: 'navChats', icon: '💬' },
-  { to: '/admin/chatbot', key: 'chatbotSettings', icon: '🤖' },
+  { to: '/admin/notifications', key: 'navNotices', icon: '🔔' },
+  { to: '/admin/summary', key: 'sumT', icon: '📊' },
   { to: '/admin/settings', key: 'settings', icon: '⚙️' },
   { to: '/admin/support', key: 'navSupport', icon: '🛟' },
 ]
 
 function NavContent({ lang, onNavigate }: { lang: string; onNavigate?: () => void }) {
-  // Unread customer messages on the Chats page, kept fresh while any owner page is open.
-  const { data: unread = 0 } = useQuery<number>({
-    queryKey: CHATS_UNREAD_KEY,
-    queryFn: () => api.get('/admin/chats/unread-count').then((r) => r.data.count),
-    refetchInterval: 10000,
-  })
+  // Unread chat messages and new notifications, kept fresh while any owner page is open.
+  const { data } = useUnread()
+  const badges: Record<string, number | undefined> = {
+    // `count` is the phone icon's badge: both together.
+    '/admin/chats': data && data.count - (data.notices ?? 0), '/admin/notifications': data?.notices,
+  }
 
   return (
-    <nav className="flex-1 space-y-1">
+    <nav className="flex-1 min-h-0 overflow-y-auto space-y-1">
       {NAV.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           onClick={onNavigate}
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+            `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
               isActive ? 'bg-coral text-on-coral' : 'text-muted hover:text-ink hover:bg-cream'
             }`
           }
         >
           <span>{item.icon}</span>
           <span className="flex-1">{t(lang, item.key)}</span>
-          {item.to === '/admin/chats' && unread > 0 && (
-            <UnreadBadge count={unread} label={t(lang, 'chatsUnread').replace('{n}', String(unread))} />
+          {!!badges[item.to] && (
+            <UnreadBadge count={badges[item.to]!} label={t(lang, 'chatsUnread').replace('{n}', String(badges[item.to]))} />
           )}
         </NavLink>
       ))}

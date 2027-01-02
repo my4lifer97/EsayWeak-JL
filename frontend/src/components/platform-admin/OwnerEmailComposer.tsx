@@ -30,11 +30,11 @@ function loadTemplate(): string {
   }
 }
 
-function buildFields(username: string | null, includeUsername: boolean, password: string | null, includePassword: boolean, chatbotLink: string | null, includeChatbotLink: boolean) {
+function buildFields(username: string | null, includeUsername: boolean, password: string | null, includePassword: boolean, whatsAppLink: string | null, includeWhatsAppLink: boolean) {
   const lines: string[] = []
   if (includeUsername && username) lines.push(`Username: ${username}`)
   if (includePassword && password) lines.push(`Password: ${password}`)
-  if (includeChatbotLink && chatbotLink) lines.push(`Connect your WhatsApp chatbot (open on your phone and scan): ${chatbotLink}`)
+  if (includeWhatsAppLink && whatsAppLink) lines.push(`Connect your WhatsApp (open on your phone and scan): ${whatsAppLink}`)
   // The platform admin panel is served from the same frontend as the owner dashboard.
   if ((includeUsername && username) || (includePassword && password)) lines.push(`Sign in at: ${window.location.origin}/admin/login`)
   return lines.length ? lines.join('\n') : '(nothing selected yet)'
@@ -45,7 +45,7 @@ function applyTemplate(template: string, businessName: string, fields: string) {
 }
 
 // Lets the admin pick exactly which pieces of an owner's account info to send -- username,
-// (freshly generated) password, chatbot link, any combination -- preview the exact email text,
+// (freshly generated) password, WhatsApp link, any combination -- preview the exact email text,
 // and then choose to send it (via the admin's own Gmail, see IOwnerEmailSender), copy it to send
 // by hand, or just read it off screen during a phone call. Reused from both the request-approval
 // flow (pre-filled with a fresh username+temp password) and the business detail page (general
@@ -59,14 +59,14 @@ function applyTemplate(template: string, businessName: string, fields: string) {
 export default function OwnerEmailComposer({ businessId, businessName, businessEmail, username, initialPassword, onClose }: Props) {
   const [includeUsername, setIncludeUsername] = useState(!!username)
   const [includePassword, setIncludePassword] = useState(!!initialPassword)
-  const [includeChatbotLink, setIncludeChatbotLink] = useState(false)
+  const [includeWhatsAppLink, setIncludeWhatsAppLink] = useState(false)
   const [password, setPassword] = useState(initialPassword ?? null)
   // A password passed in (request approval) is already the account's real one. A generated one is
   // only a proposal until this email is sent, or the admin clicks "Set password now" -- so closing
   // the composer or a failed send never locks the owner out.
   const [passwordApplied, setPasswordApplied] = useState(!!initialPassword)
   const [applyingPassword, setApplyingPassword] = useState(false)
-  const [chatbotLink, setChatbotLink] = useState<string | null>(null)
+  const [whatsAppLink, setWhatsAppLink] = useState<string | null>(null)
   const [generatingPassword, setGeneratingPassword] = useState(false)
   const [generatingLink, setGeneratingLink] = useState(false)
   const [genError, setGenError] = useState('')
@@ -141,7 +141,7 @@ export default function OwnerEmailComposer({ businessId, businessName, businessE
   // the template; an edited one keeps the admin's text and has just the old field lines swapped.
   // If those lines were edited too, the body is left alone and a notice offers a rebuild.
   useEffect(() => {
-    const fields = buildFields(username, includeUsername, password, includePassword, chatbotLink, includeChatbotLink)
+    const fields = buildFields(username, includeUsername, password, includePassword, whatsAppLink, includeWhatsAppLink)
     if (fields === fieldsInBody.current) return
     if (!bodyEdited) {
       setBody(applyTemplate(template, businessName, fields))
@@ -154,10 +154,10 @@ export default function OwnerEmailComposer({ businessId, businessName, businessE
     fieldsInBody.current = fields
     setFieldsOutOfSync(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [includeUsername, includePassword, includeChatbotLink, password, chatbotLink])
+  }, [includeUsername, includePassword, includeWhatsAppLink, password, whatsAppLink])
 
   function rebuildBody(fromTemplate = template) {
-    const fields = buildFields(username, includeUsername, password, includePassword, chatbotLink, includeChatbotLink)
+    const fields = buildFields(username, includeUsername, password, includePassword, whatsAppLink, includeWhatsAppLink)
     setBody(applyTemplate(fromTemplate, businessName, fields))
     fieldsInBody.current = fields
     setBodyEdited(false)
@@ -214,14 +214,14 @@ export default function OwnerEmailComposer({ businessId, businessName, businessE
     }
   }
 
-  async function generateChatbotLink() {
+  async function generateWhatsAppLink() {
     setGenError(''); setGeneratingLink(true)
     try {
       const { data } = await platformAdminApi.post(`/platform-admin/businesses/${businessId}/whatsapp/link-token`)
-      setChatbotLink(data.url)
-      setIncludeChatbotLink(true)
+      setWhatsAppLink(data.url)
+      setIncludeWhatsAppLink(true)
     } catch {
-      setGenError('Could not generate a chatbot link')
+      setGenError('Could not generate a WhatsApp link')
     } finally {
       setGeneratingLink(false)
     }
@@ -319,10 +319,10 @@ export default function OwnerEmailComposer({ businessId, businessName, businessE
           )}
 
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={includeChatbotLink} disabled={!chatbotLink} onChange={(e) => setIncludeChatbotLink(e.target.checked)} />
-            {chatbotLink ? <>Chatbot connection link <code className="text-muted text-xs">{chatbotLink}</code></> : 'Chatbot connection link'}
-            {!chatbotLink && (
-              <button type="button" onClick={generateChatbotLink} disabled={generatingLink}
+            <input type="checkbox" checked={includeWhatsAppLink} disabled={!whatsAppLink} onChange={(e) => setIncludeWhatsAppLink(e.target.checked)} />
+            {whatsAppLink ? <>WhatsApp connection link <code className="text-muted text-xs">{whatsAppLink}</code></> : 'WhatsApp connection link'}
+            {!whatsAppLink && (
+              <button type="button" onClick={generateWhatsAppLink} disabled={generatingLink}
                 className="text-coral-dark hover:underline text-xs disabled:opacity-50">
                 {generatingLink ? 'Generating…' : 'Generate link'}
               </button>

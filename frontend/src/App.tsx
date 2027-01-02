@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from './lib/theme'
 import { AuthProvider } from './lib/auth'
@@ -20,7 +20,6 @@ import DocumentLanguage from './components/DocumentLanguage'
 import BusinessPage from './pages/public/BusinessPage'
 import BookPage from './pages/public/BookPage'
 import AppointmentPage from './pages/public/AppointmentPage'
-import WhatsAppLandingPage from './pages/public/WhatsAppLandingPage'
 import WhatsAppLinkPage from './pages/public/WhatsAppLinkPage'
 import BrowseBusinessesPage from './pages/public/BrowseBusinessesPage'
 import MyBookingsPage from './pages/public/MyBookingsPage'
@@ -41,7 +40,11 @@ const SchedulePage = lazyPage(() => import('./pages/admin/SchedulePage'))
 const ServicesPage = lazyPage(() => import('./pages/admin/ServicesPage'))
 const ReviewsPage = lazyPage(() => import('./pages/admin/ReviewsPage'))
 const SettingsPage = lazyPage(() => import('./pages/admin/SettingsPage'))
-const ChatbotSettingsPage = lazyPage(() => import('./pages/admin/ChatbotSettingsPage'))
+const TodayPage = lazyPage(() => import('./pages/admin/TodayPage'))
+const CustomersPage = lazyPage(() => import('./pages/admin/CustomersPage'))
+const MyPage = lazyPage(() => import('./pages/admin/MyPage'))
+const NotificationsPage = lazyPage(() => import('./pages/admin/NotificationsPage'))
+const SummaryPage = lazyPage(() => import('./pages/admin/SummaryPage'))
 const ChatsPage = lazyPage(() => import('./pages/admin/ChatsPage'))
 const SupportPage = lazyPage(() => import('./pages/admin/SupportPage'))
 const PlatformAdminLoginPage = lazyPage(() => import('./pages/platform-admin/LoginPage'))
@@ -66,6 +69,11 @@ const queryClient = new QueryClient({
   },
 })
 
+function ToBusiness() {
+  const { slug } = useParams()
+  return <Navigate to={`/${slug}`} replace />
+}
+
 // A data router (not <BrowserRouter>) so pages can use useBlocker -- the admin forms ask before
 // leaving with unsaved edits (components/admin/useUnsavedChangesGuard).
 const router = createBrowserRouter(createRoutesFromElements(
@@ -87,15 +95,18 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/admin/schedule" element={<SchedulePage />} />
         <Route path="/admin/services" element={<ServicesPage />} />
         <Route path="/admin/reviews" element={<ReviewsPage />} />
-        <Route path="/admin/chatbot" element={<ChatbotSettingsPage />} />
+        <Route path="/admin/today" element={<TodayPage />} />
+        <Route path="/admin/customers" element={<CustomersPage />} />
+        <Route path="/admin/page" element={<MyPage />} />
+        <Route path="/admin/notifications" element={<NotificationsPage />} />
+        <Route path="/admin/summary" element={<SummaryPage />} />
+        {/* The WhatsApp chatbot's page, removed on 2027-01-02; old bookmarks land on the chats. */}
+        <Route path="/admin/chatbot" element={<Navigate to="/admin/chats" replace />} />
         <Route path="/admin/chats" element={<ChatsPage />} />
         <Route path="/admin/settings" element={<SettingsPage />} />
         <Route path="/admin/support" element={<SupportPage />} />
       </Route>
     </Route>
-    {/* Second, parallel entry point alongside the WhatsApp booking-link flow --
-        mainly for a future native mobile app, which can't rely on the customer
-        having already messaged the business on WhatsApp. */}
     <Route path="/login" element={<CustomerLoginPage />} />
     <Route path="/browse" element={<BrowseBusinessesPage />} />
     {/* Public: it is also the account-deletion link on the Google Play listing. */}
@@ -104,7 +115,7 @@ const router = createBrowserRouter(createRoutesFromElements(
     <Route path="/privacy" element={<LegalPage doc="privacy" />} />
     <Route path="/accessibility" element={<LegalPage doc="accessibility" />} />
     {/* Public, read-only storefront — a logged-out visitor who finds a business via
-        the directory can view it; booking still needs the WhatsApp-link session. */}
+        the directory can view it; booking needs a sign-in. */}
     <Route path="/:slug" element={<BusinessPage />} />
     <Route element={<CustomerProtectedRoute />}>
       <Route path="/account/bookings" element={<MyBookingsPage />} />
@@ -113,9 +124,8 @@ const router = createBrowserRouter(createRoutesFromElements(
     {/* Magic-link view stays public and token-secured — opened directly from a
         WhatsApp/SMS reminder, must not require login. */}
     <Route path="/:slug/appointments/:id" element={<AppointmentPage />} />
-    {/* WhatsApp booking-link landing point — establishes the customer session itself
-        (see WhatsAppLandingPage), so it's public and outside CustomerProtectedRoute. */}
-    <Route path="/:slug/w/:token" element={<WhatsAppLandingPage />} />
+    {/* The links the old WhatsApp chatbot sent; they signed the customer in, now they open the page. */}
+    <Route path="/:slug/w/:token" element={<ToBusiness />} />
     {/* Shareable link a platform admin hands off to a business owner so they can scan
         their own WhatsApp-link QR code themselves -- see WhatsAppLinkController. */}
     <Route path="/wa-link/:token" element={<WhatsAppLinkPage />} />

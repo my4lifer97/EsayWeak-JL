@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using BarberSaas.Api.Controllers;
 using BarberSaas.Api.DTOs;
 using BarberSaas.Api.Models;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace BarberSaas.Api.Tests.Controllers;
@@ -599,8 +600,12 @@ public class AdminAppointmentsTests : IntegrationTestBase
         Assert.DoesNotContain("10:30", await Starts($"/api/admin/appointments/availability?date={dateStr}&itemId={hourItem.Id}"));
         Assert.Contains("10:30", await Starts($"/api/admin/appointments/availability?date={dateStr}&itemId={hourItem.Id}&excludeAppointmentId={appt.Id}"));
 
+        using (var db = Db())
+            await db.Appointments.Where(a => a.Id == appt.Id).ExecuteUpdateAsync(u => u.SetProperty(a => a.AttendanceStatus, "CONFIRMED"));
         var resp = await Client.PatchAsJsonAsync($"/api/admin/appointments/{appt.Id}/reschedule", new RescheduleRequest(dateStr, "10:30"));
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        // "I'm coming" was about the old time.
+        using (var db = Db()) Assert.Null(db.Appointments.Single(a => a.Id == appt.Id).AttendanceStatus);
 
         // The customer's magic link: shift it back by 30 minutes. The public slot list only
         // excludes the appointment with its own token.

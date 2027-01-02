@@ -308,21 +308,6 @@ public class CustomerAuthControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PlatformNumber_IncomingMessage_IsIgnoredWithoutAReply()
-    {
-        var req = new HttpRequestMessage(HttpMethod.Post, "/api/whatsapp/bridge/inbound")
-        {
-            Content = JsonContent.Create(new WhatsAppController.BridgeInboundRequest(PlatformWhatsApp.SessionId, "+15558881007", null, "hi")),
-        };
-        req.Headers.Add("X-Bridge-Secret", TestWebApplicationFactory.BridgeSecret);
-
-        var resp = await Client.SendAsync(req);
-
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        Assert.Null((await resp.Content.ReadFromJsonAsync<WhatsAppController.BridgeInboundResponse>())!.Reply);
-    }
-
-    [Fact]
     public async Task RequestOtp_CalledTwiceImmediately_SecondCallIsRateLimited()
     {
         var phone = "+15558880002";

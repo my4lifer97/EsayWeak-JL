@@ -65,13 +65,13 @@ public class CustomerNotifier(AppDbContext db, NotificationOutbox notifications,
         if (business.WhatsAppNumber is null || string.IsNullOrWhiteSpace(customer.Phone)) return;
         if (AppChatNotices.UsesApp(await db.CustomerAccounts.Where(a => a.Id == customer.CustomerAccountId).Select(a => a.AppSeenAt).FirstOrDefaultAsync())) return;
 
-        // The language the chatbot last spoke with them in, like the waitlist message; a customer
+        // The language we last wrote to them in, like the waitlist message; a customer
         // the owner typed in may not have their account linked to this row yet, so match by phone.
         var lastLanguage = await db.CustomerAccounts
             .Where(a => a.Id == customer.CustomerAccountId || a.Phone == customer.Phone)
             .Select(a => a.LastMessageLanguage)
             .FirstOrDefaultAsync(l => l != null);
-        var lang = lastLanguage ?? (business.ChatbotDefaultLanguage ?? business.Language).ToString();
+        var lang = lastLanguage ?? business.Language.ToString();
         var itemName = lang switch { "AR" => item?.NameAr, "HE" => item?.NameHe, _ => item?.NameEn };
         if (string.IsNullOrWhiteSpace(itemName)) itemName = item?.NameEn;
 

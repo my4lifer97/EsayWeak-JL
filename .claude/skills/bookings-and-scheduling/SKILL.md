@@ -24,7 +24,7 @@ choice: the 30-minute grid stays the default for all businesses (no per-business
 setting yet). `gapFilling: false` (`GET /api/admin/appointments/availability?recurring=true`,
 used by the recurring form) returns the grid only, since `RecurringAppointmentsController`
 accepts only grid times. Every booking path validates "start is in the offered list", so gap
-times work everywhere else (wizard, owner booking, reschedules, chatbot) with no extra code.
+times work everywhere else (wizard, owner booking, reschedules) with no extra code.
 
 ### No overlapping bookings (advisory lock)
 Every booking/reschedule write (public, customer, owner) saves through
@@ -106,9 +106,7 @@ Two related, independently-toggleable `Business` settings (`Settings > Booking L
   5-minute gap. Disabled in tests via `Waitlist__WorkerEnabled=false`. A slot whose start time
   already passed is never offered (`WaitlistService.HasStarted`, checked on the first in-request
   send too since QA run 4, which then closes the queue; the owner's "offer to waitlist" uses it as well). Each message is written in the language the WhatsApp
-  **chatbot last replied to that customer in** (`CustomerAccount.LastMessageLanguage`, set by
-  `WhatsAppController.RememberCustomerLanguage` from the resolved reply language on every inbound
-  message the chatbot answers), falling back to the business's `ChatbotDefaultLanguage ?? Language`.
+  **customer was last written to in** (`CustomerAccount.LastMessageLanguage`; the chatbot used to set it), falling back to the business's `Language`.
   - **Rescheduling frees the old slot for the waitlist** (all three paths: customer
     `PATCH /api/customer/appointments/{id}/reschedule`, magic-link `PATCH /api/{slug}/appointments/{id}`,
     owner `PATCH /api/admin/appointments/{id}/reschedule`). The appointment row itself moves (keeps

@@ -2,11 +2,8 @@ import { Outlet, Link, useLocation } from 'react-router-dom'
 import { useCustomerAuth } from '../lib/customerAuth'
 import { t } from '../lib/i18n'
 
-// A customer session starts either by redeeming a WhatsApp booking link (see
-// WhatsAppLandingPage) or by signing in directly with phone+OTP (see CustomerLoginPage) -- an
-// unauthenticated visitor here (an expired/never-had session hitting a guarded route directly)
-// is offered both options rather than a redirect, since there's no single canonical login page
-// the way business/platform-admin auth has.
+// A customer signs in with their phone number and a code (see CustomerLoginPage); without a session
+// this page says so and links there, instead of a redirect.
 export default function CustomerProtectedRoute() {
   const { isAuthenticated, language: lang } = useCustomerAuth()
   // `next` keeps the query: a waitlist link's ?itemId=&date=&time= is the slot being offered.

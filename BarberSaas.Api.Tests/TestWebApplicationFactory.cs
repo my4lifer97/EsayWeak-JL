@@ -26,7 +26,6 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly bool _configureCardcom;
-    private readonly bool _configureOpenAi;
 
     public const string JwtSecret = "test-jwt-signing-secret-at-least-32-chars-long";
     public const string JwtIssuer = "businessesaas-api-test";
@@ -38,18 +37,16 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
     public const string CardcomTerminalNumber = "1000";
     public const string CardcomApiName = "test-api-name";
     public const string CardcomApiPassword = "test-api-password";
-    public const string OpenAiApiKey = "test-openai-api-key";
 
-    // configureCardcom/configureOpenAi: opt-in per test class (default false) so the existing
+    // configureCardcom: opt-in per test class (default false) so the existing
     // "not configured" tests (Cardcom 503, WhatsApp's rule-based fallback) keep exercising those
     // paths by default, while tests that need the real flow can request the relevant config via
     // ConfigureAppConfiguration below -- read lazily per-request (unlike Jwt:Secret), so this
     // timing is safe (see the ConfigureAppConfiguration note further down).
     // inlineNotifications: false runs the real background NotificationQueue (BackgroundNotificationTests).
-    public TestWebApplicationFactory(bool configureCardcom = false, bool configureOpenAi = false, bool inlineNotifications = true)
+    public TestWebApplicationFactory(bool configureCardcom = false, bool inlineNotifications = true)
     {
         _configureCardcom = configureCardcom;
-        _configureOpenAi = configureOpenAi;
         _connection.Open();
 
         // Program.cs reads Jwt:Secret into a plain variable at the top of its top-level
@@ -120,17 +117,6 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
             }));
         }
 
-        if (_configureOpenAi)
-        {
-            // Only set for tests that explicitly opt in (WhatsAppAiChatbotTests) -- every other
-            // test leaves OpenAI:ApiKey unset, so WhatsAppController.ProcessMessageAsync's
-            // dispatcher goes straight to the rule-based path, same as today.
-            builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["OpenAI:ApiKey"] = OpenAiApiKey,
-            }));
-        }
-
         builder.ConfigureServices(services =>
         {
             // AddDbContext registers its options-configuration delegate additively
@@ -152,13 +138,6 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
             // doesn't exist in tests -- swap in a fake.
             services.RemoveAll<IWhatsAppBridgeClient>();
             services.AddSingleton<IWhatsAppBridgeClient, FakeWhatsAppBridgeClient>();
-
-            // Real OpenAI calls would dial out to a real API -- swap in a fake, configurable per
-            // test (canned tool call / canned text / throw). Registered regardless of
-            // _configureOpenAi since WhatsAppController never invokes it unless OpenAI:ApiKey is
-            // also set.
-            services.RemoveAll<IOpenAiChatClient>();
-            services.AddSingleton<IOpenAiChatClient, FakeOpenAiChatClient>();
 
             // Same idea for email -- replace whichever sender Program.cs picked (DevEmailSender
             // here, since no Smtp/Resend config) with one that records, so tests can assert that
@@ -202,7 +181,6 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>
     public FakeVirusScan Viruses => (FakeVirusScan)Services.GetRequiredService<IVirusScan>();
     public FakePushSender Push => (FakePushSender)Services.GetRequiredService<IPushSender>();
     public FakeWhatsAppBridgeClient WhatsAppBridge => (FakeWhatsAppBridgeClient)Services.GetRequiredService<IWhatsAppBridgeClient>();
-    public FakeOpenAiChatClient OpenAi => (FakeOpenAiChatClient)Services.GetRequiredService<IOpenAiChatClient>();
     public FakeCardcomService Cardcom => (FakeCardcomService)Services.GetRequiredService<ICardcomService>();
     public FakeEmailSender Email => (FakeEmailSender)Services.GetRequiredService<IEmailSender>();
     public FakeOwnerEmailSender OwnerEmail => (FakeOwnerEmailSender)Services.GetRequiredService<IOwnerEmailSender>();

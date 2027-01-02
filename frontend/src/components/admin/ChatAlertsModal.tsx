@@ -16,7 +16,7 @@ export type ChatAlertSettings = {
 
 // The Chats page's ⚙️: how the owner hears that a customer asked to talk to them (#2) -- a
 // WhatsApp message to their own number and/or an email, once per chat. Saved through the same
-// partial PATCH /admin/settings as the other settings pages (moved here from WhatsApp Chatbot
+// partial PATCH /admin/settings as the other settings pages (moved here from the old chatbot
 // settings, 2026-10-25).
 export default function ChatAlertsModal({ lang, settings, onClose }: {
   lang: string; settings: ChatAlertSettings; onClose: () => void

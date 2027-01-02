@@ -19,17 +19,6 @@ public class TextCutTests
         Assert.Equal(text, TextCut.Cut(text, 11));
     }
 
-    [Fact]
-    public void ChatMessage_CutAtTheLimit_KeepsWholeEmoji()
-    {
-        var text = new string('a', ChatLog.MaxTextChars - 1) + "😀😀";
-
-        var message = ChatLog.NewMessage("b", "+1", ChatSender.Customer, text);
-
-        Assert.False(HasLoneSurrogate(message.Text));
-        Assert.True(message.Text.Length <= ChatLog.MaxTextChars);
-    }
-
     [Theory]
     [InlineData(115)]
     [InlineData(116)]

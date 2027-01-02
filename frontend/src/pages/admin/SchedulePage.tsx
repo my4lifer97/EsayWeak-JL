@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react'
 import { useConfirmDialog } from '../../components/ConfirmDialog'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
+import { apiError } from '../../lib/apiError'
+import { toast } from '../../components/admin/toast'
 import { useAuth } from '../../lib/auth'
 import { t } from '../../lib/i18n'
 import { formatIsoDate } from '../../lib/dateLocale'
-import { presetForDate } from '../../lib/effectiveSchedule'
+import { ownHours, presetForDate, type DateHours } from '../../lib/effectiveSchedule'
 import { cancelConflicts, confirmScheduleConflicts, type ScheduleConflict } from '../../components/admin/scheduleConflicts'
 import PresetEditorModal, { type PresetChange, type PresetSchedule, type SchedulePreset } from '../../components/admin/PresetEditorModal'
 
 type WorkingHour = { id?: string; dayOfWeek: number; startTime: string; endTime: string; isActive: boolean }
 type Break = { id: string; dayOfWeek: number; startTime: string; endTime: string }
 type BlockedSlot = { id: string; date: string; startTime: string | null; endTime: string | null; reason: string | null }
+type ScheduleData = { workingHours: WorkingHour[]; breaks: Break[]; blockedSlots: BlockedSlot[]; dateHours?: DateHours[] }
 
 export default function SchedulePage() {
   const queryClient = useQueryClient()
@@ -61,7 +64,7 @@ export default function SchedulePage() {
     return () => clearTimeout(timer)
   }, [notice])
 
-  const { data } = useQuery<{ workingHours: WorkingHour[]; breaks: Break[]; blockedSlots: BlockedSlot[] }>({
+  const { data } = useQuery<ScheduleData>({
     queryKey: ['schedule'],
     queryFn: () => api.get('/admin/schedule').then((r) => r.data),
   })
@@ -76,22 +79,13 @@ export default function SchedulePage() {
     queryFn: () => api.get('/admin/schedule/preset-schedule').then((r) => r.data.schedule),
   })
 
-  const initHours = Array.from({ length: 7 }, (_, i) => {
-    const existing = data?.workingHours.find((h) => h.dayOfWeek === i)
-    return existing ?? { dayOfWeek: i, startTime: '09:00', endTime: '18:00', isActive: false }
-  })
-  const [hours, setHours] = useState<WorkingHour[]>(initHours)
-  const [breaks, setBreaks] = useState<Break[]>(data?.breaks ?? [])
-  const [blocked, setBlocked] = useState<BlockedSlot[]>(data?.blockedSlots ?? [])
-
-  // Sync state when data loads
-  if (data && hours.every((h) => !h.id) && data.workingHours.length > 0) {
-    const synced = Array.from({ length: 7 }, (_, i) => data.workingHours.find((h) => h.dayOfWeek === i) ?? { dayOfWeek: i, startTime: '09:00', endTime: '18:00', isActive: false })
-    if (JSON.stringify(synced) !== JSON.stringify(hours)) {
-      setHours(synced)
-      setBreaks(data.breaks)
-      setBlocked(data.blockedSlots)
-    }
+  const hours: WorkingHour[] = Array.from({ length: 7 }, (_, i) =>
+    data?.workingHours.find((h) => h.dayOfWeek === i) ?? { dayOfWeek: i, startTime: '09:00', endTime: '18:00', isActive: false })
+  const breaks = data?.breaks ?? []
+  const blocked = data?.blockedSlots ?? []
+  // Straight from the query, so a time closed from the calendar shows here too.
+  function setBlocked(change: (slots: BlockedSlot[]) => BlockedSlot[]) {
+    queryClient.setQueryData<ScheduleData>(['schedule'], (s) => s && { ...s, blockedSlots: change(s.blockedSlots) })
   }
 
   // A partial block needs both times, in order -- a missing one used to save as a full-day block.
@@ -176,14 +170,8 @@ export default function SchedulePage() {
     }
   }
 
-  // Called after the modal saves/applies/schedules/deletes a preset -- the Working Hours section
-  // above only syncs its local `hours` state from the query once (to avoid clobbering in-progress
-  // manual edits), so an apply/schedule/cancel that changes the live hours needs to push the fresh
-  // values into that state directly rather than relying on that one-time sync to notice.
+  // Called after the modal saves/applies/schedules/deletes a preset.
   async function refreshAfterPresetChange(change?: PresetChange) {
-    const { data: fresh } = await api.get('/admin/schedule')
-    setHours(Array.from({ length: 7 }, (_, i) => fresh.workingHours.find((h: WorkingHour) => h.dayOfWeek === i) ?? { dayOfWeek: i, startTime: '09:00', endTime: '18:00', isActive: false }))
-    setBreaks(fresh.breaks)
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['schedule-presets'] }),
       queryClient.invalidateQueries({ queryKey: ['preset-schedule'] }),
@@ -198,6 +186,9 @@ export default function SchedulePage() {
   // date falls inside a scheduled range shows that preset's hours for the day, and a row past the
   // end of an already-running range shows the Default preset it will revert to.
   function hoursForRow(h: WorkingHour): { hours: WorkingHour; presetName: string | null } {
+    // Hours the owner gave to that one date in the calendar win.
+    const own = ownHours(isoDate(nextDateForDay(h.dayOfWeek)), data?.dateHours)
+    if (own) return { hours: { ...h, startTime: own.startTime, endTime: own.endTime, isActive: true }, presetName: null }
     const match = presetForDate(isoDate(nextDateForDay(h.dayOfWeek)), scheduledChange, presets)
     const day = match?.preset.days.find((d) => d.dayOfWeek === h.dayOfWeek)
     if (!match || !day) return { hours: h, presetName: null }
@@ -205,6 +196,8 @@ export default function SchedulePage() {
   }
   // Same per-date resolution for the Recurring Breaks list, keyed to the same row dates.
   const shownBreaks: (Omit<Break, 'id'> & { id: string })[] = Array.from({ length: 7 }, (_, dow) => {
+    const own = ownHours(isoDate(nextDateForDay(dow)), data?.dateHours)
+    if (own) return own.breaks.map((b, i) => ({ ...b, dayOfWeek: dow, id: `own-${dow}-${i}` }))
     const match = presetForDate(isoDate(nextDateForDay(dow)), scheduledChange, presets)
     return match
       ? match.preset.breaks.filter((b) => b.dayOfWeek === dow).map((b, i) => ({ ...b, id: `${match.preset.id}-${dow}-${i}` }))
@@ -213,8 +206,10 @@ export default function SchedulePage() {
 
   async function cancelScheduledChange(id: string) {
     if (!(await ask(t(lang, 'cancelScheduledChangeConfirm'), { yesLabel: t(lang, 'confirmCancelYes'), noLabel: t(lang, 'confirmCancelNo') }))) return
-    await api.delete(`/admin/schedule/preset-schedule/${id}`)
-    await refreshAfterPresetChange()
+    try {
+      await api.delete(`/admin/schedule/preset-schedule/${id}`)
+      await refreshAfterPresetChange()
+    } catch (err) { toast(apiError(err) ?? t(lang, 'somethingWentWrong'), true) }
   }
 
   return (

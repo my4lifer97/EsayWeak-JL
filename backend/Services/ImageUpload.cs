@@ -10,7 +10,7 @@ public static class ImageUpload
     // (a 5,242,830-byte image was refused at exactly MaxBytes, QA run 3).
     // Three times the file limit, and the file parameter nullable, so a 6MB image reaches
     // ValidateAsync and gets Error instead of the framework's untranslated "Invalid request"
-    // (QA run 11; same as ChatFiles.MaxRequestBodyBytes).
+    // (QA run 11).
     public const long MaxRequestBytes = 3 * MaxBytes;
     public const string Error = "Please upload a JPG, PNG, or WEBP image up to 5MB.";
 

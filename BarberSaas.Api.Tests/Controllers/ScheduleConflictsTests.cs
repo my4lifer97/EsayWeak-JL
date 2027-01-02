@@ -81,24 +81,4 @@ public class ScheduleConflictsTests : IntegrationTestBase
         Assert.Equal([onMonday, inBreak], range!.Select(c => c.Id));
         Assert.Equal([onMonday, inBreak], permanent!.Select(c => c.Id));
     }
-
-    [Fact]
-    public async Task InquiryAlert_WithAnEmptyContact_GoesToTheBusinessEmail()
-    {
-        var (businessId, _) = await SeedOwner("inquiry-fallback");
-        await Client.PatchAsJsonAsync("/api/admin/settings", new { chatbotInquiryEnabled = true, inquiryNotifyViaEmail = true, inquiryEmail = (string?)null });
-        Client.DefaultRequestHeaders.Authorization = null;
-
-        foreach (var message in new[] { "hi", "2", "Do you open on Fridays?" })
-        {
-            var req = new HttpRequestMessage(HttpMethod.Post, "/api/whatsapp/bridge/inbound")
-            {
-                Content = JsonContent.Create(new WhatsAppController.BridgeInboundRequest(businessId, "+15554080001", null, message)),
-            };
-            req.Headers.Add("X-Bridge-Secret", TestWebApplicationFactory.BridgeSecret);
-            (await Client.SendAsync(req)).EnsureSuccessStatusCode();
-        }
-
-        Assert.Contains(Factory.OwnerEmail.Sent, e => e.Email == "inquiry-fallback@example.com" && e.Body.Contains("Fridays"));
-    }
 }

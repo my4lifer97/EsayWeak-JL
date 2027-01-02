@@ -9,16 +9,16 @@ vi.mock('../../lib/api', () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }))
 
-function renderModal(waitlistEnabled = true, pendingCancellation = false, whatsAppNumber: string | null = '+972500000000') {
+function renderModal(waitlistEnabled = true, whatsAppNumber: string | null = '+972500000000') {
   vi.mocked(api.get).mockImplementation((url: string) => Promise.resolve({
-    data: url === '/admin/settings' ? { whatsAppNumber } : [],
+    data: url === '/admin/settings' ? { whatsAppNumber } : url === '/admin/appointments/appt-1' ? { date: '2027-03-01', startTime: '10:00', endTime: '10:30' } : [],
   }))
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const onClose = vi.fn()
   const onDone = vi.fn()
   render(
     <QueryClientProvider client={queryClient}>
-      <CancelOptionsModal lang="EN" appointmentId="appt-1" waitlistEnabled={waitlistEnabled} pendingCancellation={pendingCancellation} onClose={onClose} onDone={onDone} />
+      <CancelOptionsModal lang="EN" appointmentId="appt-1" waitlistEnabled={waitlistEnabled} onClose={onClose} onDone={onDone} />
     </QueryClientProvider>
   )
   return { onClose, onDone }
@@ -29,11 +29,6 @@ beforeEach(() => {
 })
 
 describe('CancelOptionsModal', () => {
-  it('offers "Keep the Appointment" only for a cancellation request', () => {
-    renderModal(true, false)
-    expect(screen.queryByText('Keep the Appointment')).not.toBeInTheDocument()
-  })
-
   it('shows the server error instead of failing silently', async () => {
     vi.mocked(api.patch).mockRejectedValue({ response: { data: { error: 'Slot is no longer available' } } })
     const { onDone } = renderModal(true)
@@ -44,14 +39,29 @@ describe('CancelOptionsModal', () => {
     expect(onDone).not.toHaveBeenCalled()
   })
 
-  it('keeping the appointment declines the request', async () => {
-    vi.mocked(api.post).mockResolvedValue({ data: { id: 'appt-1' } })
-    const { onDone } = renderModal(true, true)
+  it('freezing closes the time first, then cancels without a message', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { id: 'block-1' } })
+    vi.mocked(api.patch).mockResolvedValue({ data: {} })
+    const { onDone } = renderModal(true)
 
-    await userEvent.click(screen.getByText('Keep the Appointment'))
+    await userEvent.click(screen.getByText('Freeze the time'))
 
-    expect(api.post).toHaveBeenCalledWith('/admin/appointments/appt-1/keep?notifyCustomer=true')
+    expect(api.post).toHaveBeenCalledWith('/admin/schedule/blocked', { date: '2027-03-01', startTime: '10:00', endTime: '10:30', reason: 'Frozen' })
+    expect(api.patch).toHaveBeenCalledWith('/admin/appointments/appt-1', { status: 'CANCELLED', notifyWaitlist: false, notifyCustomer: false })
     expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refused freeze opens the time again', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { id: 'block-1' } })
+    vi.mocked(api.delete).mockResolvedValue({ data: {} })
+    vi.mocked(api.patch).mockRejectedValue({ response: { data: { error: 'Already cancelled' } } })
+    const { onDone } = renderModal(true)
+
+    await userEvent.click(screen.getByText('Freeze the time'))
+
+    expect(await screen.findByText('Already cancelled')).toBeInTheDocument()
+    expect(api.delete).toHaveBeenCalledWith('/admin/schedule/blocked/block-1')
+    expect(onDone).not.toHaveBeenCalled()
   })
 
   it('shows all three options when the waitlist is enabled', () => {
@@ -110,19 +120,16 @@ describe('CancelOptionsModal', () => {
 
   it('unticking "let the customer know" sends notifyCustomer:false', async () => {
     vi.mocked(api.patch).mockResolvedValue({ data: { ok: true } })
-    vi.mocked(api.post).mockResolvedValue({ data: { id: 'appt-1' } })
-    renderModal(true, true)
+    renderModal(true)
 
     await userEvent.click(await screen.findByLabelText('Let the customer know'))
-    await userEvent.click(screen.getByText('Keep the Appointment'))
     await userEvent.click(screen.getByText('Cancel Only'))
 
-    expect(api.post).toHaveBeenCalledWith('/admin/appointments/appt-1/keep?notifyCustomer=false')
     expect(api.patch).toHaveBeenCalledWith('/admin/appointments/appt-1', { status: 'CANCELLED', notifyWaitlist: false, notifyCustomer: false })
   })
 
   it('hides the WhatsApp checkbox when the business has no linked number', async () => {
-    renderModal(true, false, null)
+    renderModal(true, null)
 
     await screen.findByText('Cancel Only')
     await new Promise((r) => setTimeout(r, 0))

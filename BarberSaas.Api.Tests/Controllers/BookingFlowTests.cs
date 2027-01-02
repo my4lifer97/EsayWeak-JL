@@ -130,7 +130,7 @@ public class BookingFlowTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task WhatsAppOriginatedBooking_SendsConfirmationAndClearsAwaitingCompletion()
+    public async Task Booking_SendsAWhatsAppConfirmation()
     {
         var (businessToken, slug) = await RegisterAndLoginBusiness("wa-confirm-flow@example.com", "wa-confirm-flow-shop");
         var itemId = await CreateService(businessToken);
@@ -138,17 +138,10 @@ public class BookingFlowTests : IntegrationTestBase
         const string phone = "+15553330099";
         var customerToken = await GetCustomerToken(phone);
 
-        string businessId;
         using (var db = Db())
         {
             var business = await db.Businesses.FirstAsync(b => b.Slug == slug);
             business.WhatsAppNumber = "+15550009999"; // needed for BookingController to attempt a send
-            businessId = business.Id;
-            db.WhatsAppConversationStates.Add(new WhatsAppConversationState
-            {
-                BusinessId = businessId, Phone = phone, Language = "EN",
-                AwaitingBookingCompletion = true, ExpiresAt = DateTime.UtcNow.AddHours(24),
-            });
             await db.SaveChangesAsync();
         }
 
@@ -160,9 +153,6 @@ public class BookingFlowTests : IntegrationTestBase
         var sent = Assert.Single(Factory.WhatsAppSender.Sent, s => s.Phone == phone);
         Assert.Contains("Haircut", sent.Message);
         Assert.Contains(TestDate, sent.Message);
-
-        using var verifyDb = Db();
-        Assert.False(await verifyDb.WhatsAppConversationStates.AnyAsync(s => s.BusinessId == businessId && s.Phone == phone && s.AwaitingBookingCompletion));
     }
 
     // Booking itself needs a customer session, but the confirmation link it returns (id + token)

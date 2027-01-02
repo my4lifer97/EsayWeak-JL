@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { dateLocale } from '../../lib/dateLocale'
 import { api } from '../../lib/api'
+import { apiError } from '../../lib/apiError'
 import { useAuth } from '../../lib/auth'
 import { t } from '../../lib/i18n'
 import StarRating from '../../components/customer/StarRating'
@@ -21,6 +22,7 @@ export default function ReviewsPage({ empty }: { empty?: ReactNode }) {
   const [replyingId, setReplyingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [ask, confirmDialog] = useConfirmDialog(lang)
 
   const { data: reviews = [], isLoading } = useQuery<AdminReview[]>({
@@ -31,26 +33,27 @@ export default function ReviewsPage({ empty }: { empty?: ReactNode }) {
   function startReply(r: AdminReview) {
     setReplyingId(r.id)
     setDraft(r.ownerReply ?? '')
+    setError('')
   }
 
   async function saveReply(id: string) {
     if (!draft.trim()) return
-    setBusy(true)
+    setBusy(true); setError('')
     try {
       await api.post(`/admin/reviews/${id}/reply`, { reply: draft.trim() })
       setReplyingId(null)
       queryClient.invalidateQueries({ queryKey: ['admin-reviews'] })
-    } finally { setBusy(false) }
+    } catch (err) { setError(apiError(err) ?? t(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
 
   async function deleteReply(id: string) {
     if (!(await ask(t(lang, 'confirmDeleteReply'), { yesLabel: t(lang, 'confirmDeleteYes'), noLabel: t(lang, 'confirmCancelNo') }))) return
-    setBusy(true)
+    setBusy(true); setError('')
     try {
       await api.delete(`/admin/reviews/${id}/reply`)
       setReplyingId(null)
       queryClient.invalidateQueries({ queryKey: ['admin-reviews'] })
-    } finally { setBusy(false) }
+    } catch (err) { setError(apiError(err) ?? t(lang, 'somethingWentWrong')) } finally { setBusy(false) }
   }
 
   return (
@@ -98,6 +101,7 @@ export default function ReviewsPage({ empty }: { empty?: ReactNode }) {
                     placeholder={t(lang, 'replyPlaceholder')}
                     className="w-full bg-cream border border-line rounded-xl px-3 py-2 text-ink text-sm placeholder-muted focus:outline-none focus:ring-2 focus:ring-coral"
                   />
+                  {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
                   <div className="flex gap-2">
                     <button onClick={() => saveReply(r.id)} disabled={busy}
                       className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold py-1.5 px-4 rounded-xl transition-colors">

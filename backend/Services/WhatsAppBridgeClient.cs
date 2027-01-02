@@ -10,9 +10,6 @@ namespace BarberSaas.Api.Services;
 public class WhatsAppBridgeClient(HttpClient http) : IWhatsAppBridgeClient
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(15);
-    // Up to ~14MB of base64 that the bridge then uploads to WhatsApp (its own WHATSAPP_TIMEOUT_MS
-    // is 60 s): 15 s told the owner "may not have been sent" on a slow link (QA run 11).
-    public static readonly TimeSpan MediaTimeout = TimeSpan.FromSeconds(60);
 
     private static CancellationToken Within(TimeSpan timeout) => new CancellationTokenSource(timeout).Token;
 
@@ -39,18 +36,6 @@ public class WhatsAppBridgeClient(HttpClient http) : IWhatsAppBridgeClient
     public async Task SendAsync(string businessId, string toPhone, string message)
     {
         var resp = await http.PostAsJsonAsync("/send", new { businessId, toPhone, message }, Within(DefaultTimeout));
-        resp.EnsureSuccessStatusCode();
-    }
-
-    // The file goes inline (base64): the bridge is on Railway's private network, and the
-    // attachment lives in the database, not at a URL the bridge could fetch.
-    public async Task SendMediaAsync(string businessId, string toPhone, string caption, string fileName, string contentType, byte[] data)
-    {
-        var resp = await http.PostAsJsonAsync("/send", new
-        {
-            businessId, toPhone, message = caption,
-            media = new { base64 = Convert.ToBase64String(data), mimetype = contentType, fileName },
-        }, Within(MediaTimeout));
         resp.EnsureSuccessStatusCode();
     }
 

@@ -11,18 +11,9 @@ import { mediaUrl } from '../../lib/media'
 import NewAppointmentModal from '../../components/admin/NewAppointmentModal'
 import CancelOptionsModal from '../../components/admin/CancelOptionsModal'
 import RescheduleModal from '../../components/admin/RescheduleModal'
+import AppointmentDetailsModal from '../../components/admin/AppointmentDetailsModal'
+import { fullName, refreshBookings, type Appointment } from '../../components/admin/ownerData'
 
-type Appointment = {
-  id: string; date: string; startTime: string; endTime: string
-  status: string; notes: string | null
-  customer: { name: string; familyName: string; phone: string }
-  item: { id: string; nameEn: string; nameAr: string; nameHe: string }
-  price: number
-  photoUrl: string | null
-  recurringSeriesId: string | null
-  pendingCancellationApproval: boolean
-  attendanceStatus: string | null
-}
 type Item = { id: string; nameEn: string; nameAr: string; nameHe: string }
 
 const FILTERS: { value: string; key: TKey }[] = [
@@ -58,6 +49,7 @@ export default function AppointmentsPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | 'recurring' | 'onetime'>('all')
   const [showNewAppointment, setShowNewAppointment] = useState(false)
+  const [opened, setOpened] = useState<Appointment | null>(null)
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
   const [rescheduleTarget, setRescheduleTarget] = useState<{ id: string; itemId: string } | null>(null)
   const queryClient = useQueryClient()
@@ -117,12 +109,12 @@ export default function AppointmentsPage() {
 
   function onCancelFlowDone() {
     setCancelTargetId(null)
-    queryClient.invalidateQueries({ queryKey: ['appointments'] })
+    void refreshBookings(queryClient)
   }
 
   function onRescheduleDone() {
     setRescheduleTarget(null)
-    queryClient.invalidateQueries({ queryKey: ['appointments'] })
+    void refreshBookings(queryClient)
   }
 
   const selectClass = 'bg-surface border border-line rounded-lg px-3 py-1.5 text-ink text-sm focus:outline-none focus:ring-2 focus:ring-coral'
@@ -177,9 +169,9 @@ export default function AppointmentsPage() {
         <div className="bg-surface rounded-2xl border border-line overflow-x-auto">
           <table className="w-full text-sm min-w-[720px]">
             <thead>
-              <tr className="border-b border-line text-muted text-left">
+              <tr className="border-b border-line text-muted text-start">
                 {(['date', 'time', 'colCustomer', 'phone', 'service', 'referencePhoto', 'status', 'colActions'] as TKey[]).map((key) => (
-                  <th key={key} className="px-4 py-3 font-medium">{t(lang, key)}</th>
+                  <th key={key} className="px-4 py-3 font-medium text-start">{t(lang, key)}</th>
                 ))}
               </tr>
             </thead>
@@ -189,7 +181,8 @@ export default function AppointmentsPage() {
                   <td className="px-4 py-3 text-ink">{format(parseISO(a.date.slice(0, 10)), 'MMM d, yyyy', { locale: dateLocale(lang) })}</td>
                   <td className="px-4 py-3 text-muted"><bdi dir="ltr">{a.startTime}–{a.endTime}</bdi></td>
                   <td className="px-4 py-3 text-ink font-medium">
-                    {a.recurringSeriesId && <span title={t(lang, 'partOfSeries')}>🔁 </span>}{a.customer.name}
+                    {a.recurringSeriesId && <span title={t(lang, 'partOfSeries')}>🔁 </span>}
+                    <button onClick={() => setOpened(a)} className="text-start hover:text-coral-dark"><bdi>{fullName(a.customer)}</bdi></button>
                   </td>
                   <td className="px-4 py-3 text-muted"><bdi dir="ltr">{a.customer.phone}</bdi></td>
                   <td className="px-4 py-3 text-muted">{itemName(a.item, lang)}</td>
@@ -205,6 +198,8 @@ export default function AppointmentsPage() {
                       <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
                         ⚠️ {t(lang, 'cancellationRequestedBadge')}
                       </span>
+                    ) : a.noShow ? (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">{t(lang, 'noShow')}</span>
                     ) : (
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[a.status] ?? 'bg-gray-100 text-gray-500 dark:bg-gray-800/60 dark:text-gray-400'}`}>
                         {STATUS_LABEL[a.status] ? t(lang, STATUS_LABEL[a.status]) : a.status}
@@ -247,12 +242,12 @@ export default function AppointmentsPage() {
       {showNewAppointment && (
         <NewAppointmentModal lang={lang} onClose={() => setShowNewAppointment(false)} />
       )}
+      {opened && <AppointmentDetailsModal key={opened.id} id={opened.id} initial={opened} lang={lang} onClose={() => setOpened(null)} />}
       {cancelTargetId && (
         <CancelOptionsModal
           lang={lang}
           appointmentId={cancelTargetId}
           waitlistEnabled={settings?.waitlistEnabled ?? false}
-          pendingCancellation={appointments.find((a) => a.id === cancelTargetId)?.pendingCancellationApproval}
           onClose={() => setCancelTargetId(null)}
           onDone={onCancelFlowDone}
         />

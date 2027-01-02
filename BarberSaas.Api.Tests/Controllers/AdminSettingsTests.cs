@@ -67,7 +67,6 @@ public class AdminSettingsTests : IntegrationTestBase
     [InlineData("{\"maxBookingsPerWeek\": 0}")]
     [InlineData("{\"language\": \"FR\"}")]
     [InlineData("{\"language\": \"5\"}")]
-    [InlineData("{\"chatbotDefaultLanguage\": \"xx\"}")]
     [InlineData("{\"inquiryWhatsAppNumber\": \"call me\"}")]
     [InlineData("{\"cancelApprovalWhatsAppNumber\": \"12\"}")]
     [InlineData("{\"inquiryEmail\": \"not-an-email\"}")]
@@ -112,21 +111,25 @@ public class AdminSettingsTests : IntegrationTestBase
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, changed.StatusCode);
     }
 
+    // The WhatsApp chatbot's settings left the page on 2027-01-02: what an owner had saved stays in
+    // the database, and an older copy of the app that still sends them changes nothing.
     [Fact]
-    public async Task ChatbotMessages_WhitespaceIsCleared_AndOverlongRejected()
+    public async Task TheOldChatbotSettings_AreLeftAsTheyWere()
     {
         var token = await RegisterAndLoginBusiness("settings-messages@example.com", "settings-messages-shop");
         Authorize(Client, token);
+        using (var db = Db())
+        {
+            db.Businesses.Single(x => x.Slug == "settings-messages-shop").ChatbotWelcomeMessageEn = "Welcome!";
+            db.SaveChanges();
+        }
 
-        await ConfirmContact(phone: "050-123-4567");
-        var ok = await Client.PatchAsJsonAsync("/api/admin/settings", new { chatbotWelcomeMessageEn = "   ", chatbotDefaultLanguage = "AR", inquiryWhatsAppNumber = "050-123-4567" });
+        var ok = await Client.PatchAsJsonAsync("/api/admin/settings", new { chatbotWelcomeMessageEn = "other", chatbotEnabled = false, chatbotInquiryEnabled = true });
+
         Assert.Equal(System.Net.HttpStatusCode.OK, ok.StatusCode);
-        var settings = await Client.GetFromJsonAsync<SettingsDto>("/api/admin/settings");
-        Assert.Null(settings!.ChatbotWelcomeMessageEn);
-        Assert.Equal("AR", settings.ChatbotDefaultLanguage);
-        Assert.Equal("+972501234567", settings.InquiryWhatsAppNumber);
-
-        var tooLong = await Client.PatchAsJsonAsync("/api/admin/settings", new { chatbotFinalMessageHe = new string('א', 1001) });
-        Assert.Equal(System.Net.HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.DoesNotContain("chatbotWelcome", await Client.GetStringAsync("/api/admin/settings"));
+        using var after = Db();
+        var saved = after.Businesses.Single(x => x.Slug == "settings-messages-shop");
+        Assert.Equal(("Welcome!", true, true), (saved.ChatbotWelcomeMessageEn, saved.ChatbotEnabled, saved.ChatbotInquiryEnabled));
     }
 }

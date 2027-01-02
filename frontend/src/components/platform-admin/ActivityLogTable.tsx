@@ -10,7 +10,7 @@ export type ActivityLogEntry = {
 // ActivityLogFilter.Prettify, applied to just the action-name half for a short dropdown label.
 // Rows written by the system itself, not by a person.
 const SYSTEM_ACTION_LABELS: Record<string, string> = {
-  'WhatsAppLink.LoggedOut': 'WhatsApp bot logged out',
+  'WhatsAppLink.LoggedOut': 'WhatsApp logged out',
 }
 
 function prettifyActionLabel(action: string): string {

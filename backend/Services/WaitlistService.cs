@@ -93,7 +93,7 @@ public class WaitlistService(AppDbContext db, NotificationOutbox notifications, 
                 // In the language of the customer's last WhatsApp message, else the business's
                 // chatbot/storefront language.
                 var lang = entry.CustomerAccount.LastMessageLanguage
-                    ?? (business.ChatbotDefaultLanguage ?? business.Language).ToString();
+                    ?? business.Language.ToString();
                 var itemName = lang switch
                 {
                     "AR" => item?.NameAr,

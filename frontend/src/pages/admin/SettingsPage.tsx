@@ -6,13 +6,15 @@ import { format, parseISO } from 'date-fns'
 import { ar, he, enUS } from 'date-fns/locale'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { t } from '../../lib/i18n'
+import { t, type TKey } from '../../lib/i18n'
 import ContactCode from '../../components/admin/ContactCode'
 import { mediaUrl } from '../../lib/media'
 import ThemeToggle from '../../components/ThemeToggle'
 import { useTheme } from '../../lib/theme'
 import { useConfirmDialog } from '../../components/ConfirmDialog'
 import { useUnsavedChangesGuard } from '../../components/admin/useUnsavedChangesGuard'
+import PlaceFields, { type Place } from '../../components/admin/PlaceFields'
+import { Avatar, Switch } from '../../components/admin/ui'
 
 type BusinessSettings = {
   name: string; phone: string | null; description: string | null; slug: string; logo: string | null
@@ -32,6 +34,9 @@ type BusinessSettings = {
   city: string | null
   addressLine: string | null
   mapUrl: string | null
+  latitude?: number | null; longitude?: number | null
+  cancelHoursBefore?: number | null
+  chatbotInquiryEnabled: boolean
   isListed: boolean
 }
 
@@ -39,8 +44,10 @@ type FormValues = {
   form: {
     name: string; phone: string; description: string; language: 'EN' | 'AR' | 'HE'
     maxBookingsPerDay: string; maxBookingsPerWeek: string
-    city: string; addressLine: string; mapUrl: string
   }
+  place: Place
+  cancelHoursBefore: string
+  chatOn: boolean
   waitlistEnabled: boolean
   requireApprovalOnCustomerCancel: boolean
   cancelApprovalNotifyViaWhatsApp: boolean
@@ -57,8 +64,13 @@ function valuesFrom(business: BusinessSettings): FormValues {
       language: business.language,
       maxBookingsPerDay: business.maxBookingsPerDay?.toString() ?? '',
       maxBookingsPerWeek: business.maxBookingsPerWeek?.toString() ?? '',
-      city: business.city ?? '', addressLine: business.addressLine ?? '', mapUrl: business.mapUrl ?? '',
     },
+    place: {
+      city: business.city ?? '', addressLine: business.addressLine ?? '', mapUrl: business.mapUrl ?? '',
+      latitude: business.latitude ?? null, longitude: business.longitude ?? null,
+    },
+    cancelHoursBefore: business.cancelHoursBefore?.toString() ?? '',
+    chatOn: business.chatbotInquiryEnabled,
     waitlistEnabled: business.waitlistEnabled,
     requireApprovalOnCustomerCancel: business.requireApprovalOnCustomerCancel,
     cancelApprovalNotifyViaWhatsApp: business.cancelApprovalNotifyViaWhatsApp,
@@ -82,12 +94,20 @@ function toPayload(v: FormValues): Record<string, string | number | boolean | nu
     cancelApprovalWhatsAppNumber: v.cancelApprovalWhatsAppNumber || null,
     cancelApprovalNotifyViaEmail: v.cancelApprovalNotifyViaEmail,
     cancelApprovalEmail: v.cancelApprovalEmail || null,
-    city: v.form.city || null,
-    addressLine: v.form.addressLine || null,
-    mapUrl: v.form.mapUrl || null,
+    city: v.place.city || null,
+    addressLine: v.place.addressLine || null,
+    mapUrl: v.place.mapUrl || null,
+    latitude: v.place.latitude, longitude: v.place.longitude,
+    cancelHoursBefore: v.cancelHoursBefore ? Number(v.cancelHoursBefore) : null,
+    chatbotInquiryEnabled: v.chatOn,
     isListed: v.isListed,
   }
 }
+
+// The app's choices, plus the saved one when it is something else.
+const CUT: Record<number, TKey> = { 1: 'cut1', 2: 'cut2', 3: 'cut3', 6: 'cut6', 12: 'cut12', 24: 'cut24', 48: 'cut48' }
+const CANCEL_HOURS = Object.keys(CUT).map(Number)
+const cancelHours = (now?: number | null) => (!now || CANCEL_HOURS.includes(now) ? CANCEL_HOURS : [...CANCEL_HOURS, now].sort((a, b) => a - b))
 
 export default function SettingsPage() {
   const queryClient = useQueryClient()
@@ -101,8 +121,11 @@ export default function SettingsPage() {
   const [form, setForm] = useState<FormValues['form']>({
     name: '', phone: '', description: '', language: 'EN',
     maxBookingsPerDay: '', maxBookingsPerWeek: '',
-    city: '', addressLine: '', mapUrl: '',
   })
+  const [place, setPlace] = useState<Place>({ city: '', addressLine: '', mapUrl: '', latitude: null, longitude: null })
+  const [findingPlace, setFindingPlace] = useState(false)
+  const [cancelHoursBefore, setCancelHoursBefore] = useState('')
+  const [chatOn, setChatOn] = useState(true)
   // Kept out of `form` above -- that object's values are read generically via
   // form[key as keyof typeof form] in the text-input .map()s below, and mixing in a boolean
   // would widen every one of those reads to `string | boolean`.
@@ -150,6 +173,9 @@ export default function SettingsPage() {
   if (business && initializedFor !== business.slug) {
     const v = valuesFrom(business)
     setForm(v.form)
+    setPlace(v.place)
+    setCancelHoursBefore(v.cancelHoursBefore)
+    setChatOn(v.chatOn)
     setWaitlistEnabled(v.waitlistEnabled)
     setRequireApprovalOnCustomerCancel(v.requireApprovalOnCustomerCancel)
     setCancelApprovalNotifyViaWhatsApp(v.cancelApprovalNotifyViaWhatsApp)
@@ -162,7 +188,7 @@ export default function SettingsPage() {
   }
 
   const payload = toPayload({
-    form, waitlistEnabled, requireApprovalOnCustomerCancel,
+    form, place, cancelHoursBefore, chatOn, waitlistEnabled, requireApprovalOnCustomerCancel,
     cancelApprovalNotifyViaWhatsApp, cancelApprovalWhatsAppNumber,
     cancelApprovalNotifyViaEmail, cancelApprovalEmail, isListed,
   })
@@ -329,11 +355,11 @@ export default function SettingsPage() {
                 <img src={logoPreview ?? mediaUrl(business.logo)} alt={business.name}
                   className="w-16 h-16 rounded-full object-cover border border-line" />
               ) : (
-                <div className="w-16 h-16 rounded-full bg-cream border border-line flex items-center justify-center text-2xl">✂️</div>
+                <Avatar name={business.name} className="w-16 h-16 text-2xl" />
               )}
               <div className="flex-1">
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleLogoChange}
-                  className="block w-full text-sm text-muted file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-cream file:text-ink hover:file:bg-line file:cursor-pointer cursor-pointer" />
+                  className="block w-full text-sm text-muted file:me-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-cream file:text-ink hover:file:bg-line file:cursor-pointer cursor-pointer" />
                 {logoFile && (
                   <button type="button" disabled={uploadingLogo} onClick={uploadLogo}
                     className="mt-2 bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors">
@@ -373,26 +399,7 @@ export default function SettingsPage() {
 
         <div className="bg-surface border border-line rounded-2xl p-6 space-y-4">
           <h2 className="text-ink font-semibold mb-1">{t(lang, 'businessLocation')}</h2>
-          <div>
-            <label htmlFor="settings-city" className="block text-sm font-medium text-ink mb-1.5">{t(lang, 'city')}</label>
-            <input id="settings-city" type="text" value={form.city}
-              placeholder={t(lang, 'cityPlaceholder')}
-              onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-              className="w-full bg-cream border border-line rounded-lg px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-coral" />
-          </div>
-          <div>
-            <label htmlFor="settings-address" className="block text-sm font-medium text-ink mb-1.5">{t(lang, 'addressLine')}</label>
-            <input id="settings-address" type="text" value={form.addressLine}
-              onChange={(e) => setForm((f) => ({ ...f, addressLine: e.target.value }))}
-              className="w-full bg-cream border border-line rounded-lg px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-coral" />
-          </div>
-          <div>
-            <label htmlFor="settings-mapurl" className="block text-sm font-medium text-ink mb-1.5">{t(lang, 'mapUrl')}</label>
-            <input id="settings-mapurl" type="url" value={form.mapUrl}
-              placeholder={t(lang, 'mapUrlPlaceholder')}
-              onChange={(e) => setForm((f) => ({ ...f, mapUrl: e.target.value }))}
-              className="w-full bg-cream border border-line rounded-lg px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-coral" />
-          </div>
+          <PlaceFields v={place} lang={lang} onBusy={setFindingPlace} set={(c) => setPlace((x) => ({ ...x, ...c }))} />
           <label className="flex items-start gap-3 cursor-pointer border-t border-line pt-4">
             <input type="checkbox" checked={isListed}
               onChange={(e) => setIsListed(e.target.checked)}
@@ -418,6 +425,21 @@ export default function SettingsPage() {
               </div>
             ))}
           </div>
+        </div>
+
+        <div className="bg-surface border border-line rounded-2xl p-6">
+          <label htmlFor="settings-cancel-hours" className="block text-ink font-semibold mb-1">{t(lang, 'cutT')}</label>
+          <p className="text-muted text-sm mb-3">{t(lang, 'cutS')}</p>
+          <select id="settings-cancel-hours" value={cancelHoursBefore} onChange={(e) => setCancelHoursBefore(e.target.value)}
+            className="w-full bg-cream border border-line rounded-lg px-3 py-2.5 text-ink focus:outline-none focus:ring-2 focus:ring-coral">
+            <option value="">{t(lang, 'cutNone')}</option>
+            {cancelHours(business.cancelHoursBefore).map((h) => <option key={h} value={h}>{CUT[h] ? t(lang, CUT[h]) : t(lang, 'cutN').replace('{n}', String(h))}</option>)}
+          </select>
+        </div>
+
+        <div className="bg-surface border border-line rounded-2xl p-6">
+          <h2 className="text-ink font-semibold mb-3">{t(lang, 'navChats')}</h2>
+          <Switch label={t(lang, 'chatOn')} hint={t(lang, chatOn ? 'chatOnS' : 'chatOffS')} on={chatOn} onChange={setChatOn} />
         </div>
 
         <div className="bg-surface border border-line rounded-2xl p-6 space-y-4">
@@ -508,7 +530,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <button type="submit" disabled={saving}
+        <button type="submit" disabled={saving || findingPlace}
           className="bg-coral hover:bg-coral-dark disabled:opacity-50 text-on-coral font-semibold px-8 py-2.5 rounded-lg transition-colors">
           {saved ? t(lang, 'saved') : saving ? t(lang, 'saving') : t(lang, 'saveChanges')}
         </button>
