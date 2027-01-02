@@ -1,0 +1,95 @@
+Running on iPhone 16 Pro - iOS 26.2 - 15ADD702-F910-4481-A923-7A030B0B44DB
+ > Flow taps
+Tap on ".*הזזת התור.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on ".*14:30.*"... COMPLETED
+Take screenshot t02-move-time... COMPLETED
+Tap on point (8%,16%)... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) ".*ניווט.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t03-directions... COMPLETED
+Tap on point (50%,92%)... COMPLETED
+Tap on (Optional) ".*ביטול התור.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t04-cancel... COMPLETED
+Tap on (Optional) ".*לא, להשאיר.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) "חזרה"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t05-back... COMPLETED
+Tap on (Optional) "בית"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) ".*(עברית|שפה).*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t06-language... COMPLETED
+Tap on (Optional) "English"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t07-english... COMPLETED
+Tap on (Optional) "Quick book.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Tap on (Optional) ".*Haircut and beard.*"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t08-times... COMPLETED
+Tap on (Optional) ".*14:30.*"... COMPLETED
+Tap on (Optional) "Continue"... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t09-details... COMPLETED
+Tap on (Optional) "Notes.*"... COMPLETED
+Tap on point (50%,46%)... COMPLETED
+Input text Short on the sides... COMPLETED
+Take screenshot t10-typing... COMPLETED
+Tap on point (50%,20%)... COMPLETED
+Wait for animation to end... COMPLETED
+Swipe from (0%,55%) to (85%,55%) in 400 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t11-swipe-to-times... COMPLETED
+Swipe from (0%,55%) to (85%,55%) in 400 ms... COMPLETED
+Wait for animation to end... COMPLETED
+Take screenshot t12-swipe-again... COMPLETED
+Running on iPhone 16 Pro - iOS 26.2 - 15ADD702-F910-4481-A923-7A030B0B44DB
+ > Flow taps-owner
+Repeat 3 times...
+  Tap on "Instagram"... COMPLETED
+  Assert that (Optional) "שמור שינויים" is visible... WARNED
+  Tap on point (50%,8%)... COMPLETED
+  Assert that (Optional) "שמור שינויים" is not visible... COMPLETED
+Repeat 3 times... COMPLETED
+Tap on "WhatsApp"... COMPLETED
+Assert that (Optional) "שמור שינויים" is visible... WARNED
+Take screenshot t21-open... COMPLETED
+Input text 0501234567... COMPLETED
+Tap on "שמור שינויים"... FAILED
+
+Element not found: Text matching regex: שמור שינויים
+
+Element with Text matching regex: שמור שינויים not found. Check the UI hierarchy in debug artifacts to verify if the element exists.
+
+Possible causes:
+- Element selector may be incorrect - check if there are similar elements with slightly different names/properties.
+- Element may be temporarily unavailable due to loading state.
+- This could be a real regression that needs to be addressed.
+
+==== Debug output (logs & screenshots) ====
+
+/Users/runner/.maestro/tests/2027-01-02_093253
+Running on iPhone 16 Pro - iOS 26.2 - 15ADD702-F910-4481-A923-7A030B0B44DB
+ > Flow taps-push
+Assert that (Optional) "הפעלה" is visible... COMPLETED
+Take screenshot t40-offer... COMPLETED
+Tap on (Optional) "הפעלה"... COMPLETED
+Take screenshot t40-tapped... COMPLETED
+Assert that (Optional) "Allow" is visible... COMPLETED
+Take screenshot t41-question... COMPLETED
+Tap on (Optional) "Allow"... COMPLETED
+Assert that (Optional) "ההתראות .*" is visible... COMPLETED
+Take screenshot t42-on... COMPLETED
+Assert that (Optional) "never there" is visible... WARNED
+Run ${http.get('http://localhost:4400/ring')}... COMPLETED
+Assert that (Optional) ".*קבעה תספורת.*" is visible... WARNED
+Take screenshot t43-banner... COMPLETED
+Tap on (Optional) ".*קבעה תספורת.*"... WARNED
+Wait for animation to end... COMPLETED
+Take screenshot t44-opened... COMPLETED
+bin
+lib
