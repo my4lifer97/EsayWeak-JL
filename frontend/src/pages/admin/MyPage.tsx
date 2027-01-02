@@ -74,7 +74,8 @@ export default function MyPage() {
         <section className="bg-surface border border-line rounded-2xl overflow-hidden">
           <div className="relative h-40 sm:h-52 bg-coral-tint">
             {s.coverPhoto && <img src={mediaUrl(s.coverPhoto)} alt="" className="w-full h-full object-cover" />}
-            <div className="absolute bottom-3 end-3 flex gap-2">
+            {/* Above the row below, which reaches up over the photo and would take the clicks. */}
+            <div className="absolute z-10 bottom-3 end-3 flex gap-2">
               <button disabled={!!busy} onClick={() => coverInput.current?.click()} className="bg-surface border border-line text-ink hover:bg-cream disabled:opacity-50 text-sm font-medium px-3 py-1.5 rounded-lg">
                 {t(lang, busy === 'cover' ? 'uploading' : s.coverPhoto ? 'changeCover' : 'addCover')}
               </button>
