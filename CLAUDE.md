@@ -425,7 +425,7 @@ BackendUrl                  Public backend URL (used to build Cardcom's WebHookU
 Cardcom:TerminalNumber      Cardcom terminal number -- billing is disabled (503) until this is set
 Cardcom:ApiName             Cardcom API name (sent on LowProfile/Create and GetLpResult)
 Cardcom:ApiPassword         Cardcom API password (sent on the recurring token-charge call only, not on LowProfile/Create)
-Cardcom:MonthlyAmount       Subscription amount in ILS, as a string (default "120")
+Cardcom:MonthlyAmount       Subscription amount in ILS, as a string (default "79", owner 2027-01-02)
 Cardcom:DocumentType        Document Cardcom makes with each payment: Receipt (default, exempt dealer), TaxInvoiceAndReceipt (authorised dealer), empty for none
 Billing:StartsOn            Day subscriptions open, yyyy-MM-dd. Empty = off, even with the Cardcom keys set
 Billing:GraceDays           Days a refused card is retried, business working, before it stops taking bookings (default 7)

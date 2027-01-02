@@ -29,7 +29,7 @@ public class BillingTerms(IConfiguration config)
         return business.TrialEndsAt > atLeast ? business.TrialEndsAt : atLeast;
     }
 
-    public decimal MonthlyAmount => decimal.Parse(config["Cardcom:MonthlyAmount"] ?? "120", CultureInfo.InvariantCulture);
+    public decimal MonthlyAmount => decimal.Parse(config["Cardcom:MonthlyAmount"] ?? "79", CultureInfo.InvariantCulture);
 
     // A refused card is tried again every day for this long, with the business working as usual.
     public int GraceDays => config.GetValue("Billing:GraceDays", 7);

@@ -74,7 +74,7 @@ export default function HomePage() {
         <h2 className="text-3xl font-bold mb-4">{t(lang, 'homePricingTitle')}</h2>
         <p className="text-muted mb-10">{t(lang, 'homePricingSubtitle')}</p>
         <div className="bg-surface border border-coral/40 rounded-2xl p-8">
-          <div className="text-5xl font-bold mb-2">₪120<span className="text-xl text-muted font-normal">{t(lang, 'homePricingPerMonth')}</span></div>
+          <div className="text-5xl font-bold mb-2">₪79<span className="text-xl text-muted font-normal">{t(lang, 'homePricingPerMonth')}</span></div>
           <p className="text-muted mb-8">{t(lang, 'homePricingPerBusiness')}</p>
           <ul className="text-start space-y-3 mb-8">
             {pricingItems.map((item) => (

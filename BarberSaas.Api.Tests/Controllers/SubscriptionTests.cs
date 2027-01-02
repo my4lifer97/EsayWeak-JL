@@ -78,7 +78,7 @@ public class SubscriptionTests() : IntegrationTestBase(configureCardcom: true)
 
         Assert.Equal(due.AddMonths(1), Load().CardcomNextChargeAt!.Value, TimeSpan.FromSeconds(1));
         var charge = Assert.Single(Factory.Cardcom.Charges);
-        Assert.Equal((120m, "Shop", Email), (charge.Amount, charge.PayerName, charge.PayerEmail));
+        Assert.Equal((79m, "Shop", Email), (charge.Amount, charge.PayerName, charge.PayerEmail));
         Assert.Equal(0, (await Run())["total"]);
     }
 
