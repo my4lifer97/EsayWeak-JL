@@ -75,6 +75,8 @@ builder.Services.AddScoped<RecurringAppointmentService>();
 builder.Services.AddScoped<FollowService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<AppChatService>();
+builder.Services.AddHttpClient<IPictureCheck, OpenAiPictureCheck>(client => client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddScoped<UploadScan>();
 builder.Services.AddScoped<AppChatNotices>();
 builder.Services.AddDataProtection();
 builder.Services.AddSingleton<AppChatFileLinks>();

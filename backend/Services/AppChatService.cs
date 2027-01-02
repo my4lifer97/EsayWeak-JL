@@ -14,7 +14,7 @@ public record AppChatPageDto(List<AppChatMessageDto> Messages, bool HasOlder, st
 
 // The mobile app's direct chat (AppChatMessage), shared by the customer's and the owner's
 // controllers so both sides read, send and mark read by the same rules.
-public class AppChatService(AppDbContext db, RequestQuota quota, PushService push, NotificationOutbox outbox, IConfiguration config)
+public class AppChatService(AppDbContext db, RequestQuota quota, PushService push, NotificationOutbox outbox, IConfiguration config, UploadScan scan)
 {
     public const int PageSize = 50;
 
@@ -227,6 +227,7 @@ public class AppChatService(AppDbContext db, RequestQuota quota, PushService pus
             // For both sides: every business's files fill the same database.
             if (!await BusinessHasRoomAsync(businessId, file.Length))
                 return (429, "There is no room for more files in this chat right now. Please try again tomorrow.");
+            if (await scan.CheckAsync(fromOwner ? $"business {businessId}" : $"customer {customerAccountId}", file) is { } no) return no;
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer);
             attachment = new ChatAttachment

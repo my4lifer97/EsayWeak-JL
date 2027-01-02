@@ -5,6 +5,6 @@ namespace BarberSaas.Api.Services;
 // the client, so a sign-up can't claim a version it never saw.
 public static class LegalTerms
 {
-    public const string Version = "2026-11-11";
+    public const string Version = "2027-01-02";
     public const string NotAcceptedError = "Please agree to the Terms of Use and Privacy Policy";
 }

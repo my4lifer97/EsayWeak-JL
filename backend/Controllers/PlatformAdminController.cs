@@ -676,12 +676,13 @@ public class PlatformAdminController(
     [HttpPost("ready-pictures")]
     [Authorize(Policy = "PlatformAdminOnly")]
     [RequestSizeLimit(ImageUpload.MaxRequestBytes)]
-    public async Task<IActionResult> AddReadyPicture(IFormFile? file, [FromServices] IWebHostEnvironment env)
+    public async Task<IActionResult> AddReadyPicture(IFormFile? file, [FromServices] IWebHostEnvironment env, [FromServices] UploadScan scan)
     {
         if (await db.ReadyPictures.CountAsync() >= MaxReadyPictures)
             return BadRequest(new { error = $"The gallery can have up to {MaxReadyPictures} pictures" });
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
+        if (await scan.CheckAsync("the platform admin", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var dir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "ready");
         Directory.CreateDirectory(dir);

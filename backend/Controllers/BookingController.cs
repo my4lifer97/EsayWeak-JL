@@ -300,7 +300,7 @@ public class BookingController(
 
     [HttpPost("appointments/photo")]
     [RequestSizeLimit(ImageUpload.MaxRequestBytes)]
-    public async Task<IActionResult> UploadAppointmentPhoto(string slug, IFormFile? file, [FromServices] RequestQuota quota)
+    public async Task<IActionResult> UploadAppointmentPhoto(string slug, IFormFile? file, [FromServices] RequestQuota quota, [FromServices] UploadScan scan)
     {
         // Anonymous, so limited per IP (QA run 6: unlimited 5MB uploads).
         var (allowed, retryAfter) = quota.TryTake($"photo|{HttpContext.Connection.RemoteIpAddress}", quota.PhotoUploadsPerIpPerHour, TimeSpan.FromHours(1));
@@ -314,6 +314,7 @@ public class BookingController(
 
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
+        if (await scan.CheckAsync($"ip {HttpContext.Connection.RemoteIpAddress}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "appointment-photos");
         Directory.CreateDirectory(uploadsDir);

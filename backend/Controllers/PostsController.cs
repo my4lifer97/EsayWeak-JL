@@ -13,7 +13,7 @@ namespace BarberSaas.Api.Controllers;
 // The photos and videos on a business's page in the app: anyone can see them, the owner adds and
 // removes them.
 [ApiController]
-public class PostsController(AppDbContext db, IWebHostEnvironment env) : ControllerBase
+public class PostsController(AppDbContext db, IWebHostEnvironment env, UploadScan scan) : ControllerBase
 {
     private string BusinessId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -94,6 +94,7 @@ public class PostsController(AppDbContext db, IWebHostEnvironment env) : Control
         var size = file.Length + (coverExt is null ? 0 : cover!.Length) + more.Sum(f => f.Length);
         if (used?.Count >= PostMedia.MaxPosts || (used?.Bytes ?? 0) + size > PostMedia.MaxBytesPerBusiness)
             return BadRequest(new { error = "Your page is full. Delete an old post first." });
+        if (await scan.CheckAsync($"business {BusinessId}", [file, coverExt is null ? null : cover, .. more]) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var post = new BusinessPost
         {

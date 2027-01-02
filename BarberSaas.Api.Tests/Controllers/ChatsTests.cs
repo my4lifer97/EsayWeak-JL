@@ -362,6 +362,20 @@ public class ChatsTests : IntegrationTestBase
         Assert.True((await GetChat(token, "+15551110005")).IsOpen); // sending a link doesn't end the chat
     }
 
+    [Fact]
+    public async Task SendFile_IsChecked_BeforeItGoesOut()
+    {
+        var (businessId, token, _) = await SeedBusiness("chats-scan");
+        await OpenChat(businessId, "+15551110091");
+        Factory.Pictures.Enabled = true;
+        Factory.Pictures.Finds = "violence";
+        var refused = await SendFile(token, "+15551110091", "a.png", Png);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains(BarberSaas.Api.Services.UploadScan.Refused, (await refused.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("error").GetString());
+        Factory.Pictures.Finds = null;
+        Assert.Equal(HttpStatusCode.OK, (await SendFile(token, "+15551110091", "a.png", Png)).StatusCode);
+    }
+
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 1, 2, 3];
 
     private async Task<HttpResponseMessage> SendFile(string token, string phone, string fileName, byte[] bytes, string? caption = null)

@@ -17,7 +17,7 @@ namespace BarberSaas.Api.Controllers;
 public class AdminController(
     AppDbContext db, IWebHostEnvironment env, AvailabilityService availability,
     WaitlistService waitlist, AppointmentCancellationService cancellationService,
-    CustomerNotifier customerNotifier, SchedulePresetService schedulePresets) : ControllerBase
+    CustomerNotifier customerNotifier, SchedulePresetService schedulePresets, UploadScan scan) : ControllerBase
 {
     private string BusinessId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -64,6 +64,7 @@ public class AdminController(
 
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
+        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "logos");
         Directory.CreateDirectory(uploadsDir);
@@ -91,6 +92,7 @@ public class AdminController(
         if (b is null) return NotFound();
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
+        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "covers");
         Directory.CreateDirectory(uploadsDir);
@@ -609,6 +611,7 @@ public class AdminController(
         if (await MyItem(id) is not { } item) return NotFound(new { error = "Item not found" });
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
+        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "services");
         Directory.CreateDirectory(uploadsDir);
@@ -662,6 +665,7 @@ public class AdminController(
 
         if (await ImageUpload.ValidateAsync(file) is not { } ext)
             return BadRequest(new { error = ImageUpload.Error });
+        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         var uploadsDir = Path.Combine(env.ContentRootPath, "wwwroot", "uploads", "gallery", item.Id);
         Directory.CreateDirectory(uploadsDir);

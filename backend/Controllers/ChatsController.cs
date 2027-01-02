@@ -193,7 +193,7 @@ public class ChatsController(
     // (QA run 5).
     [HttpPost("attachment")]
     [RequestSizeLimit(ChatFiles.MaxRequestBodyBytes)]
-    public async Task<IActionResult> SendAttachment([FromForm] string? phone, [FromForm] string? caption, IFormFile? file)
+    public async Task<IActionResult> SendAttachment([FromForm] string? phone, [FromForm] string? caption, IFormFile? file, [FromServices] UploadScan scan)
     {
         var text = (caption ?? "").Replace("\0", "").Trim();
         if (!ChatFiles.HasVisibleText(text)) text = "";
@@ -204,6 +204,7 @@ public class ChatsController(
 
         var (chat, error) = await OpenChatFor(phone ?? "");
         if (error is not null) return error;
+        if (await scan.CheckAsync($"business {BusinessId}", file) is { } no) return StatusCode(no.Status, new { error = no.Error });
 
         using var buffer = new MemoryStream();
         await file.CopyToAsync(buffer);
