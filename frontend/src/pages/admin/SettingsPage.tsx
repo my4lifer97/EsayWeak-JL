@@ -241,6 +241,8 @@ export default function SettingsPage() {
 
   const trialDate = parseISO(business.trialEndsAt)
   const isTrialActive = business.subscriptionStatus === 'TRIAL' && trialDate > new Date()
+  // The trial is over, but subscriptions aren't open yet: everything works, free.
+  const freeNow = business.billing === null && business.subscriptionStatus === 'TRIAL' && !isTrialActive
   const trialDaysLeft = Math.max(0, Math.ceil((trialDate.getTime() - Date.now()) / 86400000))
   const dateLocale = lang === 'AR' ? ar : lang === 'HE' ? he : enUS
   const billing = business.billing
@@ -276,7 +278,7 @@ export default function SettingsPage() {
           <h2 className="text-ink font-semibold mb-3">{t(lang, 'subscription')}</h2>
           <div className={`text-sm px-4 py-2 rounded-lg inline-block ${
             paidPeriodEnded ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
-              : business.subscriptionStatus === 'ACTIVE' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
+              : business.subscriptionStatus === 'ACTIVE' || freeNow ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400'
               : isTrialActive ? 'bg-coral-tint text-coral-dark' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
           }`}>
             {paidPeriodEnded ? t(lang, 'subscriptionPaidEnded').replace('{date}', paidUntilLabel)
@@ -285,7 +287,7 @@ export default function SettingsPage() {
               : isTrialActive ? t(lang, 'subscriptionTrial')
                 .replace('{days}', String(trialDaysLeft))
                 .replace('{date}', format(trialDate, 'd MMM yyyy', { locale: dateLocale }))
-              : t(lang, 'subscriptionExpired')}
+              : t(lang, freeNow ? 'subscriptionFreeNow' : 'subscriptionExpired')}
           </div>
           {billing?.nextChargeAt && (
             <div className="mt-4 space-y-2">

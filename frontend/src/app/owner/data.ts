@@ -16,6 +16,8 @@ export type OwnerItem = { id: string; nameEn: string; nameAr: string; nameHe: st
 export type Settings = {
   name: string; phone: string | null; description: string | null; slug: string; logo: string | null; language: 'EN' | 'AR' | 'HE'
   whatsAppNumber: string | null; trialEndsAt: string; subscriptionStatus: string; paidUntil: string | null
+  // null while subscriptions aren't open; missing from an older server.
+  billing?: object | null
   maxBookingsPerDay: number | null; maxBookingsPerWeek: number | null; waitlistEnabled: boolean; requireApprovalOnCustomerCancel: boolean
   cancelApprovalNotifyViaWhatsApp: boolean; cancelApprovalWhatsAppNumber: string | null
   cancelApprovalNotifyViaEmail: boolean; cancelApprovalEmail: string | null; ownerEmail: string

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../lib/auth'
 import { CustomerAuthProvider } from '../../lib/customerAuth'
 import { api } from '../../lib/api'
-import { SettingsMenu } from './Settings'
+import { SettingsMenu, planLabel } from './Settings'
 
 vi.mock('../../lib/api', async (original) => ({ ...(await original<typeof import('../../lib/api')>()), api: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }))
 
@@ -43,4 +43,10 @@ it('goes back when the server refuses', async () => {
   open()
   fireEvent.click(screen.getByRole('button', { name: 'עברית' }))
   await waitFor(() => expect(on('English')).toBe('true'))
+})
+
+it('a finished trial reads free for now until subscriptions open', () => {
+  const s = { subscriptionStatus: 'TRIAL', trialEndsAt: '2026-01-01T00:00:00Z', paidUntil: null }
+  expect(planLabel({ ...s, billing: null } as never, 'EN')).toBe('Free for now ✓')
+  expect(planLabel({ ...s, billing: {} } as never, 'EN')).toBe('Your subscription has ended')
 })

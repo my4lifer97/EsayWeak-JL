@@ -82,9 +82,11 @@ export function useOwnerLanguage() {
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
+// A trial that is over while subscriptions aren't open yet: everything works, free (the server's BillingTerms).
+const freeNow = (s: Settings) => s.billing === null && s.subscriptionStatus === 'TRIAL' && !s.paidUntil && parseISO(s.trialEndsAt) <= new Date()
 // True for the plans planLabel() calls ended.
 const planEnded = (s: Settings) => s.paidUntil && s.paidUntil.slice(0, 10) < today() ? true
-  : s.subscriptionStatus !== 'ACTIVE' && !(s.subscriptionStatus === 'TRIAL' && parseISO(s.trialEndsAt) > new Date())
+  : !freeNow(s) && s.subscriptionStatus !== 'ACTIVE' && !(s.subscriptionStatus === 'TRIAL' && parseISO(s.trialEndsAt) > new Date())
 
 export function planLabel(s: Settings, lang: string) {
   const day = (iso: string) => format(parseISO(iso), 'd MMM yyyy', { locale: dateLocale(lang) })
@@ -92,7 +94,7 @@ export function planLabel(s: Settings, lang: string) {
   if (s.paidUntil && s.paidUntil.slice(0, 10) < today()) return tr(lang, 'paidOver').replace('{date}', day(s.paidUntil))
   if (s.subscriptionStatus === 'ACTIVE') return s.paidUntil ? tr(lang, 'subscriptionPaidUntil').replace('{date}', day(s.paidUntil)) : tr(lang, 'subscriptionActive')
   if (s.subscriptionStatus === 'TRIAL' && trial > new Date()) return tr(lang, 'subscriptionTrial').replace('{days}', String(Math.ceil((trial.getTime() - Date.now()) / 86_400_000))).replace('{date}', day(s.trialEndsAt))
-  return tr(lang, 'planOver')
+  return tr(lang, freeNow(s) ? 'planFree' : 'planOver')
 }
 
 export function SettingsMenu() {

@@ -48,6 +48,7 @@ export const APP = {
   hoursT: ["Working hours", "שעות עבודה", "ساعات العمل"],
   oneCancel: ["1 more asking to cancel", "עוד בקשת ביטול אחת", "طلب إلغاء آخر"],
   oneToday: ["1 appointment today", "תור אחד היום", "موعد واحد اليوم"],
+  planFree: ["Free for now ✓", "חינם בינתיים ✓", "مجاني حاليًا ✓"],
   planOver: ["Your subscription has ended", "המנוי הסתיים", "انتهى الاشتراك"],
   paidOver: ["The paid period ended on {date}", "התקופה ששולמה הסתיימה ב-{date}", "انتهت الفترة المدفوعة في {date}"],
   specNoDate: ["No dates chosen yet", "עדיין לא נבחרו תאריכים", "لم تُختر تواريخ بعد"],

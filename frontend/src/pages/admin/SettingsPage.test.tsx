@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import SettingsPage from './SettingsPage'
@@ -52,4 +52,12 @@ it('a cancelled owner sees the last day and can subscribe again', async () => {
   show({ subscriptionStatus: 'ACTIVE', billing: { monthlyAmount: 120, nextChargeAt: null, endsAt: '2027-03-05T10:00:00Z', paymentFailed: false } })
   await screen.findByText('Cancelled. Your business keeps working until 5 Mar 2027.')
   screen.getByText('Subscribe Now')
+})
+
+it('an old trial reads free while subscriptions are not open, and ended once they are', async () => {
+  show({ trialEndsAt: '2026-01-01T00:00:00Z', billing: null })
+  await screen.findByText('Free for now ✓')
+  cleanup()
+  show({ trialEndsAt: '2026-01-01T00:00:00Z', billing: { monthlyAmount: 120, nextChargeAt: null, endsAt: null, paymentFailed: false } })
+  await screen.findByText('Subscription expired — please contact support')
 })
